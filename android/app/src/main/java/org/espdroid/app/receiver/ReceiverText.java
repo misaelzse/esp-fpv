@@ -36,6 +36,11 @@ public final class ReceiverText {
         scanning = true;
     }
 
+    /** For a board that did not scan, or whose announcement was lost. */
+    void scanAbandoned() {
+        scanning = false;
+    }
+
     /** True once a line proves that the board runs this receiver. Other ESP32 boards look the same over USB. */
     public boolean recognized() {
         return recognized;

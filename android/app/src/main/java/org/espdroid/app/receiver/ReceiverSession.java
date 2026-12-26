@@ -22,6 +22,7 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
     private static final int BUFFER = 4096;
     private static final long UNKNOWN_BOARD_MS = 12_000; /* the firmware speaks at least every 5 s */
     private static final long NO_VIDEO_MS = 1500;
+    static final long SCAN_LIMIT_MS = 30_000; /* 48 channels with waits of 110 to 150 ms, plus the analysis of each */
 
     private final Link link;
     private final Picture picture;
@@ -37,6 +38,7 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
     private volatile boolean stopped;
     private long started;
     private long lastRow = -1;
+    private long scanStarted;
     private boolean fourBits;
     private boolean askedStatus;
     private ReceiverState state;
@@ -83,6 +85,7 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
     }
 
     private void step(long now) throws IOException {
+        if (text.scanning() && now - scanStarted >= SCAN_LIMIT_MS) text.scanAbandoned();
         ReceiverKey automatic = video.next(now, recognized(), text.video(), fourBits);
         if (automatic != null) send(automatic);
         if (recognized() && !askedStatus) {
@@ -108,11 +111,11 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
     }
 
     private ReceiverState.Phase phase(long now) {
+        if (text.scanning()) return ReceiverState.Phase.SCANNING; /* rows from before the scan may still arrive */
         if (showing(now)) return ReceiverState.Phase.SHOWING;
         if (!recognized()) {
             return now - started < UNKNOWN_BOARD_MS ? ReceiverState.Phase.IDENTIFYING : ReceiverState.Phase.UNKNOWN_BOARD;
         }
-        if (text.scanning()) return ReceiverState.Phase.SCANNING;
         return video.ignored(text.video()) ? ReceiverState.Phase.NO_USB_VIDEO : ReceiverState.Phase.NO_VIDEO;
     }
 
@@ -126,7 +129,10 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
 
     private void send(ReceiverKey key) throws IOException {
         link.write(new byte[] {key.letter});
-        if (key == ReceiverKey.SCAN) text.scanStarted();
+        if (key == ReceiverKey.SCAN) {
+            text.scanStarted();
+            scanStarted = clock.getAsLong();
+        }
     }
 
     @Override public void row(VideoRow row) {

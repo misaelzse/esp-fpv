@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.TreeMap;
 import org.espdroid.app.demo.DemoReceiver;
 import org.espdroid.app.stream.Picture;
+import org.espdroid.app.stream.RowPacket;
+import org.espdroid.app.stream.VideoRow;
 import org.junit.Test;
 
 /** Runs whole sessions on a clock that only moves when the session waits for data. */
@@ -63,14 +65,17 @@ public final class ReceiverSessionTest implements ReceiverSession.Listener {
         return states.get(states.size() - 1);
     }
 
-    /** A board that repeats one line and ignores every key. */
     private Link board(String line) {
+        return board((line + "\n").getBytes(StandardCharsets.US_ASCII));
+    }
+
+    /** A board that repeats the same bytes and ignores every key. */
+    private Link board(byte[] bytes) {
         return new Link() {
             @Override public int read(byte[] buffer) {
                 pass(100);
-                byte[] text = (line + "\n").getBytes(StandardCharsets.US_ASCII);
-                System.arraycopy(text, 0, buffer, 0, text.length);
-                return text.length;
+                System.arraycopy(bytes, 0, buffer, 0, bytes.length);
+                return bytes.length;
             }
 
             @Override public void write(byte[] data) {}
@@ -114,6 +119,21 @@ public final class ReceiverSessionTest implements ReceiverSession.Listener {
         });
         run(new DemoReceiver(() -> now, this::pass));
         assertEquals("TVB" + "bbbb" + "cc" + "V", keys.toString());
+    }
+
+    @Test public void scansWhileRowsKeepArrivingAndGivesUpWithoutAnEnd() {
+        byte[] row = RowPacket.build(new VideoRow(0, 0, 4, 240, false, true, new byte[4]));
+        plan.put(1000L, () -> {
+            assertEquals(ReceiverState.Phase.SHOWING, last().phase());
+            session.press(ReceiverKey.SCAN);
+        });
+        plan.put(1200L, () -> assertEquals(ReceiverState.Phase.SCANNING, last().phase()));
+        plan.put(30_900L, () -> assertEquals(ReceiverState.Phase.SCANNING, last().phase()));
+        plan.put(31_200L, () -> {
+            assertEquals(ReceiverState.Phase.SHOWING, last().phase());
+            session.stop();
+        });
+        run(board(row));
     }
 
     @Test public void neverTouchesAnotherBoard() {
