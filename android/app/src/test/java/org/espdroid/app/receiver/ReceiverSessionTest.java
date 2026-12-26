@@ -100,10 +100,13 @@ public final class ReceiverSessionTest implements ReceiverSession.Listener {
         plan.put(14_000L, () -> {
             assertEquals(ReceiverState.Phase.SHOWING, last().phase());
             assertEquals("R4", last().channel());
+            assertEquals(List.of(new FoundDrone(Channel.named("R4"), 81), new FoundDrone(Channel.named("R7"), 46)),
+                    last().found());
+            assertTrue("signal " + last().signal(), last().signal() > 80);
             session.stop();
         });
         run(new DemoReceiver(() -> now, this::pass));
-        assertEquals("TVBcsV", keys.toString());
+        assertEquals("TRVBcsVR", keys.toString());
         assertEquals(320, new Picture.Reader(picture).takeIfChanged().width());
         assertNull(error);
         assertTrue(closed && ends == 1);
@@ -118,7 +121,7 @@ public final class ReceiverSessionTest implements ReceiverSession.Listener {
             session.stop();
         });
         run(new DemoReceiver(() -> now, this::pass));
-        assertEquals("TVB" + "bbbb" + "cc" + "V", keys.toString());
+        assertEquals("TRVB" + "bbbb" + "cc" + "VR", keys.toString());
     }
 
     @Test public void scansWhileRowsKeepArrivingAndGivesUpWithoutAnEnd() {
@@ -151,7 +154,7 @@ public final class ReceiverSessionTest implements ReceiverSession.Listener {
         plan.put(20_000L, () -> session.stop());
         run(board("HB t_s=5 stage=live"));
         assertEquals(ReceiverState.Phase.NO_USB_VIDEO, last().phase());
-        assertEquals("TVVVV", keys.toString());
+        assertEquals("status, four tries for video and three for the signal", "TRVRVVRV", keys.toString());
     }
 
     @Test public void endsWhenTheCableComesOff() {

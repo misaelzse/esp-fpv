@@ -32,6 +32,7 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
     private final ReceiverText text = new ReceiverText();
     private final VideoSwitch video = new VideoSwitch();
     private final ChannelDial dial = new ChannelDial();
+    private final SignalMeter signal = new SignalMeter();
     private final PictureRate rate = new PictureRate();
     private final Queue<ReceiverKey> keys = new ConcurrentLinkedQueue<>();
     private final AtomicReference<Channel> wanted = new AtomicReference<>();
@@ -76,6 +77,7 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
                 step(clock.getAsLong());
             }
             if (showing(clock.getAsLong()) || text.video() == ReceiverText.Video.ON) send(ReceiverKey.VIDEO);
+            if (signal.on()) send(ReceiverKey.SIGNAL_REPORTS);
         } catch (IOException e) {
             error = e;
         } finally {
@@ -92,6 +94,8 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
             askedStatus = true;
             send(ReceiverKey.STATUS);
         }
+        ReceiverKey reports = recognized() ? signal.next(now) : null;
+        if (reports != null) send(reports);
         for (ReceiverKey key; (key = keys.poll()) != null;) {
             if (!recognized()) continue;
             dial.select(null);
@@ -103,7 +107,8 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
             ReceiverKey towards = dial.next(now, text.channel());
             if (towards != null) send(towards);
         }
-        ReceiverState current = new ReceiverState(phase(now), text.channel(), text.mhz(), dial.target(), rate.at(now));
+        ReceiverState current = new ReceiverState(phase(now), text.channel(), text.mhz(), dial.target(),
+                signal.strength(now), text.found(), rate.at(now));
         if (!current.equals(state)) {
             state = current;
             listener.changed(current);
@@ -145,5 +150,6 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
 
     @Override public void line(String line) {
         text.line(line);
+        signal.line(line, clock.getAsLong());
     }
 }

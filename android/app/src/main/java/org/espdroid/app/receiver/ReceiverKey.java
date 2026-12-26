@@ -7,7 +7,8 @@ public enum ReceiverKey {
     NEXT_CHANNEL('c'),
     NEXT_BAND('b'),
     SCAN('s'),
-    STATUS('T');
+    STATUS('T'),
+    SIGNAL_REPORTS('R');
 
     public final byte letter;
 

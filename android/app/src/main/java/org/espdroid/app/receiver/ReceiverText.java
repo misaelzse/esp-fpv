@@ -1,5 +1,6 @@
 package org.espdroid.app.receiver;
 
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,6 +14,7 @@ public final class ReceiverText {
     private static final Pattern STATUS = Pattern.compile("^(?:STATUS|CONTROL) channel=(\\S+) freq=(\\d+).*");
 
     private boolean recognized;
+    private final ScanResults results = new ScanResults();
     private boolean scanning;
     private Video video;
     private String channel = "";
@@ -29,11 +31,13 @@ public final class ReceiverText {
             mhz = Integer.parseInt(tuned.group(2));
         }
         if (text.startsWith("SCAN result=")) scanning = false;
+        results.line(text);
     }
 
     /** The firmware announces only the end of a scan. */
     void scanStarted() {
         scanning = true;
+        results.clear();
     }
 
     /** For a board that did not scan, or whose announcement was lost. */
@@ -52,6 +56,11 @@ public final class ReceiverText {
 
     public boolean scanning() {
         return scanning;
+    }
+
+    /** The drones of the last scan, the strongest first. */
+    public List<FoundDrone> found() {
+        return results.found();
     }
 
     /** The name of the channel, such as R1, or an empty text. */

@@ -5,6 +5,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.espdroid.app.image.Look;
+import org.espdroid.app.image.Palette;
 import org.junit.Test;
 
 public final class PictureTest {
@@ -22,7 +24,7 @@ public final class PictureTest {
         Picture.Snapshot snapshot = reader.takeIfChanged();
         assertEquals(2, snapshot.width());
         assertEquals(2, snapshot.height());
-        assertArrayEquals(new int[] {0xff000000, 0xff010101, 0xffffffff, 0xff808080}, snapshot.colors());
+        assertArrayEquals(new byte[] {0, 1, (byte) 255, (byte) 128}, snapshot.gray());
         assertNull(reader.takeIfChanged());
         assertEquals(2, new Picture.Reader(picture).takeIfChanged().width());
     }
@@ -34,9 +36,21 @@ public final class PictureTest {
         Picture.Reader reader = new Picture.Reader(picture);
         Picture.Snapshot snapshot = reader.takeIfChanged();
         assertEquals(3, snapshot.height());
-        assertEquals(0xff000000, snapshot.colors()[0]);
+        assertEquals(0, snapshot.gray()[0]);
         picture.clear();
         assertTrue(reader.takeIfChanged().empty());
+    }
+
+    @Test public void removesNoiseButFollowsMovement() {
+        Picture picture = new Picture();
+        for (int gray : new int[] {100, 116, 100, 116, 100, 116}) picture.put(row(0, 1, gray, gray));
+        int steady = new Picture.Reader(picture).takeIfChanged().gray()[0] & 0xff;
+        assertTrue("got " + steady, steady > 103 && steady < 113);
+        picture.put(row(0, 1, 200, steady));
+        assertEquals(200, new Picture.Reader(picture).takeIfChanged().gray()[0] & 0xff);
+        picture.setLook(new Look(Palette.GRAY, false, false));
+        picture.put(row(0, 1, 116, 116));
+        assertEquals(116, new Picture.Reader(picture).takeIfChanged().gray()[1] & 0xff);
     }
 
     @Test public void countsPicturesFromTheirRows() {

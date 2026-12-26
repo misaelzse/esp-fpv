@@ -19,6 +19,8 @@ public final class DemoReceiver implements Link {
     private static final long READ_WAIT_MS = 10;
     private static final long HEARTBEAT_MS = 5000;
     private static final long SCAN_MS = 2500;
+    private static final long REPORT_MS = 1000;
+    private static final double WALK_SECONDS = 24; /* to the drone and back */
 
     private final LongSupplier clock;
     private final LongConsumer pause;
@@ -27,6 +29,7 @@ public final class DemoReceiver implements Link {
     private long sentUntil;
     private long nextHeartbeat;
     private long scanEnd = -1;
+    private long nextReport = -1;
     private boolean video;
     private boolean fourBits;
     private Channel channel = Channel.named("R1");
@@ -49,9 +52,20 @@ public final class DemoReceiver implements Link {
         }
         if (scanEnd >= 0 && now >= scanEnd) {
             scanEnd = -1;
+            /* Two drones, each heard on two channels, as the firmware reports them. */
+            say("SCAN candidate R4 5769 MHz video=88 offset_khz=350 quality=81 NTSC");
+            say("SCAN candidate R7 5880 MHz video=70 offset_khz=-600 quality=46 PAL");
+            say("SCAN candidate B3 5771 MHz video=86 offset_khz=-1650 quality=80 NTSC");
+            say("SCAN candidate F8 5880 MHz video=69 offset_khz=-600 quality=45 PAL");
             channel = Channel.named("R4");
             say("SCAN result=found channel=%s", channel.name());
             sayChannel();
+        }
+        if (nextReport >= 0 && now >= nextReport) {
+            nextReport = now + REPORT_MS;
+            double walk = Math.cos(2 * Math.PI * (now - started) / 1000 / WALK_SECONDS);
+            say("FIELD_DIAG t=%d t_ms=%d sync_valid_pct=62 gain=%d max=83 p50=20", (now - started) / 1000,
+                    now - started, Math.round(50 + 28 * walk));
         }
         int room = (int) Math.min(buffer.length, (now - sentUntil) * BYTES_PER_MS);
         sentUntil = now;
@@ -96,6 +110,10 @@ public final class DemoReceiver implements Link {
             case 'b' -> {
                 channel = channel.nextBand();
                 sayChannel();
+            }
+            case 'R' -> {
+                nextReport = nextReport < 0 ? clock.getAsLong() : -1;
+                say("FIELD_DIAG stream=%d (one line per second; R toggles)", nextReport < 0 ? 0 : 1);
             }
             case 's' -> scanEnd = clock.getAsLong() + SCAN_MS;
             case 'T' -> {

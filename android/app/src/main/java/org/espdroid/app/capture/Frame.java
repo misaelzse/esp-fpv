@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import org.espdroid.app.image.Toner;
 import org.espdroid.app.stream.Picture;
 
 /** The latest state of a picture, ready to draw. Analog video is 4:3 whatever its number of pixels. */
@@ -12,6 +13,8 @@ public final class Frame {
 
     private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Picture.Reader reader;
+    private final Toner toner = new Toner();
+    private int[] colors = new int[0];
     private Bitmap bitmap;
 
     public Frame(Picture picture) {
@@ -30,8 +33,10 @@ public final class Frame {
         }
         if (bitmap == null || bitmap.getWidth() != width || bitmap.getHeight() != height) {
             bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            colors = new int[width * height];
         }
-        bitmap.setPixels(snapshot.colors(), 0, width, 0, 0, width, height);
+        toner.paint(snapshot.gray(), snapshot.look(), colors);
+        bitmap.setPixels(colors, 0, width, 0, 0, width, height);
         return true;
     }
 

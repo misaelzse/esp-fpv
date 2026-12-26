@@ -1,7 +1,13 @@
 package org.espdroid.app.receiver;
 
-/** What the screen shows about the receiver. The target is the channel it is going to, or null. */
-public record ReceiverState(Phase phase, String channel, int mhz, Channel target, float picturesPerSecond) {
+import java.util.List;
+
+/**
+ * What the screen shows about the receiver. The target is the channel it is going to, or null. The signal goes from 0
+ * to 100, or is negative while unknown. The drones are those of the last scan, the strongest first.
+ */
+public record ReceiverState(Phase phase, String channel, int mhz, Channel target, int signal, List<FoundDrone> found,
+        float picturesPerSecond) {
     public enum Phase {
         /** Waiting for a line that identifies the firmware. */
         IDENTIFYING,
