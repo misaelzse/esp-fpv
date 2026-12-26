@@ -13,6 +13,7 @@ import org.espdroid.app.control.ControlSession;
 import org.espdroid.app.control.ControlState;
 import org.espdroid.app.control.DroneReading;
 import org.espdroid.app.control.Sticks;
+import org.espdroid.app.demo.DemoControl;
 import org.espdroid.app.receiver.Link;
 
 /** The control screen, alone or over the video. It transmits nothing until the person confirms the safety check. */
@@ -48,7 +49,8 @@ final class ControlDeck {
             if (session != null) session.press(down);
         });
         mode.setOnClickListener(v -> horizon(!horizon));
-        safe.setOnCheckedChangeListener((v, checked) -> panel.findViewById(R.id.start_control).setEnabled(checked));
+        safe.setOnCheckedChangeListener((v, checked) ->
+                CaptureControls.enable(panel.findViewById(R.id.start_control), checked));
         panel.findViewById(R.id.start_control).setOnClickListener(v -> begin());
         panel.findViewById(R.id.stop_control).setOnClickListener(v -> stop());
         panel.findViewById(R.id.leave_control).setOnClickListener(v -> left.run());
@@ -64,6 +66,7 @@ final class ControlDeck {
     }
 
     void connect(Link link) {
+        panel.findViewById(R.id.control_simulation).setVisibility(link instanceof DemoControl ? View.VISIBLE : View.GONE);
         board = new ControlBoard(link, SystemClock::elapsedRealtime);
     }
 
@@ -109,7 +112,7 @@ final class ControlDeck {
         panel.removeCallbacks(beat);
         panel.setKeepScreenOn(false);
         safe.setChecked(false);
-        panel.findViewById(R.id.start_control).setEnabled(false);
+        CaptureControls.enable(panel.findViewById(R.id.start_control), false);
         TextView problem = panel.findViewById(R.id.control_problem);
         problem.setVisibility(reason == 0 ? View.GONE : View.VISIBLE);
         if (reason != 0) problem.setText(reason);
@@ -170,7 +173,7 @@ final class ControlDeck {
         leftStick.setEnabled(linked);
         rightStick.setEnabled(linked);
         arm.setEnabled(linked);
-        mode.setEnabled(linked);
+        CaptureControls.enable(mode, linked);
         arm.setText(state.arm() == ControlState.Arm.ON ? R.string.arm_active : R.string.arm);
         ((AttitudeView) panel.findViewById(R.id.attitude)).display(state.drone().attitude());
     }

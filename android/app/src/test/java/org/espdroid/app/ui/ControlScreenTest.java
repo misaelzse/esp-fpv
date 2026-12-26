@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.CheckBox;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Semaphore;
@@ -16,6 +17,7 @@ import org.espdroid.app.R;
 import org.espdroid.app.boards.Boards;
 import org.espdroid.app.demo.DemoControl;
 import org.espdroid.app.demo.DemoReceiver;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -23,27 +25,71 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowChoreographer;
 
 /** Controls the simulated drone with touches on the real screen. */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = 35)
 public final class ControlScreenTest extends ScreenTest {
-    private final List<Semaphore> steps = new ArrayList<>();
+    private final List<Step> steps = new ArrayList<>();
 
-    /** The simulated boards advance only while the test waits. Otherwise they would outrun the main thread. */
+    /** Lets the thread of a board read once, after waiting until it asks to. The clock moves with each read. */
+    private static final class Step {
+        private static final long PATIENCE_NS = 500_000_000;
+
+        private final Semaphore turn = new Semaphore(0);
+        private boolean reading = true;
+
+        void take(long milliseconds) {
+            turn.acquireUninterruptibly();
+            SystemClock.sleep(milliseconds);
+        }
+
+        /** A board without a session does not read, so it is only waited for while it does. */
+        void give() throws InterruptedException {
+            long limit = System.nanoTime() + PATIENCE_NS;
+            while (reading && !turn.hasQueuedThreads() && System.nanoTime() < limit) Thread.sleep(0, 100_000);
+            reading = turn.hasQueuedThreads();
+            if (reading) turn.release();
+        }
+
+        void free() {
+            turn.release(1 << 20);
+        }
+    }
+
+    /** Without this, every frame of an animation would move the clock. */
+    @Before public void onlyTheBoardsMoveTheClock() {
+        ShadowChoreographer.setPaused(true);
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(15));
+    }
+
     @Override protected void waitForThreads() throws InterruptedException {
-        for (Semaphore step : steps) if (step.availablePermits() == 0) step.release();
-        Thread.sleep(1);
+        for (Step step : steps) step.give();
+        Thread.sleep(0, 100_000);
+    }
+
+    /** A jump of the clock would look like a phone that stopped sending commands, and the board would end the session. */
+    @Override protected void settle() throws InterruptedException {
+        if (!view(R.id.hint).isShown()) {
+            super.settle();
+            return;
+        }
+        long until = SystemClock.elapsedRealtime() + 180;
+        waitFor("a still screen", () -> SystemClock.elapsedRealtime() >= until);
+    }
+
+    @Override protected String describe() {
+        return super.describe() + " / " + text(R.id.hint) + " / " + text(R.id.drone_values) + " / "
+                + (view(R.id.control_problem).isShown() ? text(R.id.control_problem) : "running at "
+                + SystemClock.elapsedRealtime() + " ms");
     }
 
     private LongConsumer paced() {
-        Semaphore step = new Semaphore(0);
+        Step step = new Step();
         steps.add(step);
-        return milliseconds -> {
-            step.acquireUninterruptibly();
-            SystemClock.sleep(milliseconds);
-        };
+        return step::take;
     }
 
     private DemoControl control() {
@@ -92,7 +138,7 @@ public final class ControlScreenTest extends ScreenTest {
             activity = controller.setup().get();
             activity.opened(new Boards(withVideo ? video() : null, control()));
             if (withVideo) {
-                waitFor("video", () -> view(R.id.picture).isShown() && text(R.id.frequency).contains("R1"));
+                waitFor("video", () -> view(R.id.picture).isShown() && text(R.id.frame_rate).startsWith("7"));
                 if (!view(R.id.controls).isShown()) view(R.id.picture).performClick();
                 save(name + "-offer");
                 targets(R.id.drive);
@@ -139,7 +185,7 @@ public final class ControlScreenTest extends ScreenTest {
             assertEquals(!withVideo, view(R.id.welcome).isShown());
             assertEquals(withVideo, view(R.id.caution).isShown());
         } finally {
-            for (Semaphore step : steps) step.release(1 << 20);
+            for (Step step : steps) step.free();
             steps.clear();
         }
     }
@@ -182,7 +228,7 @@ public final class ControlScreenTest extends ScreenTest {
             assertFalse(view(R.id.controls).isShown());
             assertFalse(view(R.id.attitude).isShown());
         } finally {
-            for (Semaphore step : steps) step.release(1 << 20);
+            for (Step step : steps) step.free();
             steps.clear();
         }
     }

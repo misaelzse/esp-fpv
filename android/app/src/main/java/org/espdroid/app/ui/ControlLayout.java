@@ -36,9 +36,9 @@ public final class ControlLayout extends ViewGroup {
         exactly(findViewById(R.id.right_stick), stick, stick);
         int free = wide ? width - 2 * stick - dp(72) : width - dp(24);
         most(findViewById(R.id.control_keys), Math.min(free, dp(360)), height);
-        most(findViewById(R.id.reading), width - dp(120), height);
+        most(findViewById(R.id.reading), width - dp(72), height);
         most(findViewById(R.id.hint), Math.min(free, dp(420)), height);
-        int horizon = Math.min(dp(150), wide ? height - dp(240) : height - stick - dp(330));
+        int horizon = Math.min(dp(150), wide ? height - dp(250) : height - stick - dp(330));
         exactly(findViewById(R.id.attitude), Math.max(0, horizon), Math.max(0, horizon));
         exactly(findViewById(R.id.leave_control), dp(48), dp(48));
         View setup = findViewById(R.id.control_setup);
@@ -76,10 +76,11 @@ public final class ControlLayout extends ViewGroup {
         centre(keys, width, row);
         centre(hint, width, row - hint.getMeasuredHeight() - dp(8));
         place(findViewById(R.id.leave_control), dp(8), dp(4));
-        centre(findViewById(R.id.reading), width, dp(8));
+        View reading = findViewById(R.id.reading);
+        place(reading, Math.max(dp(60), (width - reading.getMeasuredWidth()) / 2), dp(6));
         View attitude = findViewById(R.id.attitude);
-        int space = hint.getTop() - dp(56);
-        centre(attitude, width, dp(56) + (space - attitude.getMeasuredHeight()) / 2);
+        int space = hint.getTop() - reading.getBottom();
+        centre(attitude, width, reading.getBottom() + (space - attitude.getMeasuredHeight()) / 2);
         View setup = findViewById(R.id.control_setup);
         centre(setup, width, (height - setup.getMeasuredHeight()) / 2);
     }

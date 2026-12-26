@@ -32,15 +32,19 @@ abstract class ScreenTest {
         ShadowLooper main = ShadowLooper.shadowMainLooper();
         long deadline = System.nanoTime() + 45_000_000_000L;
         while (!condition.getAsBoolean()) {
-            assertTrue("waiting for " + name + ", got " + text(R.id.status) + " / " + text(R.id.frequency)
-                    + " / " + text(R.id.frame_rate), System.nanoTime() < deadline);
+            assertTrue("waiting for " + name + ", got " + describe(), System.nanoTime() < deadline);
             if (main.isIdle()) waitForThreads();
             else main.runOneTask();
         }
     }
 
-    protected void save(String name) throws IOException {
+    /** Lets the short animations of the screen finish. */
+    protected void settle() throws InterruptedException {
         ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(180));
+    }
+
+    protected void save(String name) throws IOException, InterruptedException {
+        settle();
         View screen = activity.getWindow().getDecorView();
         Bitmap bitmap = Bitmap.createBitmap(screen.getWidth(), screen.getHeight(), Bitmap.Config.ARGB_8888);
         screen.draw(new Canvas(bitmap));
@@ -59,6 +63,11 @@ abstract class ScreenTest {
             assertTrue("not shown: " + item, item.isShown());
             assertTrue("too small: " + item, Math.min(item.getWidth(), item.getHeight()) >= 48 * density);
         }
+    }
+
+    /** What the screen says, for the message of a failure. */
+    protected String describe() {
+        return text(R.id.status) + " / " + text(R.id.frequency) + " / " + text(R.id.frame_rate);
     }
 
     /** What the test does while the main thread has nothing to do. */

@@ -245,6 +245,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         screen.setVisibility(View.GONE);
         welcome.setVisibility(View.VISIBLE);
         showProblem(reason);
+        restoreConnect(); // a search that is cut short never answers
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         bars(true);
     }
