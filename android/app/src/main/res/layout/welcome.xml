@@ -1,0 +1,50 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/welcome" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true"
+    android:scrollbars="none">
+
+    <org.espdroid.app.ui.WelcomeLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:paddingHorizontal="20dp" android:paddingVertical="14dp">
+
+        <ImageView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:adjustViewBounds="true" android:src="@drawable/receiver_art"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/app_name" android:drawablePadding="6dp" android:drawableStart="@drawable/ic_radio"
+                    android:gravity="center_vertical" android:fontFamily="sans-serif-medium"
+                    android:textSize="17sp" android:textColor="@color/text" />
+                <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:textSize="13sp" android:textColor="@color/quiet" android:layout_marginStart="8dp"
+                    android:gravity="end" android:text="@string/receiver_type" />
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:layout_marginBottom="16dp"
+                android:text="@string/welcome" android:textColor="@color/text"
+                android:textSize="28sp" android:letterSpacing="-.025" android:textStyle="bold" />
+
+            <include android:id="@+id/antenna" layout="@layout/connect_step" />
+            <include android:id="@+id/cable" layout="@layout/connect_step" />
+
+            <TextView android:id="@+id/problem" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:background="@drawable/alert_box"
+                android:gravity="center_vertical" android:layout_marginVertical="6dp"
+                android:drawableStart="@drawable/ic_alert" android:drawablePadding="8dp" android:padding="10dp"
+                android:textColor="@color/text" android:textSize="14sp" android:accessibilityLiveRegion="polite"/>
+
+            <Button android:id="@+id/connect" style="@style/Key.Main" android:text="@string/connect"
+                android:layout_marginTop="10dp" android:drawableStart="@drawable/ic_usb" />
+            <Button android:id="@+id/demo" style="@style/Key" android:text="@string/demo"
+                android:layout_marginTop="9dp" android:drawableStart="@drawable/ic_play" />
+
+            <TextView style="@style/HudText" android:layout_gravity="center_horizontal"
+                android:drawableStart="@drawable/ic_warning" android:layout_marginTop="12dp"
+                android:textSize="12sp" android:textColor="@color/quiet" android:text="@string/no_flight"/>
+        </LinearLayout>
+    </org.espdroid.app.ui.WelcomeLayout>
+</ScrollView>

@@ -1,0 +1,17 @@
+<org.espdroid.app.ui.ChannelPicker xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+    android:id="@+id/channel_page">
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fillViewport="true" android:layout_marginTop="10dp">
+        <LinearLayout android:id="@+id/bands" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:orientation="horizontal" />
+    </HorizontalScrollView>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="@color/quiet" android:textAllCaps="true" android:letterSpacing="0.065"
+        android:textSize="12sp" android:fontFamily="sans-serif-medium" android:text="@string/channel_heading"
+        android:layout_marginHorizontal="4dp" android:layout_marginTop="14dp" android:layout_marginBottom="5dp"/>
+    <GridLayout android:id="@+id/channel_grid" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:columnCount="4" android:orientation="horizontal" />
+    <Button android:id="@+id/last_scan" style="@style/Key" android:layout_marginTop="8dp"
+        android:text="@string/previous_results" />
+</org.espdroid.app.ui.ChannelPicker>

@@ -1,16 +1,32 @@
 package org.espdroid.app.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.os.Environment;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import org.espdroid.app.R;
+import org.espdroid.app.capture.PictureCapture;
+import org.espdroid.app.finder.DroneFinder;
+import org.espdroid.app.stream.Picture;
+import org.espdroid.app.receiver.Channel;
+import org.espdroid.app.receiver.Link;
+import org.espdroid.app.stream.RowPacket;
+import org.espdroid.app.stream.VideoRow;
+import org.espdroid.app.usb.BoardFinder;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -18,32 +34,39 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowSystemClock;
 
-/** Opens the real screen with the demo receiver and leaves pictures of it in build/pictures. */
+/** Renders the activity itself. All inputs are the demo or local in-memory receiver links. */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = 35)
 public final class ViewerScreenTest {
-    private static final long WAIT_NS = 60_000_000_000L;
-
     private ViewerActivity activity;
 
-    private String status() {
-        return ((TextView) activity.findViewById(R.id.status)).getText().toString();
+    private View view(int id) {
+        return activity.findViewById(id);
     }
 
-    private void waitForStatus(String part) throws InterruptedException {
+    private String text(int id) {
+        return ((TextView) view(id)).getText().toString();
+    }
+
+    private void waitFor(String name, BooleanSupplier condition) throws InterruptedException {
         ShadowLooper main = ShadowLooper.shadowMainLooper();
-        long end = System.nanoTime() + WAIT_NS;
-        while (!status().contains(part)) {
-            assertTrue("waited for \"" + part + "\" but it says \"" + status() + "\"", System.nanoTime() < end);
-            if (main.isIdle()) Thread.sleep(5);
+        long deadline = System.nanoTime() + 45_000_000_000L;
+        while (!condition.getAsBoolean()) {
+            assertTrue("waiting for " + name + ", got " + text(R.id.status) + " / " + text(R.id.frequency)
+                    + " / " + text(R.id.frame_rate), System.nanoTime() < deadline);
+            if (main.isIdle()) Thread.sleep(3);
             else main.runOneTask();
         }
     }
 
     private void save(String name) throws IOException {
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(180));
         View screen = activity.getWindow().getDecorView();
         Bitmap bitmap = Bitmap.createBitmap(screen.getWidth(), screen.getHeight(), Bitmap.Config.ARGB_8888);
         screen.draw(new Canvas(bitmap));
@@ -52,33 +75,442 @@ public final class ViewerScreenTest {
         try (FileOutputStream file = new FileOutputStream(new File(folder, name + ".png"))) {
             assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, file));
         }
+        bitmap.recycle();
     }
 
-    private void visit(String name, String rate) throws Exception {
+    private void targets(int... ids) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        for (int id : ids) {
+            View item = view(id);
+            assertTrue("not shown: " + item, item.isShown());
+            assertTrue("too small: " + item, Math.min(item.getWidth(), item.getHeight()) >= 48 * density);
+        }
+    }
+
+    private void visit(String name) throws Exception {
         try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
             activity = controller.setup().get();
             save(name + "-welcome");
-            activity.findViewById(R.id.connect).performClick();
-            assertEquals(activity.getString(R.string.no_board), status());
-            activity.findViewById(R.id.demo).performClick();
-            waitForStatus("R1 · 5658 MHz · 7");
-            assertTrue(status().endsWith(rate));
+            targets(R.id.connect, R.id.demo);
+            view(R.id.connect).performClick();
+            assertEquals(activity.getString(R.string.no_board), text(R.id.problem));
+            activity.failed(BoardFinder.Problem.NO_PERMISSION);
+            assertEquals(activity.getString(R.string.no_permission), text(R.id.problem));
+            save(name + "-error");
+
+            view(R.id.demo).performClick();
+            // Let the receiver finish the startup window before checking the steady demo rate.
+            waitFor("demo video", () -> text(R.id.frequency).contains("R1")
+                    && text(R.id.frame_rate).startsWith("7") && view(R.id.picture).isShown());
+            if (!view(R.id.controls).isShown()) view(R.id.picture).performClick();
+            assertTrue(view(R.id.frame_rate).getContentDescription().toString().endsWith("second")
+                    || view(R.id.frame_rate).getContentDescription().toString().endsWith("segundo"));
             save(name + "-video");
-            activity.findViewById(R.id.channel).performClick();
-            waitForStatus("R2 · 5695 MHz");
-            activity.findViewById(R.id.picture).performClick();
-            assertEquals(View.GONE, activity.findViewById(R.id.controls).getVisibility());
-            activity.findViewById(R.id.picture).performClick();
-            activity.findViewById(R.id.disconnect).performClick();
-            assertEquals(activity.getString(R.string.disconnected), status());
+            targets(R.id.disconnect, R.id.photo, R.id.record, R.id.scan, R.id.channel, R.id.find, R.id.image);
+            assertTrue(view(R.id.record).isEnabled());
+            assertTrue(view(R.id.photo).isEnabled());
+
+            view(R.id.find).performClick();
+            waitFor("relative level", () -> !text(R.id.find_value).equals(activity.getString(R.string.signal_missing)));
+            save(name + "-finder");
+            assertEquals(text(R.id.strength), text(R.id.find_value));
+            targets(R.id.tone, R.id.close_picker);
+            assertFalse(((android.widget.Switch) view(R.id.tone)).isChecked());
+            view(R.id.close_picker).performClick();
+
+            view(R.id.image).performClick();
+            assertTrue(view(R.id.gray).isSelected());
+            view(R.id.night).performClick();
+            assertTrue(view(R.id.night).isSelected());
+            view(R.id.heat).performClick();
+            view(R.id.contrast).performClick();
+            assertTrue(view(R.id.heat).isSelected());
+            save(name + "-image");
+            targets(R.id.gray, R.id.heat, R.id.night, R.id.steady, R.id.contrast, R.id.fill);
+            view(R.id.fill).performClick();
+            assertTrue(view(R.id.picture).getClipBounds() != null);
+            if (name.endsWith("-es")) save(name + "-fill-preview");
+            view(R.id.close_picker).performClick();
+            assertTrue(view(R.id.picture).getScaleX() > 1f);
+            assertEquals(view(R.id.picture).getScaleX(), view(R.id.picture).getScaleY(), .001f);
+            view(R.id.image).performClick();
+            view(R.id.fill).performClick();
+            view(R.id.gray).performClick();
+            view(R.id.close_picker).performClick();
+            assertEquals(1f, view(R.id.picture).getScaleX(), .001f);
+
+            view(R.id.channel).performClick();
+            save(name + "-channels");
+            ViewGroup bands = activity.findViewById(R.id.bands);
+            ViewGroup grid = activity.findViewById(R.id.channel_grid);
+            assertEquals(6, bands.getChildCount());
+            assertEquals(8, grid.getChildCount());
+            assertTrue(bands.getWidth() <= ((View) bands.getParent()).getWidth());
+            for (ViewGroup group : new ViewGroup[] {bands, grid}) {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    View item = group.getChildAt(i);
+                    int size = Math.round(48 * item.getResources().getDisplayMetrics().density);
+                    assertTrue("small picker key " + item, item.getWidth() >= size && item.getHeight() >= size);
+                    assertTrue(item.getRight() <= group.getWidth());
+                }
+            }
+            assertTrue(grid.getChildAt(0).isSelected());
+            for (int band = 0; band < bands.getChildCount(); band++) {
+                View key = bands.getChildAt(band);
+                key.performClick();
+                assertTrue(key.isSelected());
+                for (int i = 0; i < 8; i++) {
+                    Channel channel = Channel.ALL.get(band * 8 + i);
+                    assertEquals(channel, grid.getChildAt(i).getTag());
+                    assertTrue(grid.getChildAt(i).getContentDescription().toString().contains("" + channel.mhz()));
+                }
+            }
+            assertTrue(text(R.id.frequency).startsWith("R1"));
+            grid.getChildAt(7).performClick();
+            assertFalse(view(R.id.picker).isShown());
+            waitFor("selected channel", () -> text(R.id.frequency).contains("L8 · 5621 MHz")
+                    && view(R.id.picture).isShown());
+
+            view(R.id.scan).performClick();
+            waitFor("scan", () -> text(R.id.status).equals(activity.getString(R.string.scanning)));
+            assertTrue(view(R.id.progress).isShown());
+            assertFalse(view(R.id.photo).isEnabled());
+            assertFalse(view(R.id.record).isEnabled());
+            assertFalse(view(R.id.picture).isShown());
+            waitFor("result", () -> text(R.id.frequency).contains("R4 · 5769 MHz") && view(R.id.picture).isShown());
+
+            assertTrue(view(R.id.results_page).isShown());
+            save(name + "-results");
+            ViewGroup choices = activity.findViewById(R.id.candidates);
+            assertEquals(2, choices.getChildCount());
+            assertTrue(choices.getChildAt(0).isSelected());
+            assertTrue(choices.getChildAt(0).getContentDescription().toString().contains("81"));
+            assertTrue(choices.getChildAt(1).getContentDescription().toString().contains("46"));
+            view(R.id.manual).performClick();
+            assertTrue(view(R.id.channel_page).isShown());
+            view(R.id.last_scan).performClick();
+            choices.getChildAt(1).performClick();
+            assertFalse(view(R.id.picker).isShown());
+            waitFor("candidate", () -> text(R.id.frequency).contains("R7 · 5880 MHz") && view(R.id.picture).isShown());
+
+            view(R.id.picture).performClick();
+            assertFalse(view(R.id.controls).isShown());
+            assertTrue(view(R.id.caution).isShown());
+            view(R.id.picture).performClick();
+            assertTrue(view(R.id.controls).isShown());
+            view(R.id.disconnect).performClick();
+            assertTrue(view(R.id.welcome).isShown());
+
+            FakeLink link = new FakeLink("STATUS channel=A3 freq=5825\r\nUSBVIDEO on\r\n");
+            activity.opened(link);
+            waitFor("no video", () -> text(R.id.status).equals(activity.getString(R.string.no_video)));
+            save(name + "-no-signal");
+            assertEquals(activity.getString(R.string.signal_missing), text(R.id.strength));
+            assertFalse(view(R.id.image).isEnabled());
+            view(R.id.find).performClick();
+            assertEquals(activity.getString(R.string.signal_missing), text(R.id.find_value));
+            view(R.id.close_picker).performClick();
+            assertFalse(view(R.id.photo).isEnabled());
+            assertFalse(view(R.id.record).isEnabled());
+            assertTrue(view(R.id.scan).isEnabled());
+            view(R.id.channel).performClick();
+            assertTrue(view(R.id.picker).isShown());
+            view(R.id.close_picker).performClick();
+            // The demo clock advances while the bitmap is drawn. Hold a real scan response here
+            // so the evidence shows the search rather than the already completed result.
+            view(R.id.scan).performClick();
+            waitFor("ongoing scan", () -> text(R.id.status).equals(activity.getString(R.string.scanning)));
+            save(name + "-scanning");
+            assertTrue(view(R.id.progress).isShown());
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(31));
+            waitFor("empty results", () -> view(R.id.results_page).isShown());
+            assertEquals(activity.getString(R.string.results_empty), text(R.id.results_help));
+            assertEquals(0, choices.getChildCount());
+            if (name.equals("portrait-es")) save(name + "-empty");
+            link.lost = true;
+            waitFor("disconnect", () -> view(R.id.welcome).isShown());
+            assertEquals(activity.getString(R.string.connection_lost), text(R.id.problem));
+            assertFalse(view(R.id.picker).isShown());
         }
     }
 
     @Test @Config(qualifiers = "en-w412dp-h892dp-port-xhdpi") public void portraitInEnglish() throws Exception {
-        visit("portrait", "pictures per second");
+        visit("portrait-en");
+    }
+
+    @Test @Config(qualifiers = "es-w412dp-h892dp-port-xhdpi") public void portraitInSpanish() throws Exception {
+        visit("portrait-es");
+    }
+
+    @Test @Config(qualifiers = "en-w892dp-h412dp-land-xhdpi") public void landscapeInEnglish() throws Exception {
+        visit("landscape-en");
     }
 
     @Test @Config(qualifiers = "es-w892dp-h412dp-land-xhdpi") public void landscapeInSpanish() throws Exception {
-        visit("landscape", "imágenes por segundo");
+        visit("landscape-es");
+    }
+
+    @Test @Config(sdk = 28, qualifiers = "es-w640dp-h360dp-land-xhdpi")
+    @SuppressWarnings("deprecation")
+    public void legacyBackPhotoAndLossOfSignal() throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            FakeLink link = new FakeLink("STATUS channel=F2 freq=5760\r\nUSBVIDEO on\r\n");
+            link.rows = true;
+            activity.opened(link);
+            waitFor("first row", () -> view(R.id.picture).isShown());
+            view(R.id.channel).performClick();
+            assertTrue(view(R.id.picker).isShown());
+            activity.onBackPressed();
+            assertFalse(view(R.id.picker).isShown());
+            assertTrue(view(R.id.picture).isShown());
+            view(R.id.photo).performClick();
+            waitFor("photo saved", () -> text(R.id.notice).equals(activity.getString(R.string.capture_photo_app)));
+            File folder = activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+            assertEquals(1, folder.listFiles((dir, name) -> name.endsWith(".png")).length);
+            assertTrue(view(R.id.photo).isEnabled());
+
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(8));
+            waitFor("auto hide", () -> !view(R.id.controls).isShown());
+            assertTrue(view(R.id.caution).isShown());
+            view(R.id.picture).performClick();
+            assertTrue(view(R.id.controls).isShown());
+            view(R.id.picture).performClick();
+            link.rows = false;
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(2));
+            waitFor("loss of video", () -> view(R.id.message).isShown() && view(R.id.controls).isShown());
+            assertFalse(view(R.id.picture).isShown());
+            assertFalse(view(R.id.record).isEnabled());
+            link.rows = true;
+            waitFor("video restored", () -> view(R.id.picture).isShown() && view(R.id.record).isEnabled());
+            activity.onBackPressed();
+            assertTrue(view(R.id.welcome).isShown());
+        }
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h640dp-port-xhdpi")
+    public void waitingForBoardAndWrongFirmware() throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            FakeLink silent = new FakeLink("");
+            activity.opened(silent);
+            waitFor("first read", () -> silent.started);
+            assertEquals(activity.getString(R.string.identifying), text(R.id.status));
+            assertFalse(view(R.id.channel).isEnabled());
+            save("compact-identifying");
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(13));
+            waitFor("unknown board", () -> text(R.id.status).equals(activity.getString(R.string.unknown_board)));
+            assertEquals(0, silent.attempts);
+            assertFalse(view(R.id.scan).isEnabled());
+            save("compact-unknown");
+            view(R.id.disconnect).performClick();
+
+            FakeLink old = new FakeLink("STATUS channel=B1 freq=5733\r\n");
+            activity.opened(old);
+            waitFor("recognized", () -> text(R.id.status).equals(activity.getString(R.string.no_video)));
+            for (int i = 1; i <= 4; i++) {
+                int count = i;
+                ShadowSystemClock.advanceBy(Duration.ofMillis(3250));
+                waitFor("toggle", () -> old.attempts >= count);
+            }
+            waitFor("no USB firmware", () -> text(R.id.status).equals(activity.getString(R.string.no_usb_video)));
+            assertFalse(view(R.id.photo).isEnabled());
+            save("compact-firmware");
+        }
+    }
+
+    /** Only the platform recorder is replaced. There is no H.264 encoder in the test VM. */
+    @Implements(value = PictureCapture.class, isInAndroidSdk = false)
+    public static final class TestCapture {
+        private static TestCapture active;
+        private boolean running;
+        private PictureCapture.Listener listener;
+
+        @Implementation protected void __constructor__(Context context, Picture picture, PictureCapture.Listener callback) {
+            listener = callback;
+        }
+
+        @Implementation protected void startRecording() {
+            running = true;
+            active = this;
+        }
+
+        @Implementation protected boolean recording() {
+            return running;
+        }
+
+        @Implementation protected void stopRecording() {
+            running = false;
+        }
+
+        void finish(PictureCapture.Result result) {
+            running = false;
+            listener.captured(result);
+        }
+    }
+
+    @Test @Config(qualifiers = "es-w892dp-h412dp-land-xhdpi", shadows = {TestCapture.class, TestTone.class},
+            instrumentedPackages = {"org.espdroid.app.capture", "org.espdroid.app.finder"})
+    public void recorderClockAndCompletion() throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            view(R.id.demo).performClick();
+            waitFor("steady video", () -> text(R.id.frame_rate).startsWith("7") && view(R.id.picture).isShown());
+            if (!view(R.id.controls).isShown()) view(R.id.picture).performClick();
+            view(R.id.record).performClick();
+            TestCapture video = TestCapture.active;
+            assertTrue(video.running);
+            assertEquals(activity.getString(R.string.stop), text(R.id.record));
+            assertTrue(view(R.id.record_clock).isShown());
+            waitFor("elapsed time", () -> !text(R.id.record_clock).equals("00:00"));
+            save("landscape-es-recording");
+            if (view(R.id.controls).isShown()) view(R.id.picture).performClick();
+            assertTrue(view(R.id.record_clock).isShown());
+            assertTrue(view(R.id.caution).isShown());
+            view(R.id.picture).performClick();
+            view(R.id.record).performClick();
+            assertFalse(video.running);
+            assertFalse(view(R.id.record_clock).isShown());
+            assertFalse(view(R.id.record).isEnabled());
+            video.finish(PictureCapture.Result.VIDEO_SAVED);
+            assertEquals(activity.getString(R.string.capture_video_gallery), text(R.id.notice));
+            assertTrue(view(R.id.record).isEnabled());
+
+            view(R.id.record).performClick();
+            video.finish(PictureCapture.Result.FAILED);
+            assertFalse(view(R.id.record_clock).isShown());
+            assertEquals(activity.getString(R.string.capture_failed), text(R.id.notice));
+            view(R.id.record).performClick();
+            assertTrue(video.running);
+            controller.pause().stop();
+            assertFalse(video.running);
+        } finally {
+            TestCapture.active = null;
+        }
+    }
+
+    /** Exercise audio lifecycle without allocating a real Android audio output on the host. */
+    @Implements(value = DroneFinder.class, isInAndroidSdk = false)
+    public static final class TestTone {
+        private static boolean active;
+        private static int level;
+        private static boolean failed;
+
+        @Implementation protected boolean silent() { return failed; }
+
+        @Implementation protected void start() { active = true; }
+        @Implementation protected void stop() { active = false; }
+        @Implementation protected boolean running() { return active; }
+        @Implementation protected void hear(int strength) { level = strength; }
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h640dp-port-xhdpi", shadows = {TestCapture.class, TestTone.class},
+            instrumentedPackages = {"org.espdroid.app.capture", "org.espdroid.app.finder"})
+    public void finderKeepsMeterAndAllowsRetryAfterAudioFailure() throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            FakeLink link = new FakeLink("STATUS channel=A3 freq=5825\r\nUSBVIDEO on\r\n"
+                    + "FIELD_DIAG t=1 t_ms=10 gain=80 max=83\r\n");
+            link.rows = true;
+            activity.opened(link);
+            waitFor("video", () -> text(R.id.strength).equals("0") && view(R.id.picture).isShown());
+            view(R.id.find).performClick();
+            String reading = text(R.id.find_value);
+            TestTone.failed = true;
+            view(R.id.tone).performClick();
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(400));
+            assertFalse(TestTone.active);
+            assertEquals(reading, text(R.id.find_value));
+            assertEquals(activity.getString(R.string.finder_silent), text(R.id.find_hint));
+            save("compact-no-audio");
+            TestTone.failed = false;
+            view(R.id.tone).performClick();
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(400));
+            assertTrue(TestTone.active);
+            assertEquals(activity.getString(R.string.finder_hint), text(R.id.find_hint));
+            view(R.id.close_picker).performClick();
+            assertFalse(TestTone.active);
+        } finally {
+            TestTone.failed = false;
+        }
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h640dp-port-xhdpi", shadows = {TestCapture.class, TestTone.class},
+            instrumentedPackages = {"org.espdroid.app.capture", "org.espdroid.app.finder"})
+    public void finderIsOptInAndSettingsSurviveReconnection() throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            String status = "STATUS channel=A3 freq=5825\r\nUSBVIDEO on\r\n";
+            FakeLink link = new FakeLink(status + "FIELD_DIAG t=1 t_ms=10 gain=80 max=83\r\n");
+            link.rows = true;
+            activity.opened(link);
+            waitFor("video with zero strength", () -> text(R.id.strength).equals("0") && view(R.id.picture).isShown());
+            view(R.id.find).performClick();
+            assertFalse(TestTone.active);
+            view(R.id.tone).performClick();
+            assertTrue(TestTone.active);
+            assertEquals(0, TestTone.level);
+            ShadowSystemClock.advanceBy(Duration.ofMillis(3500));
+            waitFor("silent without a measurement", () -> TestTone.level < 0);
+            assertEquals(activity.getString(R.string.signal_missing), text(R.id.find_value));
+            view(R.id.close_picker).performClick();
+            assertFalse(TestTone.active);
+            view(R.id.image).performClick();
+            view(R.id.night).performClick();
+            view(R.id.contrast).performClick();
+            view(R.id.steady).performClick();
+            view(R.id.fill).performClick();
+            view(R.id.close_picker).performClick();
+            view(R.id.disconnect).performClick();
+            FakeLink second = new FakeLink(status);
+            second.rows = true;
+            activity.opened(second);
+            waitFor("reconnect", () -> view(R.id.picture).isShown());
+            view(R.id.image).performClick();
+            assertTrue(view(R.id.night).isSelected());
+            assertFalse(((android.widget.Switch) view(R.id.contrast)).isChecked());
+            assertFalse(((android.widget.Switch) view(R.id.steady)).isChecked());
+            assertFalse(((android.widget.Switch) view(R.id.fill)).isChecked());
+            view(R.id.close_picker).performClick();
+            view(R.id.find).performClick();
+            assertFalse(TestTone.active);
+            view(R.id.tone).performClick();
+            assertTrue(TestTone.active);
+            controller.pause().stop();
+            assertFalse(TestTone.active);
+        }
+    }
+
+    private static final class FakeLink implements Link {
+        private byte[] message;
+        private final byte[] line = RowPacket.build(new VideoRow(1, 0, 320, 240, false, true, new byte[320]));
+        volatile boolean started;
+        volatile boolean rows;
+        volatile boolean lost;
+        volatile int attempts;
+
+        FakeLink(String text) {
+            message = text.getBytes(StandardCharsets.US_ASCII);
+        }
+
+        @Override public int read(byte[] buffer) throws IOException {
+            started = true;
+            if (lost) throw new IOException("unplugged");
+            if (message == null) {
+                LockSupport.parkNanos(5_000_000L);
+                if (!rows) return 0;
+                System.arraycopy(line, 0, buffer, 0, line.length);
+                return line.length;
+            }
+            int length = message.length;
+            System.arraycopy(message, 0, buffer, 0, length);
+            message = null;
+            return length;
+        }
+
+        @Override public void write(byte[] data) {
+            if (data[0] == 'V') attempts++;
+        }
+        @Override public void close() {}
     }
 }

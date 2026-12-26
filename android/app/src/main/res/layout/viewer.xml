@@ -1,73 +1,122 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/background">
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <org.espdroid.app.ui.PictureView
-        android:id="@+id/picture"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="@string/picture" />
+    <org.espdroid.app.ui.ViewerOverlay
+        android:id="@+id/screen" android:layout_width="match_parent"
+        android:layout_height="match_parent">
+        <org.espdroid.app.ui.PictureView
+            android:id="@+id/picture" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:contentDescription="@string/picture" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fitsSystemWindows="true"
-        android:orientation="vertical">
+        <View android:id="@+id/mask" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:background="@color/background" />
 
-        <TextView
-            android:id="@+id/status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityLiveRegion="polite"
-            android:background="@color/panel"
-            android:gravity="center"
-            android:padding="12dp"
-            android:textColor="@color/text"
-            android:textSize="16sp" />
-
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <LinearLayout
-            android:id="@+id/controls"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/panel"
-            android:orientation="vertical"
-            android:padding="8dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:paddingBottom="8dp"
-                android:text="@string/not_for_flying"
-                android:textColor="@color/quiet"
-                android:textSize="14sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <Button android:id="@+id/band" style="@style/Key" android:text="@string/band" />
-                <Button android:id="@+id/channel" style="@style/Key" android:text="@string/channel_button" />
-                <Button android:id="@+id/scan" style="@style/Key" android:text="@string/scan" />
-                <Button android:id="@+id/disconnect" style="@style/Key" android:text="@string/disconnect" />
+        <ScrollView android:id="@+id/message" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_gravity="center"
+            android:scrollbars="none">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:gravity="center">
+                <ImageView android:id="@+id/state_icon" android:layout_width="38dp"
+                    android:layout_height="38dp" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/status" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:accessibilityLiveRegion="polite" android:gravity="center"
+                    android:textSize="23sp" android:textStyle="bold" android:textColor="@color/text" />
+                <TextView android:id="@+id/detail" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                    android:gravity="center" android:breakStrategy="balanced" android:textColor="@color/quiet" android:textSize="15sp" />
+                <ProgressBar android:id="@+id/progress" android:layout_width="match_parent"
+                    android:layout_height="12dp" android:layout_marginTop="12dp"
+                    style="?android:attr/progressBarStyleHorizontal" android:indeterminate="true"
+                    android:indeterminateTint="@color/accent" android:importantForAccessibility="no" />
             </LinearLayout>
-        </LinearLayout>
+        </ScrollView>
+        <FrameLayout
+            android:id="@+id/controls" android:layout_width="match_parent"
+            android:layout_height="match_parent">
 
-        <LinearLayout
-            android:id="@+id/welcome"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="8dp">
+            <View android:layout_width="match_parent" android:layout_height="80dp"
+                android:background="@drawable/shade_top" />
+            <View android:layout_width="match_parent" android:layout_height="60dp"
+                android:layout_gravity="bottom" android:background="@drawable/shade_bottom" />
 
-            <Button android:id="@+id/demo" style="@style/Key" android:text="@string/demo" />
-            <Button android:id="@+id/connect" style="@style/Key.Main" android:text="@string/connect" />
-        </LinearLayout>
-    </LinearLayout>
-</FrameLayout>
+            <org.espdroid.app.ui.ActionDock
+                android:layout_width="match_parent" android:layout_height="match_parent">
+
+                <Button android:id="@+id/channel" style="@style/DockButton"
+                    android:text="@string/channels" android:drawableTop="@drawable/ic_channel" />
+
+                <Button android:id="@+id/scan" style="@style/DockButton"
+                    android:text="@string/scan" android:contentDescription="@string/scan_label"
+                    android:drawableTop="@drawable/ic_scan" />
+
+                <Button android:id="@+id/find" style="@style/DockButton"
+                    android:text="@string/finder" android:drawableTop="@drawable/ic_finder" />
+
+                <Button android:id="@+id/photo" style="@style/DockButton"
+                    android:text="@string/photo" android:contentDescription="@string/photo_label"
+                    android:drawableTop="@drawable/ic_photo" />
+
+                <Button android:id="@+id/record" style="@style/DockButton"
+                    android:text="@string/record" android:contentDescription="@string/record_label"
+                    android:drawableTop="@drawable/ic_record" />
+
+                <Button android:id="@+id/image" style="@style/DockButton"
+                    android:text="@string/image" android:drawableTop="@drawable/ic_image" />
+
+            </org.espdroid.app.ui.ActionDock>
+
+            <org.espdroid.app.ui.StatusStrip
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp" android:layout_marginEnd="18dp" android:layout_marginTop="4dp">
+
+                <ImageButton android:id="@+id/disconnect"
+                    android:layout_width="48dp" android:layout_height="48dp"
+                    android:src="@drawable/ic_close" android:contentDescription="@string/disconnect"
+                    android:background="?android:attr/selectableItemBackgroundBorderless" />
+
+                <TextView android:id="@+id/source" style="@style/HudText"
+                    android:layout_gravity="center_vertical" android:drawableStart="@drawable/ic_source"
+                    android:textSize="13sp" android:textAllCaps="true" android:letterSpacing=".055"
+                    android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp"
+                    android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" />
+
+                <TextView android:id="@+id/frequency" style="@style/HudText"
+                    android:drawableStart="@drawable/ic_radio" android:textSize="16sp" />
+
+                <LinearLayout android:id="@+id/levels" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <org.espdroid.app.ui.SignalBars android:id="@+id/strength_bars"
+                        android:layout_width="22dp" android:layout_height="15dp"
+                        android:importantForAccessibility="no" />
+                    <TextView android:id="@+id/strength" style="@style/HudText"
+                        android:layout_marginStart="5dp" />
+                    <TextView android:id="@+id/frame_rate" style="@style/HudText"
+                        android:layout_marginStart="14dp" android:drawableStart="@drawable/ic_rate" />
+                </LinearLayout>
+            </org.espdroid.app.ui.StatusStrip>
+        </FrameLayout>
+
+        <TextView android:id="@+id/caution" style="@style/HudText"
+            android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="10dp"
+            android:background="@drawable/hud_pill" android:drawableStart="@drawable/ic_warning"
+            android:paddingHorizontal="10dp" android:paddingVertical="6dp"
+            android:text="@string/no_flight" android:textSize="12sp" />
+
+        <TextView android:id="@+id/record_clock" style="@style/HudText"
+            android:layout_gravity="top|end" android:layout_marginEnd="12dp"
+            android:layout_marginTop="84dp" android:background="@drawable/hud_pill"
+            android:drawableStart="@drawable/ic_recording" android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp" android:fontFamily="monospace" android:visibility="gone" />
+    </org.espdroid.app.ui.ViewerOverlay>
+
+    <include layout="@layout/welcome" />
+    <include layout="@layout/picker" />
+
+    <TextView android:id="@+id/notice" style="@style/HudText"
+        android:layout_gravity="center_horizontal|bottom" android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="58dp" android:accessibilityLiveRegion="polite"
+        android:paddingHorizontal="16dp" android:paddingVertical="10dp"
+        android:background="@drawable/hud_pill" android:visibility="gone" />
+</merge>

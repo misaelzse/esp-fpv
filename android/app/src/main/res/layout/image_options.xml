@@ -1,0 +1,17 @@
+<org.espdroid.app.ui.ImageOptions xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/image_page">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:orientation="horizontal">
+        <Button android:id="@+id/gray" style="@style/PaletteKey"
+            android:text="@string/gray" android:drawableTop="@drawable/swatch_gray" />
+        <Button android:id="@+id/heat" style="@style/PaletteKey"
+            android:text="@string/heat" android:drawableTop="@drawable/swatch_heat"/>
+        <Button android:id="@+id/night" style="@style/PaletteKey"
+            android:text="@string/night" android:drawableTop="@drawable/swatch_night" />
+    </LinearLayout>
+    <TextView style="@style/SheetCopy" android:text="@string/color_help" />
+    <Switch android:id="@+id/contrast" style="@style/Option" android:text="@string/contrast"/>
+    <Switch android:id="@+id/steady" style="@style/Option" android:text="@string/steady"/>
+    <Switch android:id="@+id/fill" style="@style/Option" android:text="@string/full_screen"/>
+    <TextView style="@style/SheetCopy" android:text="@string/fill_help" />
+</org.espdroid.app.ui.ImageOptions>
