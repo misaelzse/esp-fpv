@@ -1,0 +1,125 @@
+package org.espdroid.app.receiver;
+
+import java.io.IOException;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.LongSupplier;
+import org.espdroid.app.stream.Picture;
+import org.espdroid.app.stream.PictureRate;
+import org.espdroid.app.stream.StreamReader;
+import org.espdroid.app.stream.VideoRow;
+
+/** Runs one connection with the receiver, from the first byte until it is stopped or the cable comes off. */
+public final class ReceiverSession implements Runnable, StreamReader.Output {
+    /** Called by the thread of the session. */
+    public interface Listener {
+        void changed(ReceiverState state);
+        /** The last call. The error is null if the session was stopped. */
+        void ended(IOException error);
+    }
+
+    private static final int BUFFER = 4096;
+    private static final long UNKNOWN_BOARD_MS = 12_000; /* the firmware speaks at least every 5 s */
+    private static final long NO_VIDEO_MS = 1500;
+
+    private final Link link;
+    private final Picture picture;
+    private final Listener listener;
+    private final LongSupplier clock;
+    private final StreamReader reader = new StreamReader(this);
+    private final ReceiverText text = new ReceiverText();
+    private final VideoSwitch video = new VideoSwitch();
+    private final PictureRate rate = new PictureRate();
+    private final Queue<ReceiverKey> keys = new ConcurrentLinkedQueue<>();
+    private volatile boolean stopped;
+    private long started;
+    private long lastRow = -1;
+    private boolean fourBits;
+    private boolean askedStatus;
+    private ReceiverState state;
+
+    /** The clock gives milliseconds. */
+    public ReceiverSession(Link link, Picture picture, Listener listener, LongSupplier clock) {
+        this.link = link;
+        this.picture = picture;
+        this.listener = listener;
+        this.clock = clock;
+    }
+
+    /** From any thread. Ignored until the board is recognized. */
+    public void press(ReceiverKey key) {
+        keys.add(key);
+    }
+
+    /** From any thread. The session then turns the video off, closes the link and ends. */
+    public void stop() {
+        stopped = true;
+    }
+
+    @Override public void run() {
+        IOException error = null;
+        byte[] buffer = new byte[BUFFER];
+        started = clock.getAsLong();
+        try {
+            while (!stopped) {
+                reader.push(buffer, link.read(buffer));
+                step(clock.getAsLong());
+            }
+            if (showing(clock.getAsLong()) || text.video() == ReceiverText.Video.ON) send(ReceiverKey.VIDEO);
+        } catch (IOException e) {
+            error = e;
+        } finally {
+            link.close();
+            listener.ended(stopped ? null : error);
+        }
+    }
+
+    private void step(long now) throws IOException {
+        ReceiverKey automatic = video.next(now, recognized(), text.video(), fourBits);
+        if (automatic != null) send(automatic);
+        if (recognized() && !askedStatus) {
+            askedStatus = true;
+            send(ReceiverKey.STATUS);
+        }
+        for (ReceiverKey key; (key = keys.poll()) != null;) if (recognized()) send(key);
+        ReceiverState current = new ReceiverState(phase(now), text.channel(), text.mhz(), rate.at(now));
+        if (!current.equals(state)) {
+            state = current;
+            listener.changed(current);
+        }
+    }
+
+    private ReceiverState.Phase phase(long now) {
+        if (showing(now)) return ReceiverState.Phase.SHOWING;
+        if (!recognized()) {
+            return now - started < UNKNOWN_BOARD_MS ? ReceiverState.Phase.IDENTIFYING : ReceiverState.Phase.UNKNOWN_BOARD;
+        }
+        if (text.scanning()) return ReceiverState.Phase.SCANNING;
+        return video.ignored(text.video()) ? ReceiverState.Phase.NO_USB_VIDEO : ReceiverState.Phase.NO_VIDEO;
+    }
+
+    private boolean recognized() {
+        return lastRow >= 0 || text.recognized();
+    }
+
+    private boolean showing(long now) {
+        return lastRow >= 0 && now - lastRow < NO_VIDEO_MS;
+    }
+
+    private void send(ReceiverKey key) throws IOException {
+        link.write(new byte[] {key.letter});
+        if (key == ReceiverKey.SCAN) text.scanStarted();
+    }
+
+    @Override public void row(VideoRow row) {
+        lastRow = clock.getAsLong();
+        fourBits = row.fourBits();
+        video.row(lastRow);
+        rate.add(row);
+        picture.put(row);
+    }
+
+    @Override public void line(String line) {
+        text.line(line);
+    }
+}

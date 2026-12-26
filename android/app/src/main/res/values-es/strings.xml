@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome">Enchufá la ESP32-C5 con un cable USB de datos.</string>
+    <string name="connect">Conectar</string>
+    <string name="demo">Probar sin placa</string>
+    <string name="disconnect">Cerrar</string>
+    <string name="band">Banda</string>
+    <string name="channel_button">Canal</string>
+    <string name="scan">Buscar</string>
+    <string name="channel">%1$s · %2$d MHz</string>
+    <string name="no_channel">Canal desconocido</string>
+    <string name="identifying">Esperando a la placa…</string>
+    <string name="unknown_board">Esta placa no tiene el firmware que recibe video.</string>
+    <string name="no_usb_video">Este firmware no manda video por USB. Instalá el de la guía.</string>
+    <string name="scanning">Buscando video en todos los canales…</string>
+    <string name="no_video">%1$s · Sin video. ¿Está prendido el dron?</string>
+    <string name="showing">%1$s · %2$.1f imágenes por segundo</string>
+    <string name="disconnected">Cerrado.</string>
+    <string name="connection_lost">Se cortó la conexión. Revisá el cable y volvé a conectar.</string>
+    <string name="no_board">No encontré ninguna placa. Revisá que el cable sea de datos.</string>
+    <string name="several_boards">Hay varias placas ESP32 conectadas. Dejá una sola.</string>
+    <string name="no_permission">Android necesita tu permiso para usar la placa.</string>
+    <string name="open_failed">No se pudo abrir la placa. Cerrá las otras apps que la usen.</string>
+    <string name="picture">Video del dron</string>
+    <string name="not_for_flying">Esta imagen es muy lenta para volar.</string>
+</resources>

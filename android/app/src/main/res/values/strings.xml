@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">esp-droid</string>
+    <string name="welcome">Plug in the ESP32-C5 with a USB data cable.</string>
+    <string name="connect">Connect</string>
+    <string name="demo">Try without a board</string>
+    <string name="disconnect">Close</string>
+    <string name="band">Band</string>
+    <string name="channel_button">Channel</string>
+    <string name="scan">Scan</string>
+    <string name="channel">%1$s · %2$d MHz</string>
+    <string name="no_channel">Channel unknown</string>
+    <string name="identifying">Waiting for the board…</string>
+    <string name="unknown_board">This board does not run the video receiver firmware.</string>
+    <string name="no_usb_video">This firmware does not send video over USB. Install the one from the guide.</string>
+    <string name="scanning">Looking for video on every channel…</string>
+    <string name="no_video">%1$s · No video. Is the drone on?</string>
+    <string name="showing">%1$s · %2$.1f pictures per second</string>
+    <string name="disconnected">Closed.</string>
+    <string name="connection_lost">The connection was lost. Check the cable and connect again.</string>
+    <string name="no_board">No board found. Check that the cable carries data.</string>
+    <string name="several_boards">Several ESP32 boards are connected. Leave only one.</string>
+    <string name="no_permission">Android needs your permission to use the board.</string>
+    <string name="open_failed">The board could not be opened. Close other apps that use it.</string>
+    <string name="picture">Video from the drone</string>
+    <string name="not_for_flying">This picture is too slow for flying.</string>
+</resources>

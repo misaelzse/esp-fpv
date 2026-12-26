@@ -1,0 +1,138 @@
+package org.espdroid.app.receiver;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeMap;
+import org.espdroid.app.demo.DemoReceiver;
+import org.espdroid.app.stream.Picture;
+import org.junit.Test;
+
+/** Runs whole sessions on a clock that only moves when the session waits for data. */
+public final class ReceiverSessionTest implements ReceiverSession.Listener {
+    private final Picture picture = new Picture();
+    private final List<ReceiverState> states = new ArrayList<>();
+    private final TreeMap<Long, Runnable> plan = new TreeMap<>();
+    private final StringBuilder keys = new StringBuilder();
+    private ReceiverSession session;
+    private long now;
+    private int ends;
+    private boolean closed;
+    private IOException error;
+
+    @Override public void changed(ReceiverState state) {
+        states.add(state);
+    }
+
+    @Override public void ended(IOException reason) {
+        ends++;
+        error = reason;
+    }
+
+    private void pass(long milliseconds) {
+        now += milliseconds;
+        while (!plan.isEmpty() && plan.firstKey() <= now) plan.pollFirstEntry().getValue().run();
+    }
+
+    private void run(Link link) {
+        session = new ReceiverSession(new Link() {
+            @Override public int read(byte[] buffer) throws IOException {
+                return link.read(buffer);
+            }
+
+            @Override public void write(byte[] data) throws IOException {
+                keys.append(new String(data, StandardCharsets.US_ASCII));
+                link.write(data);
+            }
+
+            @Override public void close() {
+                closed = true;
+                link.close();
+            }
+        }, picture, this, () -> now);
+        session.run();
+    }
+
+    private ReceiverState last() {
+        return states.get(states.size() - 1);
+    }
+
+    /** A board that repeats one line and ignores every key. */
+    private Link board(String line) {
+        return new Link() {
+            @Override public int read(byte[] buffer) {
+                pass(100);
+                byte[] text = (line + "\n").getBytes(StandardCharsets.US_ASCII);
+                System.arraycopy(text, 0, buffer, 0, text.length);
+                return text.length;
+            }
+
+            @Override public void write(byte[] data) {}
+
+            @Override public void close() {}
+        };
+    }
+
+    @Test public void showsVideoAndTunesTheReceiver() {
+        plan.put(8000L, () -> {
+            assertEquals(ReceiverState.Phase.SHOWING, last().phase());
+            assertEquals("R1", last().channel());
+            assertEquals(7.3, last().picturesPerSecond(), .3);
+            session.press(ReceiverKey.NEXT_CHANNEL);
+        });
+        plan.put(9000L, () -> {
+            assertEquals("R2", last().channel());
+            assertEquals(5695, last().mhz());
+            session.press(ReceiverKey.SCAN);
+        });
+        plan.put(11_000L, () -> assertEquals(ReceiverState.Phase.SCANNING, last().phase()));
+        plan.put(14_000L, () -> {
+            assertEquals(ReceiverState.Phase.SHOWING, last().phase());
+            assertEquals("R4", last().channel());
+            session.stop();
+        });
+        run(new DemoReceiver(() -> now, this::pass));
+        assertEquals("TVBcsV", keys.toString());
+        assertEquals(320, picture.takeIfChanged().width());
+        assertNull(error);
+        assertTrue(closed && ends == 1);
+    }
+
+    @Test public void neverTouchesAnotherBoard() {
+        plan.put(5000L, () -> {
+            assertEquals(ReceiverState.Phase.IDENTIFYING, last().phase());
+            session.press(ReceiverKey.SCAN);
+        });
+        plan.put(20_000L, () -> session.stop());
+        run(board("READY 1"));
+        assertEquals(ReceiverState.Phase.UNKNOWN_BOARD, last().phase());
+        assertEquals("", keys.toString());
+    }
+
+    @Test public void saysWhenTheFirmwareHasNoVideoOverUsb() {
+        plan.put(20_000L, () -> session.stop());
+        run(board("HB t_s=5 stage=live"));
+        assertEquals(ReceiverState.Phase.NO_USB_VIDEO, last().phase());
+        assertEquals("TVVVV", keys.toString());
+    }
+
+    @Test public void endsWhenTheCableComesOff() {
+        run(new Link() {
+            @Override public int read(byte[] buffer) throws IOException {
+                throw new IOException("unplugged");
+            }
+
+            @Override public void write(byte[] data) {}
+
+            @Override public void close() {}
+        });
+        assertNotNull(error);
+        assertTrue(closed && ends == 1);
+    }
+}

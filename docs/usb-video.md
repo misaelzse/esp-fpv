@@ -40,11 +40,32 @@ Console text can appear between packets. Look for `C5 56`, check the CRC, and sk
 
 ## Android: the C5 alone
 
-1. Open the port with the approach of `CdcPort.java` ([phone-apps.md](phone-apps.md#android-usb)).
-2. Read blocks of 16 KB on a dedicated thread. The reference app reads 64 bytes at a time, which suits short text but is too slow here.
-3. Rebuild the rows in a plain class without Android imports, so that it can be tested on the computer with a recorded stream.
-4. Draw into a `SurfaceView` from native code. Do not pass pictures through React Native.
-5. Use React Native, or a plain Android screen, only for the channel buttons and the state of the connection.
+The app is in `android/`. Each package has one subject, in `app/src/main/java/org/espdroid/app/`:
+
+| Package | Subject | Needs Android |
+| --- | --- | --- |
+| `stream` | Splits the bytes into rows and text, and puts the rows in a picture | No |
+| `receiver` | Runs a connection: recognizes the firmware, starts the video, tunes the channel | No |
+| `demo` | Stands in for the board, with the same packets, text and keys | No |
+| `usb` | Finds the board, asks for access and reads its port | Yes |
+| `ui` | The only screen | Yes |
+
+Choices that matter with a real board:
+
+- **It never touches DTR or RTS.** Their sequences restart the board.
+- **It sends no key until the board identifies itself.** Every ESP32-C3, C5, C6 and S3 has the same USB numbers, and other firmware would obey the keys in its own way. C5VRX writes a line at least every 5 seconds, so the wait is short.
+- **`V` and `B` are toggles.** The app reads the answer before it sends one again.
+- **Four reads wait at the same time**, so that the board does not have to pause between them.
+- **It asks for 4 bits per pixel**, which almost doubles the pictures per second.
+
+### What the app says
+
+| Message | Meaning |
+| --- | --- |
+| No board found | The cable only charges, or the phone does not power USB devices |
+| This board does not run the video receiver firmware | Nothing from C5VRX arrived in 12 seconds |
+| This firmware does not send video over USB | It is C5VRX without the USB video patch. Install `reference/c5vrx-groundstation/firmware/bin` |
+| No video. Is the drone on? | The receiver works, but there is no signal on this channel. Use Scan |
 
 ## iPhone: the C5 with an S3
 

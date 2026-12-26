@@ -1,0 +1,54 @@
+package org.espdroid.app.receiver;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+/** The lines follow the formats inside the published firmware. */
+public final class ReceiverTextTest {
+    private final ReceiverText text = new ReceiverText();
+
+    @Test public void doesNotRecognizeOtherFirmware() {
+        for (String line : new String[] {"", "ESP-ROM:esp32c3-api1-20210207", "I (24) boot: ESP-IDF v5.5", "READY 1"}) text.line(line);
+        assertFalse(text.recognized());
+        assertNull(text.video());
+    }
+
+    @Test public void recognizesTheHeartbeat() {
+        text.line("HB t_s=15 stage=live gain=70 menu=0 startup=0 busy=0");
+        assertTrue(text.recognized());
+    }
+
+    @Test public void followsTheChannel() {
+        text.line("STATUS channel=R1 freq=5658 afc_locked=0 standard=AUTO");
+        assertEquals("R1", text.channel());
+        assertEquals(5658, text.mhz());
+        text.line("[CHANNEL] F4 5800 MHz");
+        assertEquals("F4", text.channel());
+        text.line("[VIDEO] locked R8 5917 MHz NTSC offset_khz=12 gain=70");
+        assertEquals("R8", text.channel());
+        assertEquals(5917, text.mhz());
+    }
+
+    @Test public void followsTheVideoSwitch() {
+        text.line("USBVIDEO on 320x288/240 8bit");
+        assertEquals(ReceiverText.Video.ON, text.video());
+        text.line("USBVIDEO off frames=3 packets=720 kB=238");
+        assertEquals(ReceiverText.Video.OFF, text.video());
+        text.line("USBVIDEO on std=NTSC depth=4bit frames=3");
+        assertEquals(ReceiverText.Video.ON, text.video());
+        text.line("USBVIDEO refused memory need=9000 free=100");
+        assertEquals(ReceiverText.Video.OFF, text.video());
+    }
+
+    @Test public void scanLastsUntilItsResult() {
+        text.scanStarted();
+        text.line("SCAN candidate R3 5732 MHz video=1 offset_khz=0 quality=80 ok");
+        assertTrue(text.scanning());
+        text.line("SCAN result=found channel=R3");
+        assertFalse(text.scanning());
+    }
+}

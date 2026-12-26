@@ -2,7 +2,7 @@
 
 Watch the analog 5.8 GHz video of an FPV drone on a phone, received by an ESP32-C5 and carried over USB.
 
-**State:** reference material and instructions only. There is no app here yet, and nothing in this folder has been tried on a board.
+**State:** the Android app is written and tested on a computer with a simulated receiver. It has not been tried on a phone or with a board yet. For iPhone there are only instructions.
 
 ## What to know first
 
@@ -12,10 +12,28 @@ Watch the analog 5.8 GHz video of an FPV drone on a phone, received by an ESP32-
 
 | Goal | Android | iPhone |
 | --- | --- | --- |
-| ESP32-C5 alone, by USB | Possible. Firmware exists, the app has to be written | Not possible |
+| ESP32-C5 alone, by USB | This app, with firmware that exists | Not possible |
 | ESP32-C5 with ESP32-S3, by Wi-Fi | Exists, opens in the browser | Exists, opens in Safari |
 | ESP32-C5 with ESP32-S3, by USB | Not needed | Possible. Firmware and app have to be written |
 | RTL8812BU adapter | Exists: fpvDROID | Not possible |
+
+## The Android app
+
+It needs Android 8 or later and a phone that can power USB devices. Build it with JDK 17 and an Android SDK that has platform 37 and Build Tools 37.0.0:
+
+```sh
+android/build.sh
+```
+
+This runs the tests and leaves `build/esp-droid-debug.apk`. Copy that file to the phone and open it to install. **Try without a board** shows a moving test picture that goes through the same code as real video, at the speed calculated for the real port.
+
+| Button | What it does |
+| --- | --- |
+| Band, Channel | Tune the next band or the next channel |
+| Scan | Searches every channel for video |
+| Close | Stops the video and frees the board |
+
+Tap the picture to hide the buttons. The app asks for no Android permissions other than access to the board.
 
 ## Which board
 
@@ -39,13 +57,14 @@ Remove the propellers, and do this on the ground.
    python3 reference/c5vrx-groundstation/host/c5vrx_usbcam.py --serial <port> --four-bit --png-dir build/pictures
    ```
 
-4. On Android, write the app described in [docs/usb-video.md](docs/usb-video.md).
+4. On Android, install the app, connect the board and accept the USB request. If something fails, [docs/usb-video.md](docs/usb-video.md#what-the-app-says) explains each message.
 5. On iPhone, start with [ESP-VRX](reference/ESP-VRX/README.md) over Wi-Fi. It needs an ESP32-S3 as well.
 
 ## Contents
 
 | Path | Subject |
 | --- | --- |
+| [android/](android/) | The Android app |
 | [docs/phone-apps.md](docs/phone-apps.md) | How phone apps for Android and iPhone are built, and what to reuse |
 | [docs/usb-video.md](docs/usb-video.md) | What the C5 can send over USB, and the plan for each phone |
 | [docs/sources.md](docs/sources.md) | Every project downloaded, its license and what it is good for |
