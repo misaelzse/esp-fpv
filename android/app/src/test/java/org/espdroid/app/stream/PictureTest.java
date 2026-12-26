@@ -3,6 +3,7 @@ package org.espdroid.app.stream;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -17,22 +18,25 @@ public final class PictureTest {
         Picture picture = new Picture();
         picture.put(row(1, 2, 255, 128));
         picture.put(row(0, 2, 0, 1));
-        Picture.Snapshot snapshot = picture.takeIfChanged();
+        Picture.Reader reader = new Picture.Reader(picture);
+        Picture.Snapshot snapshot = reader.takeIfChanged();
         assertEquals(2, snapshot.width());
         assertEquals(2, snapshot.height());
         assertArrayEquals(new int[] {0xff000000, 0xff010101, 0xffffffff, 0xff808080}, snapshot.colors());
-        assertNull(picture.takeIfChanged());
+        assertNull(reader.takeIfChanged());
+        assertEquals(2, new Picture.Reader(picture).takeIfChanged().width());
     }
 
     @Test public void startsAgainWhenTheStandardChanges() {
         Picture picture = new Picture();
         picture.put(row(0, 2, 9, 9));
         picture.put(row(2, 3, 7, 7));
-        Picture.Snapshot snapshot = picture.takeIfChanged();
+        Picture.Reader reader = new Picture.Reader(picture);
+        Picture.Snapshot snapshot = reader.takeIfChanged();
         assertEquals(3, snapshot.height());
         assertEquals(0xff000000, snapshot.colors()[0]);
         picture.clear();
-        assertEquals(0, picture.takeIfChanged().width());
+        assertTrue(reader.takeIfChanged().empty());
     }
 
     @Test public void countsPicturesFromTheirRows() {

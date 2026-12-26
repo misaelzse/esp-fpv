@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
+import org.espdroid.app.receiver.Channel;
 import org.espdroid.app.receiver.Link;
 import org.espdroid.app.stream.RowPacket;
 import org.espdroid.app.stream.VideoRow;
@@ -18,11 +19,6 @@ public final class DemoReceiver implements Link {
     private static final long READ_WAIT_MS = 10;
     private static final long HEARTBEAT_MS = 5000;
     private static final long SCAN_MS = 2500;
-    private static final String[] BANDS = {"R", "F"};
-    private static final int[][] MHZ = {
-        {5658, 5695, 5732, 5769, 5806, 5843, 5880, 5917},
-        {5740, 5760, 5780, 5800, 5820, 5840, 5860, 5880},
-    };
 
     private final LongSupplier clock;
     private final LongConsumer pause;
@@ -33,8 +29,7 @@ public final class DemoReceiver implements Link {
     private long scanEnd = -1;
     private boolean video;
     private boolean fourBits;
-    private int band;
-    private int channel;
+    private Channel channel = Channel.named("R1");
     private int picture;
     private int rowsSent;
 
@@ -54,9 +49,8 @@ public final class DemoReceiver implements Link {
         }
         if (scanEnd >= 0 && now >= scanEnd) {
             scanEnd = -1;
-            band = 0;
-            channel = 3;
-            say("SCAN result=found channel=%s", name());
+            channel = Channel.named("R4");
+            say("SCAN result=found channel=%s", channel.name());
             sayChannel();
         }
         int room = (int) Math.min(buffer.length, (now - sentUntil) * BYTES_PER_MS);
@@ -96,16 +90,16 @@ public final class DemoReceiver implements Link {
             }
             case 'B' -> fourBits = !fourBits;
             case 'c' -> {
-                channel = (channel + 1) % MHZ[band].length;
+                channel = channel.nextInBand();
                 sayChannel();
             }
             case 'b' -> {
-                band = (band + 1) % BANDS.length;
+                channel = channel.nextBand();
                 sayChannel();
             }
             case 's' -> scanEnd = clock.getAsLong() + SCAN_MS;
             case 'T' -> {
-                say("STATUS channel=%s freq=%d afc_locked=1", name(), MHZ[band][channel]);
+                say("STATUS channel=%s freq=%d afc_locked=1", channel.name(), channel.mhz());
                 say(video ? "USBVIDEO on std=NTSC depth=%s" : "USBVIDEO off depth=%s", depth());
             }
             default -> { /* the firmware ignores unknown letters too */ }
@@ -116,12 +110,8 @@ public final class DemoReceiver implements Link {
         return fourBits ? "4bit" : "8bit";
     }
 
-    private String name() {
-        return BANDS[band] + (channel + 1);
-    }
-
     private void sayChannel() {
-        say("[CHANNEL] %s %d MHz", name(), MHZ[band][channel]);
+        say("[CHANNEL] %s %d MHz", channel.name(), channel.mhz());
     }
 
     private void say(String format, Object... values) {

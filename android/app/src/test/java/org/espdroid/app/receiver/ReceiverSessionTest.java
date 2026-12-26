@@ -99,9 +99,21 @@ public final class ReceiverSessionTest implements ReceiverSession.Listener {
         });
         run(new DemoReceiver(() -> now, this::pass));
         assertEquals("TVBcsV", keys.toString());
-        assertEquals(320, picture.takeIfChanged().width());
+        assertEquals(320, new Picture.Reader(picture).takeIfChanged().width());
         assertNull(error);
         assertTrue(closed && ends == 1);
+    }
+
+    @Test public void goesStraightToAChannel() {
+        plan.put(6000L, () -> session.tune(Channel.named("F3")));
+        plan.put(6030L, () -> assertEquals("F3", last().target().name())); /* six keys take about 60 ms */
+        plan.put(8000L, () -> {
+            assertEquals("F3", last().channel());
+            assertNull(last().target());
+            session.stop();
+        });
+        run(new DemoReceiver(() -> now, this::pass));
+        assertEquals("TVB" + "bbbb" + "cc" + "V", keys.toString());
     }
 
     @Test public void neverTouchesAnotherBoard() {

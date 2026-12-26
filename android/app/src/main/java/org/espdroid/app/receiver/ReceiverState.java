@@ -1,7 +1,7 @@
 package org.espdroid.app.receiver;
 
-/** What the screen shows about the receiver. */
-public record ReceiverState(Phase phase, String channel, int mhz, float picturesPerSecond) {
+/** What the screen shows about the receiver. The target is the channel it is going to, or null. */
+public record ReceiverState(Phase phase, String channel, int mhz, Channel target, float picturesPerSecond) {
     public enum Phase {
         /** Waiting for a line that identifies the firmware. */
         IDENTIFYING,

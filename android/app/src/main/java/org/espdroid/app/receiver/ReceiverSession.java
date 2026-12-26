@@ -3,6 +3,7 @@ package org.espdroid.app.receiver;
 import java.io.IOException;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
 import org.espdroid.app.stream.Picture;
 import org.espdroid.app.stream.PictureRate;
@@ -29,8 +30,10 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
     private final StreamReader reader = new StreamReader(this);
     private final ReceiverText text = new ReceiverText();
     private final VideoSwitch video = new VideoSwitch();
+    private final ChannelDial dial = new ChannelDial();
     private final PictureRate rate = new PictureRate();
     private final Queue<ReceiverKey> keys = new ConcurrentLinkedQueue<>();
+    private final AtomicReference<Channel> wanted = new AtomicReference<>();
     private volatile boolean stopped;
     private long started;
     private long lastRow = -1;
@@ -49,6 +52,11 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
     /** From any thread. Ignored until the board is recognized. */
     public void press(ReceiverKey key) {
         keys.add(key);
+    }
+
+    /** From any thread. Goes to this channel, unless a key is pressed before it arrives. */
+    public void tune(Channel channel) {
+        wanted.set(channel);
     }
 
     /** From any thread. The session then turns the video off, closes the link and ends. */
@@ -81,8 +89,18 @@ public final class ReceiverSession implements Runnable, StreamReader.Output {
             askedStatus = true;
             send(ReceiverKey.STATUS);
         }
-        for (ReceiverKey key; (key = keys.poll()) != null;) if (recognized()) send(key);
-        ReceiverState current = new ReceiverState(phase(now), text.channel(), text.mhz(), rate.at(now));
+        for (ReceiverKey key; (key = keys.poll()) != null;) {
+            if (!recognized()) continue;
+            dial.select(null);
+            send(key);
+        }
+        Channel selected = wanted.getAndSet(null);
+        if (selected != null) dial.select(selected);
+        if (recognized() && !text.scanning()) {
+            ReceiverKey towards = dial.next(now, text.channel());
+            if (towards != null) send(towards);
+        }
+        ReceiverState current = new ReceiverState(phase(now), text.channel(), text.mhz(), dial.target(), rate.at(now));
         if (!current.equals(state)) {
             state = current;
             listener.changed(current);

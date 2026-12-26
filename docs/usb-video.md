@@ -46,6 +46,7 @@ The app is in `android/`. Each package has one subject, in `app/src/main/java/or
 | --- | --- | --- |
 | `stream` | Splits the bytes into rows and text, and puts the rows in a picture | No |
 | `receiver` | Runs a connection: recognizes the firmware, starts the video, tunes the channel | No |
+| `capture` | Draws the picture, and saves photos and MP4 recordings | Yes |
 | `demo` | Stands in for the board, with the same packets, text and keys | No |
 | `usb` | Finds the board, asks for access and reads its port | Yes |
 | `ui` | The only screen | Yes |
@@ -56,6 +57,7 @@ Choices that matter with a real board:
 - **It sends no key until the board identifies itself.** Every ESP32-C3, C5, C6 and S3 has the same USB numbers, and other firmware would obey the keys in its own way. C5VRX writes a line at least every 5 seconds, so the wait is short.
 - **`V` and `B` are toggles.** The app reads the answer before it sends one again.
 - **Four reads wait at the same time**, so that the board does not have to pause between them.
+- **A channel is reached step by step.** The firmware only has keys for the next band and the next channel, so the app presses one, waits until the board reports the change, and goes on. It takes 12 presses at most.
 - **It asks for 4 bits per pixel**, which almost doubles the pictures per second.
 
 ### What the app says
