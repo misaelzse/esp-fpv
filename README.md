@@ -27,7 +27,7 @@ Remove the propellers, and do this on the ground.
 
 1. Connect the antenna to the board. Connect it to the computer with a USB data cable and make a full copy of its flash.
 2. Install the C5VRX firmware with USB video, `reference/c5vrx-groundstation/firmware/bin`. Its author has only tested it in simulation. `flash_args` lists the address of each file.
-3. Check it on the computer before using a phone. This saves every picture that arrives. It needs Python 3 with numpy:
+3. Check it on the computer before using a phone. This saves every picture that arrives. It needs Python 3 with numpy and Pillow, and prints the pictures per second:
 
    ```sh
    python3 reference/c5vrx-groundstation/host/c5vrx_usbcam.py --serial <port> --four-bit --png-dir build/pictures
