@@ -1,0 +1,37 @@
+'use strict';
+
+const RETRY_MS = 1000;
+const picture = document.getElementById('picture');
+const state = document.getElementById('state');
+
+/** Shows a picture and frees the memory of the one before. */
+async function show(blob) {
+  const before = picture.src;
+  picture.src = URL.createObjectURL(blob);
+  await picture.decode();
+  if (before) URL.revokeObjectURL(before);
+  picture.hidden = false;
+  state.hidden = true;
+}
+
+/** The server answers when it has a picture newer than the last one, so there is no need to wait between requests. */
+async function watch() {
+  let last = 0;
+  for (;;) {
+    try {
+      const answer = await fetch(`picture?after=${last}`);
+      if (answer.status === 200) {
+        last = answer.headers.get('X-Picture');
+        await show(await answer.blob());
+      } else if (!answer.ok) {
+        throw new Error(answer.statusText);
+      }
+    } catch {
+      state.textContent = state.dataset.lost;
+      state.hidden = false;
+      await new Promise(resume => setTimeout(resume, RETRY_MS));
+    }
+  }
+}
+
+watch();

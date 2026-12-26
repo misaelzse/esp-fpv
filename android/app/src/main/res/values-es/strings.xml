@@ -23,4 +23,7 @@
     <string name="open_failed">No se pudo abrir la placa. Cerrá las otras apps que la usen.</string>
     <string name="picture">Video del dron</string>
     <string name="not_for_flying">Esta imagen es muy lenta para volar.</string>
+    <string name="language">es</string>
+    <string name="shared_waiting">Esperando la imagen…</string>
+    <string name="shared_lost">El otro teléfono dejó de compartir o se cortó el Wi-Fi. Probando de nuevo…</string>
 </resources>

@@ -24,8 +24,10 @@ apk=app/build/outputs/apk/debug/app-debug.apk
 "$tools/apksigner" verify "$apk"
 "$tools/zipalign" -c 4 "$apk"
 permissions=$("$tools/aapt" dump permissions "$apk")
-if grep -q 'uses-permission' <<<"$permissions"; then
-  printf 'The app must not ask for Android permissions:\n%s\n' "$permissions" >&2
+expected="uses-permission: name='android.permission.ACCESS_LOCAL_NETWORK'
+uses-permission: name='android.permission.INTERNET'"
+if [[ "$(grep 'uses-permission' <<<"$permissions" | sort)" != "$expected" ]]; then
+  printf 'The app must only ask for access to the local network:\n%s\n' "$permissions" >&2
   exit 1
 fi
 cp "$apk" ../build/esp-droid-debug.apk

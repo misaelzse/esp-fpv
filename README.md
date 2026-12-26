@@ -12,7 +12,7 @@ Watch the analog 5.8 GHz video of an FPV drone on a phone, received by an ESP32-
 
 | Goal | Android | iPhone |
 | --- | --- | --- |
-| ESP32-C5 alone, by USB | This app, with firmware that exists | Not possible |
+| ESP32-C5 alone, by USB | This app, with firmware that exists | Not possible. It can watch through an Android phone that runs this app |
 | ESP32-C5 with ESP32-S3, by Wi-Fi | Exists, opens in the browser | Exists, opens in Safari |
 | ESP32-C5 with ESP32-S3, by USB | Not needed | Possible. Firmware and app have to be written |
 | RTL8812BU adapter | Exists: fpvDROID | Not possible |
@@ -33,7 +33,11 @@ This runs the tests and leaves `build/esp-droid-debug.apk`. Copy that file to th
 | Scan | Searches every channel for video |
 | Close | Stops the video and frees the board |
 
-Tap the picture to hide the buttons. The app asks for no Android permissions other than access to the board.
+Tap the picture to hide the buttons.
+
+The app can also go straight to one of the 48 channels, show the strength of the signal, beep faster as you get closer to a lost drone, list the drones that a scan finds, save photos and recordings, and improve the contrast and noise of the picture. Another phone, an iPhone included, can watch in its browser over the same Wi-Fi or over the hotspot of the Android phone. That is off until you start it, and works only with the full address or its QR code.
+
+The only Android permissions are for the local network, for that last function.
 
 ## Which board
 

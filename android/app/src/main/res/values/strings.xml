@@ -24,4 +24,7 @@
     <string name="open_failed">The board could not be opened. Close other apps that use it.</string>
     <string name="picture">Video from the drone</string>
     <string name="not_for_flying">This picture is too slow for flying.</string>
+    <string name="language">en</string>
+    <string name="shared_waiting">Waiting for the picture…</string>
+    <string name="shared_lost">The other phone stopped sharing, or the Wi-Fi was lost. Trying again…</string>
 </resources>

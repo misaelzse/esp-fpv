@@ -47,6 +47,9 @@ The app is in `android/`. Each package has one subject, in `app/src/main/java/or
 | `stream` | Splits the bytes into rows and text, and puts the rows in a picture | No |
 | `receiver` | Runs a connection: recognizes the firmware, starts the video, tunes the channel | No |
 | `capture` | Draws the picture, and saves photos and MP4 recordings | Yes |
+| `image` | Contrast, noise and colors | No |
+| `finder` | The beeps to find a lost drone | Only to play them |
+| `share` | Shows the video in the browser of other phones, with a QR code | Only to read the picture |
 | `demo` | Stands in for the board, with the same packets, text and keys | No |
 | `usb` | Finds the board, asks for access and reads its port | Yes |
 | `ui` | The only screen | Yes |
@@ -58,6 +61,8 @@ Choices that matter with a real board:
 - **`V` and `B` are toggles.** The app reads the answer before it sends one again.
 - **Four reads wait at the same time**, so that the board does not have to pause between them.
 - **A channel is reached step by step.** The firmware only has keys for the next band and the next channel, so the app presses one, waits until the board reports the change, and goes on. It takes 12 presses at most.
+- **The signal strength comes from the gain.** The board changes its gain to keep the signal at a constant level, and reports it once per second. In the recordings of the C5VRX project the gain goes from about 20 beside the drone to 83 without a signal. The app shows that range as 100 to 0. It gives no direction and no distance.
+- **A drone shows up on several channels of a scan.** The app keeps the best channel of those less than 10 MHz apart, and leaves out those more than 3 MHz off centre, which is also the limit of the firmware.
 - **It asks for 4 bits per pixel**, which almost doubles the pictures per second.
 
 ### What the app says
