@@ -19,7 +19,13 @@ Watch the analog 5.8 GHz video of an FPV drone on a phone, received by an ESP32-
 
 ## Which board
 
-The projects here are written for the **Seeed Studio XIAO ESP32-C5** or for boards with an ESP32-C5-WROOM-1 module. Only the C5 has 5 GHz radio: a C3, C6 or S3 cannot receive this video. Look at the exact name on the board before writing any firmware, since the pins differ.
+| Board | Receives 5.8 GHz video | Use |
+| --- | --- | --- |
+| **Seeed Studio XIAO ESP32-C5** | Yes | The receiver. C5VRX, ESP-VRX and the USB video firmware are written for it |
+| ESP32-C6 Super Mini | No, its radio is 2.4 GHz only | None in this project. Like the C5, it only has a serial USB port, so it cannot serve as the bridge to an iPhone |
+| ESP32-S3 with native USB | No | The bridge to an iPhone |
+
+The XIAO ESP32-C5 needs a 5.8 GHz antenna on its small U.FL connector. Never power it without one.
 
 ## When the board arrives
 
