@@ -76,7 +76,7 @@ public final class PictureShare {
                 .replace("{{language}}", context.getString(R.string.language))
                 .replace("{{waiting}}", context.getString(R.string.shared_waiting))
                 .replace("{{lost}}", context.getString(R.string.shared_lost))
-                .replace("{{warning}}", context.getString(R.string.not_for_flying));
+                .replace("{{warning}}", context.getString(R.string.no_flight));
         return Map.of("", new VideoServer.File("text/html; charset=utf-8", html.getBytes(StandardCharsets.UTF_8)),
                 "page.css", new VideoServer.File("text/css; charset=utf-8", asset("page.css")),
                 "page.js", new VideoServer.File("text/javascript; charset=utf-8", asset("page.js")));

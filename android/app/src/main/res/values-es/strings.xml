@@ -95,4 +95,20 @@
     <string name="language">es</string>
     <string name="shared_waiting">Esperando la imagen…</string>
     <string name="shared_lost">El otro teléfono dejó de compartir o se cortó el Wi-Fi. Probando de nuevo…</string>
+    <string name="share_title">Ver en otro teléfono</string>
+    <string name="share_help">Otro teléfono, también un iPhone, puede ver el video en su navegador. Tiene que estar en el mismo Wi-Fi, o en la zona Wi-Fi de este teléfono. Se corta si salís de la app.</string>
+    <string name="share_start">Compartir video</string>
+    <string name="share_stop">Dejar de compartir</string>
+    <string name="share_scan">Escaneá el código con la cámara o abrí esta dirección:</string>
+    <string name="share_code">Código QR de la dirección</string>
+    <string name="share_no_wifi">Este teléfono no está en una red Wi-Fi. Conectalo a una o activá su zona Wi-Fi, y volvé a probar.</string>
+    <string name="share_failed">No se pudo compartir. Volvé a probar.</string>
+    <string name="share_not_allowed">Sin el permiso de red local, otros teléfonos no pueden ver el video. Podés darlo en los ajustes de la app.</string>
+    <string name="share_badge">Compartiendo · %1$d</string>
+    <string name="share_badge_label">Compartiendo. %1$s</string>
+    <plurals name="share_watching">
+        <item quantity="one">%1$d teléfono mirando</item>
+        <item quantity="many">%1$d teléfonos mirando</item>
+        <item quantity="other">%1$d teléfonos mirando</item>
+    </plurals>
 </resources>

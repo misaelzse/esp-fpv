@@ -32,6 +32,7 @@
             <include layout="@layout/channels" />
             <include layout="@layout/finder" />
             <include layout="@layout/image_options" />
+            <include layout="@layout/share" />
 
             <LinearLayout android:id="@+id/results_page" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:orientation="vertical">

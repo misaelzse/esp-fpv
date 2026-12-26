@@ -24,7 +24,8 @@ public final class ViewerSheet extends FrameLayout {
         CHANNELS(R.id.channel_page, R.string.channels, R.id.channel),
         RESULTS(R.id.results_page, R.string.results, R.id.scan),
         FIND(R.id.find_page, R.string.finder_title, R.id.find),
-        IMAGE(R.id.image_page, R.string.image_title, R.id.image);
+        IMAGE(R.id.image_page, R.string.image_title, R.id.image),
+        SHARE(R.id.share_page, R.string.share_title, R.id.share);
 
         final int body, title, trigger;
 
@@ -38,6 +39,7 @@ public final class ViewerSheet extends FrameLayout {
     private ChannelPicker channels;
     private FinderPanel finder;
     private ImageOptions image;
+    private SharePanel share;
     private ScrollView sheet;
     private ViewerOverlay screen;
     private Consumer<Channel> choose;
@@ -56,6 +58,7 @@ public final class ViewerSheet extends FrameLayout {
         channels.setup(listener);
         finder = findViewById(R.id.find_page);
         image = findViewById(R.id.image_page);
+        share = findViewById(R.id.share_page);
         findViewById(R.id.close_picker).setOnClickListener(v -> dismiss.run());
         findViewById(R.id.last_scan).setOnClickListener(v -> open(Page.RESULTS, state, simulation));
         findViewById(R.id.manual).setOnClickListener(v -> open(Page.CHANNELS, state, simulation));
@@ -66,11 +69,13 @@ public final class ViewerSheet extends FrameLayout {
     void begin(ViewerOverlay viewer, Picture picture) {
         screen = viewer;
         image.begin(viewer, picture);
+        share.begin(viewer, picture);
     }
 
     void end() {
         finder.silence();
         image.end();
+        share.end();
         screen = null;
         state = null;
     }
@@ -106,6 +111,10 @@ public final class ViewerSheet extends FrameLayout {
         }
         if (page == Page.RESULTS && (state == null || changed || !current.found().equals(state.found()))) results(current);
         state = current;
+    }
+
+    void permissionAnswered(int request) {
+        share.permissionAnswered(request);
     }
 
     boolean previewing() {

@@ -21,6 +21,7 @@ import java.util.function.BooleanSupplier;
 import org.espdroid.app.R;
 import org.espdroid.app.capture.PictureCapture;
 import org.espdroid.app.finder.DroneFinder;
+import org.espdroid.app.share.PictureShare;
 import org.espdroid.app.stream.Picture;
 import org.espdroid.app.receiver.Channel;
 import org.espdroid.app.receiver.Link;
@@ -106,7 +107,8 @@ public final class ViewerScreenTest {
             assertTrue(view(R.id.frame_rate).getContentDescription().toString().endsWith("second")
                     || view(R.id.frame_rate).getContentDescription().toString().endsWith("segundo"));
             save(name + "-video");
-            targets(R.id.disconnect, R.id.photo, R.id.record, R.id.scan, R.id.channel, R.id.find, R.id.image);
+            targets(R.id.disconnect, R.id.photo, R.id.record, R.id.scan, R.id.channel, R.id.find, R.id.image,
+                    R.id.share);
             assertTrue(view(R.id.record).isEnabled());
             assertTrue(view(R.id.photo).isEnabled());
 
@@ -387,6 +389,86 @@ public final class ViewerScreenTest {
         } finally {
             TestCapture.active = null;
         }
+    }
+
+    /** Answers with a fixed address, so that no test opens a server or shows the network of the computer. */
+    @Implements(value = PictureShare.class, isInAndroidSdk = false)
+    public static final class TestShare {
+        private static PictureShare.Problem problem;
+        private static int watching;
+        private static boolean active;
+        private PictureShare.Listener listener;
+
+        @Implementation protected void __constructor__(Context context, Picture picture, PictureShare.Listener callback) {
+            listener = callback;
+        }
+
+        @Implementation protected void start() {
+            active = problem == null;
+            if (active) listener.sharing("http://192.168.1.5:8080/k7m2pq/");
+            else listener.failed(problem);
+        }
+
+        @Implementation protected void stop() { active = false; }
+        @Implementation protected boolean running() { return active; }
+        @Implementation protected int watching() { return watching; }
+    }
+
+    private void share(String name) throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            view(R.id.demo).performClick();
+            waitFor("video", () -> text(R.id.frequency).contains("R1") && view(R.id.picture).isShown());
+            view(R.id.share).performClick();
+            assertFalse("sharing needs a separate tap", TestShare.active);
+            save(name + "-share");
+            TestShare.problem = PictureShare.Problem.NO_WIFI;
+            view(R.id.share_toggle).performClick();
+            assertEquals(activity.getString(R.string.share_no_wifi), text(R.id.share_help));
+            assertFalse(view(R.id.share_badge).isShown());
+
+            TestShare.problem = null;
+            TestShare.watching = 1;
+            view(R.id.share_toggle).performClick();
+            save(name + "-sharing");
+            assertEquals("http://192.168.1.5:8080/k7m2pq/", text(R.id.share_address));
+            assertTrue(view(R.id.share_code).isShown());
+            targets(R.id.share_toggle);
+            view(R.id.close_picker).performClick();
+            assertTrue(TestShare.active);
+            assertTrue(view(R.id.share_badge).isShown());
+            TestShare.watching = 2;
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(1100));
+            assertTrue(text(R.id.share_badge).endsWith("2"));
+            save(name + "-shared-video");
+            if (view(R.id.controls).isShown()) view(R.id.picture).performClick();
+            assertTrue(view(R.id.share_badge).isShown());
+            view(R.id.picture).performClick();
+            view(R.id.share).performClick();
+            view(R.id.share_toggle).performClick();
+            assertFalse(TestShare.active);
+            assertFalse(view(R.id.share_badge).isShown());
+
+            view(R.id.share_toggle).performClick();
+            assertTrue(TestShare.active);
+            controller.pause().stop();
+            assertFalse(TestShare.active);
+        } finally {
+            TestShare.problem = null;
+            TestShare.active = false;
+        }
+    }
+
+    @Test @Config(qualifiers = "es-w892dp-h412dp-land-xhdpi", shadows = TestShare.class,
+            instrumentedPackages = "org.espdroid.app.share")
+    public void sharingInLandscape() throws Exception {
+        share("landscape-es");
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h640dp-port-xhdpi", shadows = TestShare.class,
+            instrumentedPackages = "org.espdroid.app.share")
+    public void sharingOnASmallPhone() throws Exception {
+        share("compact");
     }
 
     /** Exercise audio lifecycle without allocating a real Android audio output on the host. */

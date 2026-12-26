@@ -95,4 +95,19 @@
     <string name="language">en</string>
     <string name="shared_waiting">Waiting for the picture…</string>
     <string name="shared_lost">The other phone stopped sharing, or the Wi-Fi was lost. Trying again…</string>
+    <string name="share_title">Watch on another phone</string>
+    <string name="share_help">Another phone, an iPhone included, can watch the video in its browser. It has to be on the same Wi-Fi, or on the hotspot of this phone. Leaving the app ends it.</string>
+    <string name="share_start">Share video</string>
+    <string name="share_stop">Stop sharing</string>
+    <string name="share_scan">Scan the code with the camera, or open this address:</string>
+    <string name="share_code">QR code of the address</string>
+    <string name="share_no_wifi">This phone is not on a Wi-Fi network. Connect it to one or turn on its hotspot, and try again.</string>
+    <string name="share_failed">Could not share. Try again.</string>
+    <string name="share_not_allowed">Without the local network permission, other phones cannot watch the video. You can allow it in the settings of the app.</string>
+    <string name="share_badge">Sharing · %1$d</string>
+    <string name="share_badge_label">Sharing. %1$s</string>
+    <plurals name="share_watching">
+        <item quantity="one">%1$d phone watching</item>
+        <item quantity="other">%1$d phones watching</item>
+    </plurals>
 </resources>

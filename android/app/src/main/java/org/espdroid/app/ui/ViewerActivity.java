@@ -58,6 +58,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         findViewById(R.id.channel).setOnClickListener(v -> openPicker(ViewerSheet.Page.CHANNELS));
         findViewById(R.id.find).setOnClickListener(v -> openPicker(ViewerSheet.Page.FIND));
         findViewById(R.id.image).setOnClickListener(v -> openPicker(ViewerSheet.Page.IMAGE));
+        findViewById(R.id.share).setOnClickListener(v -> openPicker(ViewerSheet.Page.SHARE));
         findViewById(R.id.scan).setOnClickListener(v -> scan());
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -83,6 +84,11 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         finder.stop();
         if (session != null) end(0);
         super.onStop();
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        picker.permissionAnswered(request);
     }
 
     @Override public void onUserInteraction() {
@@ -228,6 +234,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         CaptureControls.enable(findViewById(R.id.image), live);
         CaptureControls.enable(findViewById(R.id.scan), canTune());
         CaptureControls.enable(findViewById(R.id.channel), canTune());
+        CaptureControls.enable(findViewById(R.id.share), canTune());
         capture.show(live);
         overlay.video(live);
         if (changed) message(StatusText.of(getResources(), state));

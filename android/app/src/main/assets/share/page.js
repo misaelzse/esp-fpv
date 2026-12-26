@@ -14,6 +14,12 @@ async function show(blob) {
   state.hidden = true;
 }
 
+/** Covers the last picture, which must not look like the current one. */
+function cover(text) {
+  state.textContent = text;
+  state.hidden = false;
+}
+
 /** The server answers when it has a picture newer than the last one, so there is no need to wait between requests. */
 async function watch() {
   let last = 0;
@@ -23,12 +29,13 @@ async function watch() {
       if (answer.status === 200) {
         last = answer.headers.get('X-Picture');
         await show(await answer.blob());
-      } else if (!answer.ok) {
+      } else if (answer.status === 204) {
+        cover(state.dataset.waiting);
+      } else {
         throw new Error(answer.statusText);
       }
     } catch {
-      state.textContent = state.dataset.lost;
-      state.hidden = false;
+      cover(state.dataset.lost);
       await new Promise(resume => setTimeout(resume, RETRY_MS));
     }
   }
