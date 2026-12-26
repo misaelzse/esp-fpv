@@ -13,7 +13,7 @@
             android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
             <TextView style="@style/SheetCopy" android:text="@string/share_scan" />
             <TextView android:id="@+id/share_address" style="@style/SheetCopy"
-                android:textColor="@color/accent" android:textIsSelectable="true" />
+                android:textColor="?attr/controlColor" android:textIsSelectable="true" />
             <TextView android:id="@+id/share_count" style="@style/SheetCopy"
                 android:textColor="@color/text" />
         </LinearLayout>

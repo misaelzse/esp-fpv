@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="controlColor" format="color" />
+    <attr name="controlTint" format="color" />
+    <attr name="onControlColor" format="color" />
+    <attr name="signalColor" format="color" />
+</resources>

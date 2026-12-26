@@ -10,6 +10,8 @@ import org.espdroid.app.R;
 /** The toolbar and the finder use the same scale. A missing reading never lights a segment. */
 public final class SignalBars extends View {
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int lit = ColorScheme.color(getContext(), R.attr.signalColor);
+    private final int idle = getContext().getColor(R.color.bar_idle);
     private int signal = -1;
 
     public SignalBars(Context context, AttributeSet attrs) {
@@ -31,7 +33,7 @@ public final class SignalBars extends View {
         float radius = density * (large ? 2 : 1);
         for (int i = 0; i < count; i++) {
             float high = large ? 0 : getHeight() * (count - i - 1) / (float) count;
-            brush.setColor(getContext().getColor(i * 100 < signal * count ? R.color.accent : R.color.bar_idle));
+            brush.setColor(i * 100 < signal * count ? lit : idle);
             canvas.drawRoundRect(i * width, high, (i + 1) * width - gap, getHeight(), radius, radius, brush);
         }
     }

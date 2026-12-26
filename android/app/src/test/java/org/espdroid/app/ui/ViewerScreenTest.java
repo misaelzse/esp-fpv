@@ -37,6 +37,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSystemClock;
 
@@ -388,6 +389,29 @@ public final class ViewerScreenTest {
             assertFalse(video.running);
         } finally {
             TestCapture.active = null;
+        }
+    }
+
+    @Test @Config(qualifiers = "es-w892dp-h412dp-land-xhdpi") public void keepsTheChosenColors() throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            targets(R.id.colors);
+            assertEquals(activity.getColor(R.color.amber), ColorScheme.color(activity, R.attr.controlColor));
+            assertEquals(activity.getColor(R.color.green), ColorScheme.color(activity, R.attr.signalColor));
+            view(R.id.colors).performClick();
+            assertTrue(ShadowDialog.getLatestDialog().isShowing());
+        }
+        for (ColorScheme scheme : ColorScheme.values()) {
+            scheme.save(activity);
+            try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+                activity = controller.setup().get();
+                assertEquals(scheme, ColorScheme.saved(activity));
+                save("colors-" + scheme.name().toLowerCase(java.util.Locale.ROOT) + "-welcome");
+                view(R.id.demo).performClick();
+                waitFor("video", () -> text(R.id.frequency).contains("R1") && view(R.id.picture).isShown());
+                view(R.id.channel).performClick();
+                save("colors-" + scheme.name().toLowerCase(java.util.Locale.ROOT) + "-channels");
+            }
         }
     }
 

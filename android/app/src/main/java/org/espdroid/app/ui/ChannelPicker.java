@@ -90,7 +90,8 @@ public final class ChannelPicker extends LinearLayout {
             Button key = (Button) bands.getChildAt(i);
             boolean selected = Channel.BANDS.charAt(i) == next;
             key.setSelected(selected);
-            key.setTextColor(getContext().getColor(selected ? R.color.accent : R.color.text));
+            key.setTextColor(selected ? ColorScheme.color(getContext(), R.attr.controlColor)
+                    : getContext().getColor(R.color.text));
         }
         for (Channel channel : Channel.ALL) {
             if (channel.band() != next) continue;
@@ -104,7 +105,8 @@ public final class ChannelPicker extends LinearLayout {
             key.setTag(channel);
             boolean selected = current.equals(channel.name());
             key.setSelected(selected);
-            key.setTextColor(getContext().getColor(selected ? R.color.on_accent : R.color.text));
+            key.setTextColor(selected ? ColorScheme.color(getContext(), R.attr.onControlColor)
+                    : getContext().getColor(R.color.text));
         }
     }
 

@@ -4,7 +4,19 @@
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
-        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorAccent">?attr/controlColor</item>
+        <item name="controlColor">@color/amber</item>
+        <item name="controlTint">@color/amber_tint</item>
+        <item name="onControlColor">@color/on_amber</item>
+        <item name="signalColor">@color/green</item>
+    </style>
+    <style name="AppTheme.Green">
+        <item name="controlColor">@color/green</item>
+        <item name="controlTint">@color/green_tint</item>
+        <item name="onControlColor">@color/on_green</item>
+    </style>
+    <style name="AppTheme.Amber">
+        <item name="signalColor">@color/amber</item>
     </style>
     <style name="Key" parent="android:Widget.Material.Button.Borderless">
         <item name="android:layout_width">match_parent</item>
@@ -19,7 +31,7 @@
     </style>
     <style name="Key.Main">
         <item name="android:background">@drawable/key_main</item>
-        <item name="android:textColor">@color/on_accent</item>
+        <item name="android:textColor">?attr/onControlColor</item>
     </style>
     <style name="HudText" parent="android:Widget.TextView">
         <item name="android:layout_width">wrap_content</item>

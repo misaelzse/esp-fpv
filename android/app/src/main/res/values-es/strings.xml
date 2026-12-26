@@ -111,4 +111,8 @@
         <item quantity="many">%1$d teléfonos mirando</item>
         <item quantity="other">%1$d teléfonos mirando</item>
     </plurals>
+    <string name="colors">Colores</string>
+    <string name="colors_amber_and_green">Ámbar y verde</string>
+    <string name="colors_green">Verde</string>
+    <string name="colors_amber">Ámbar</string>
 </resources>

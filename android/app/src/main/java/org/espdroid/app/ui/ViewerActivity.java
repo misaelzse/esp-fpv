@@ -1,6 +1,7 @@
 package org.espdroid.app.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
@@ -41,6 +42,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
     private final Runnable hideNotice = () -> notice.setVisibility(View.GONE);
 
     @Override protected void onCreate(Bundle saved) {
+        setTheme(ColorScheme.saved(this).theme);
         super.onCreate(saved);
         setContentView(R.layout.viewer);
         screen = findViewById(R.id.screen);
@@ -54,6 +56,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         findViewById(R.id.connect).setOnClickListener(v -> finder.find(true));
         findViewById(R.id.demo).setOnClickListener(v ->
                 begin(new DemoReceiver(SystemClock::elapsedRealtime, SystemClock::sleep)));
+        findViewById(R.id.colors).setOnClickListener(v -> chooseColors());
         findViewById(R.id.disconnect).setOnClickListener(v -> end(0));
         findViewById(R.id.channel).setOnClickListener(v -> openPicker(ViewerSheet.Page.CHANNELS));
         findViewById(R.id.find).setOnClickListener(v -> openPicker(ViewerSheet.Page.FIND));
@@ -114,6 +117,19 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
 
     @Override public void failed(BoardFinder.Problem problem) {
         if (session == null) showProblem(StatusText.error(problem));
+    }
+
+    /** Only offered without a receiver, because new colors need a new screen and that would close it. */
+    private void chooseColors() {
+        ColorScheme[] schemes = ColorScheme.values();
+        String[] names = new String[schemes.length];
+        for (int i = 0; i < names.length; i++) names[i] = getString(schemes[i].label);
+        new AlertDialog.Builder(this).setTitle(R.string.colors)
+                .setSingleChoiceItems(names, ColorScheme.saved(this).ordinal(), (dialog, chosen) -> {
+                    schemes[chosen].save(this);
+                    dialog.dismiss();
+                    recreate();
+                }).show();
     }
 
     private void showProblem(int reason) {

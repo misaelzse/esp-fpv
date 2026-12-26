@@ -2,12 +2,15 @@
     <color name="background">#091018</color>
     <color name="text">#F7FAFC</color>
     <color name="quiet">#BDC8D3</color>
-    <color name="accent">#4ADE80</color>
-    <color name="accent_tint">#264ADE80</color>
-    <color name="on_accent">#06210F</color>
+    <color name="amber">#FFC45A</color>
+    <color name="amber_tint">#26FFC45A</color>
+    <color name="on_amber">#1C1407</color>
+    <color name="green">#4ADE80</color>
+    <color name="green_tint">#264ADE80</color>
+    <color name="on_green">#06210F</color>
     <!-- Only for warnings and for what is not real video, so that both stand out from the controls. -->
-    <color name="warning">#FFC45A</color>
-    <color name="warning_face">#342919</color>
+    <color name="warning">#FF8A4C</color>
+    <color name="warning_face">#38231A</color>
     <!-- Only for recording. -->
     <color name="red">#FF454C</color>
     <color name="button">#202D39</color>

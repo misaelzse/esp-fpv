@@ -4,7 +4,7 @@
     <TextView android:id="@+id/find_caption" style="@style/SheetCopy" android:gravity="center"
         android:text="@string/strength_label"/>
     <TextView android:id="@+id/find_value" style="@style/HudText"
-        android:textColor="@color/accent" android:textSize="48sp"/>
+        android:textColor="?attr/signalColor" android:textSize="48sp"/>
     <org.espdroid.app.ui.SignalBars android:id="@+id/find_segments"
         android:layout_height="22dp" android:layout_width="match_parent"
         android:layout_margin="8dp" android:importantForAccessibility="no"/>

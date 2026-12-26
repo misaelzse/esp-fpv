@@ -2,7 +2,7 @@
     <item>
         <selector>
             <item android:state_selected="true">
-                <shape><corners android:radius="10dp" /><solid android:color="@color/accent" /></shape>
+                <shape><corners android:radius="10dp" /><solid android:color="?attr/controlColor" /></shape>
             </item>
             <item>
                 <shape><corners android:radius="10dp" /><solid android:color="@color/button" /></shape>

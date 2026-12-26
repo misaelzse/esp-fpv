@@ -110,4 +110,8 @@
         <item quantity="one">%1$d phone watching</item>
         <item quantity="other">%1$d phones watching</item>
     </plurals>
+    <string name="colors">Colors</string>
+    <string name="colors_amber_and_green">Amber and green</string>
+    <string name="colors_green">Green</string>
+    <string name="colors_amber">Amber</string>
 </resources>

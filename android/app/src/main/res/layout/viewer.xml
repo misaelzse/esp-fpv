@@ -28,7 +28,7 @@
                 <ProgressBar android:id="@+id/progress" android:layout_width="match_parent"
                     android:layout_height="12dp" android:layout_marginTop="12dp"
                     style="?android:attr/progressBarStyleHorizontal" android:indeterminate="true"
-                    android:indeterminateTint="@color/accent" android:importantForAccessibility="no" />
+                    android:indeterminateTint="?attr/controlColor" android:importantForAccessibility="no" />
             </LinearLayout>
         </ScrollView>
         <FrameLayout
@@ -110,7 +110,7 @@
         <TextView android:id="@+id/share_badge" style="@style/HudText"
             android:layout_gravity="top|center_horizontal" android:layout_marginTop="84dp"
             android:background="@drawable/hud_pill" android:paddingHorizontal="12dp"
-            android:paddingVertical="6dp" android:textColor="@color/accent" android:visibility="gone" />
+            android:paddingVertical="6dp" android:textColor="?attr/signalColor" android:visibility="gone" />
 
         <TextView android:id="@+id/record_clock" style="@style/HudText"
             android:layout_gravity="top|end" android:layout_marginEnd="12dp"
