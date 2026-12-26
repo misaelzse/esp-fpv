@@ -24,6 +24,7 @@ public final class FinderPanel extends LinearLayout {
             }
         }
     };
+    private final SignalScale scale = new SignalScale(getContext());
     private int strength = -1;
 
     public FinderPanel(Context context, AttributeSet attrs) {
@@ -52,6 +53,7 @@ public final class FinderPanel extends LinearLayout {
         TextView value = findViewById(R.id.find_value);
         value.setText(signal < 0 ? getResources().getString(R.string.signal_missing)
                 : getResources().getString(R.string.signal_reading, signal));
+        value.setTextColor(signal < 0 ? getContext().getColor(R.color.quiet) : scale.color(signal));
         value.setContentDescription(describe(getContext(), signal));
         ((SignalBars) findViewById(R.id.find_segments)).display(signal);
         if (finder.running()) finder.hear(signal);

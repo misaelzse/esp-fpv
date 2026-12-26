@@ -2,6 +2,7 @@ package org.espdroid.app.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -522,6 +523,9 @@ public final class ViewerScreenTest {
             waitFor("video", () -> text(R.id.strength).equals("0") && view(R.id.picture).isShown());
             view(R.id.find).performClick();
             String reading = text(R.id.find_value);
+            int weakest = ((TextView) view(R.id.find_value)).getCurrentTextColor();
+            assertEquals(new SignalScale(activity).color(0), weakest);
+            assertNotEquals(new SignalScale(activity).color(100), weakest);
             TestTone.failed = true;
             view(R.id.tone).performClick();
             ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(400));

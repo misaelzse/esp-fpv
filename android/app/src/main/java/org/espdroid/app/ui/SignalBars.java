@@ -7,10 +7,11 @@ import android.util.AttributeSet;
 import android.view.View;
 import org.espdroid.app.R;
 
-/** The toolbar and the finder use the same scale. A missing reading never lights a segment. */
+/** Four bars of one color, or a long meter that shows the whole scale. A missing reading never lights a segment. */
 public final class SignalBars extends View {
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int lit = ColorScheme.color(getContext(), R.attr.signalColor);
+    private final SignalScale scale = new SignalScale(getContext());
     private final int idle = getContext().getColor(R.color.bar_idle);
     private int signal = -1;
 
@@ -33,7 +34,8 @@ public final class SignalBars extends View {
         float radius = density * (large ? 2 : 1);
         for (int i = 0; i < count; i++) {
             float high = large ? 0 : getHeight() * (count - i - 1) / (float) count;
-            brush.setColor(i * 100 < signal * count ? lit : idle);
+            boolean on = i * 100 < signal * count;
+            brush.setColor(!on ? idle : large ? scale.color(i * 100 / (count - 1)) : lit);
             canvas.drawRoundRect(i * width, high, (i + 1) * width - gap, getHeight(), radius, radius, brush);
         }
     }

@@ -19,4 +19,11 @@
     <color name="scrim">#B3080E14</color>
     <color name="ink">#060B10</color>
     <color name="bar_idle">#5C6B7B</color>
+    <array name="signal_scale">
+        <item>#FF5A52</item>
+        <item>#FF8A4C</item>
+        <item>#FFC45A</item>
+        <item>#B4E35C</item>
+        <item>@color/green</item>
+    </array>
 </resources>
