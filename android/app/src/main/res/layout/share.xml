@@ -5,18 +5,21 @@
         android:accessibilityLiveRegion="polite" />
     <LinearLayout android:id="@+id/share_address_row" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:layout_marginTop="10dp"
-        android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
-        <org.espdroid.app.ui.QrView android:id="@+id/share_code" android:layout_width="160dp"
-            android:layout_height="160dp" android:layout_marginStart="4dp"
-            android:contentDescription="@string/share_code" />
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
-            <TextView style="@style/SheetCopy" android:text="@string/share_scan" />
-            <TextView android:id="@+id/share_address" style="@style/SheetCopy"
-                android:textColor="?attr/controlColor" android:textIsSelectable="true" />
-            <TextView android:id="@+id/share_count" style="@style/SheetCopy"
-                android:textColor="@color/text" />
+        android:orientation="vertical" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <org.espdroid.app.ui.QrView android:id="@+id/share_code" android:layout_width="160dp"
+                android:layout_height="160dp" android:layout_marginStart="4dp"
+                android:contentDescription="@string/share_code" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
+                <TextView style="@style/SheetCopy" android:text="@string/share_scan" />
+                <TextView android:id="@+id/share_count" style="@style/SheetCopy"
+                    android:textColor="@color/text" />
+            </LinearLayout>
         </LinearLayout>
+        <TextView android:id="@+id/share_address" style="@style/SheetCopy" android:gravity="center"
+            android:textColor="?attr/controlColor" android:textIsSelectable="true" android:textSize="16sp" />
     </LinearLayout>
     <Button android:id="@+id/share_toggle" style="@style/Key" android:layout_marginTop="10dp"
         android:text="@string/share_start" />

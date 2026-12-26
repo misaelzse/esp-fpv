@@ -1,9 +1,12 @@
 package org.espdroid.app.ui;
 
 import android.content.Context;
+import android.graphics.Rect;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
+import java.util.List;
 import org.espdroid.app.R;
 
 /** One stick per thumb at the bottom. The keys go between them in landscape, and above them in portrait. */
@@ -64,6 +67,11 @@ public final class ControlLayout extends ViewGroup {
         int sticks = height - size - dp(wide ? 24 : 28);
         place(stick, side, sticks);
         place(findViewById(R.id.right_stick), width - side - size, sticks);
+        /* A thumb that starts at the edge moves a stick. It must not become the gesture to go back. */
+        if (Build.VERSION.SDK_INT >= 29) {
+            setSystemGestureExclusionRects(List.of(new Rect(0, sticks, side + size, sticks + size),
+                    new Rect(width - side - size, sticks, width, sticks + size)));
+        }
         int row = (wide ? height - dp(16) : sticks - dp(16)) - keys.getMeasuredHeight();
         centre(keys, width, row);
         centre(hint, width, row - hint.getMeasuredHeight() - dp(8));
