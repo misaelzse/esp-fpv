@@ -50,14 +50,16 @@ The app is in `android/`. Each package has one subject, in `app/src/main/java/or
 | `image` | Contrast, noise and colors | No |
 | `finder` | The beeps to find a lost drone | Only to play them |
 | `share` | Shows the video in the browser of other phones, with a QR code | Only to read the picture |
-| `demo` | Stands in for the board, with the same packets, text and keys | No |
-| `usb` | Finds the board, asks for access and reads its port | Yes |
+| `boards` | Learns which board is for video and which one is for control | No |
+| `control` | Runs a [control session](control.md) on the other board | No |
+| `demo` | Stands in for each board, with the same packets, text and keys | No |
+| `usb` | Finds the boards, asks for access and reads its port | Yes |
 | `ui` | The only screen | Yes |
 
 Choices that matter with a real board:
 
 - **It never touches DTR or RTS.** Their sequences restart the board.
-- **It sends no key until the board identifies itself.** Every ESP32-C3, C5, C6 and S3 has the same USB numbers, and other firmware would obey the keys in its own way. C5VRX writes a line at least every 5 seconds, so the wait is short.
+- **It asks for the status before anything else.** Every ESP32-C3, C5, C6 and S3 has the same USB numbers, and other firmware would obey the keys in its own way. The status key changes nothing in C5VRX, which also writes a line at least every 5 seconds. The other keys wait until the board identifies itself.
 - **`V` and `B` are toggles.** The app reads the answer before it sends one again.
 - **Four reads wait at the same time**, so that the board does not have to pause between them.
 - **A channel is reached step by step.** The firmware only has keys for the next band and the next channel, so the app presses one, waits until the board reports the change, and goes on. It takes 12 presses at most.
@@ -70,7 +72,7 @@ Choices that matter with a real board:
 | Message | Meaning |
 | --- | --- |
 | No board found | The cable only charges, or the phone does not power USB devices |
-| This board does not run the video receiver firmware | Nothing from C5VRX arrived in 12 seconds |
+| The board does not run a firmware this app knows | It did not answer as C5VRX or as the control firmware in 6 seconds |
 | This firmware does not send video over USB | It is C5VRX without the USB video patch. Install `reference/c5vrx-groundstation/firmware/bin` |
 | No video. Is the drone on? | The receiver works, but there is no signal on this channel. Use Scan |
 

@@ -6,20 +6,17 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.os.Environment;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.locks.LockSupport;
-import java.util.function.BooleanSupplier;
 import org.espdroid.app.R;
+import org.espdroid.app.boards.Boards;
 import org.espdroid.app.capture.PictureCapture;
 import org.espdroid.app.finder.DroneFinder;
 import org.espdroid.app.share.PictureShare;
@@ -46,50 +43,7 @@ import org.robolectric.shadows.ShadowSystemClock;
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = 35)
-public final class ViewerScreenTest {
-    private ViewerActivity activity;
-
-    private View view(int id) {
-        return activity.findViewById(id);
-    }
-
-    private String text(int id) {
-        return ((TextView) view(id)).getText().toString();
-    }
-
-    private void waitFor(String name, BooleanSupplier condition) throws InterruptedException {
-        ShadowLooper main = ShadowLooper.shadowMainLooper();
-        long deadline = System.nanoTime() + 45_000_000_000L;
-        while (!condition.getAsBoolean()) {
-            assertTrue("waiting for " + name + ", got " + text(R.id.status) + " / " + text(R.id.frequency)
-                    + " / " + text(R.id.frame_rate), System.nanoTime() < deadline);
-            if (main.isIdle()) Thread.sleep(3);
-            else main.runOneTask();
-        }
-    }
-
-    private void save(String name) throws IOException {
-        ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(180));
-        View screen = activity.getWindow().getDecorView();
-        Bitmap bitmap = Bitmap.createBitmap(screen.getWidth(), screen.getHeight(), Bitmap.Config.ARGB_8888);
-        screen.draw(new Canvas(bitmap));
-        File folder = new File(System.getProperty("pictures"));
-        assertTrue(folder.isDirectory() || folder.mkdirs());
-        try (FileOutputStream file = new FileOutputStream(new File(folder, name + ".png"))) {
-            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, file));
-        }
-        bitmap.recycle();
-    }
-
-    private void targets(int... ids) {
-        float density = activity.getResources().getDisplayMetrics().density;
-        for (int id : ids) {
-            View item = view(id);
-            assertTrue("not shown: " + item, item.isShown());
-            assertTrue("too small: " + item, Math.min(item.getWidth(), item.getHeight()) >= 48 * density);
-        }
-    }
-
+public final class ViewerScreenTest extends ScreenTest {
     private void visit(String name) throws Exception {
         try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
             activity = controller.setup().get();
@@ -101,7 +55,7 @@ public final class ViewerScreenTest {
             assertEquals(activity.getString(R.string.no_permission), text(R.id.problem));
             save(name + "-error");
 
-            view(R.id.demo).performClick();
+            demo(0);
             // Let the receiver finish the startup window before checking the steady demo rate.
             waitFor("demo video", () -> text(R.id.frequency).contains("R1")
                     && text(R.id.frame_rate).startsWith("7") && view(R.id.picture).isShown());
@@ -206,7 +160,7 @@ public final class ViewerScreenTest {
             assertTrue(view(R.id.welcome).isShown());
 
             FakeLink link = new FakeLink("STATUS channel=A3 freq=5825\r\nUSBVIDEO on\r\n");
-            activity.opened(link);
+            activity.opened(new Boards(link, null));
             waitFor("no video", () -> text(R.id.status).equals(activity.getString(R.string.no_video)));
             save(name + "-no-signal");
             assertEquals(activity.getString(R.string.signal_missing), text(R.id.strength));
@@ -261,7 +215,7 @@ public final class ViewerScreenTest {
             activity = controller.setup().get();
             FakeLink link = new FakeLink("STATUS channel=F2 freq=5760\r\nUSBVIDEO on\r\n");
             link.rows = true;
-            activity.opened(link);
+            activity.opened(new Boards(link, null));
             waitFor("first row", () -> view(R.id.picture).isShown());
             view(R.id.channel).performClick();
             assertTrue(view(R.id.picker).isShown());
@@ -297,7 +251,7 @@ public final class ViewerScreenTest {
         try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
             activity = controller.setup().get();
             FakeLink silent = new FakeLink("");
-            activity.opened(silent);
+            activity.opened(new Boards(silent, null));
             waitFor("first read", () -> silent.started);
             assertEquals(activity.getString(R.string.identifying), text(R.id.status));
             assertFalse(view(R.id.channel).isEnabled());
@@ -310,7 +264,7 @@ public final class ViewerScreenTest {
             view(R.id.disconnect).performClick();
 
             FakeLink old = new FakeLink("STATUS channel=B1 freq=5733\r\n");
-            activity.opened(old);
+            activity.opened(new Boards(old, null));
             waitFor("recognized", () -> text(R.id.status).equals(activity.getString(R.string.no_video)));
             for (int i = 1; i <= 4; i++) {
                 int count = i;
@@ -358,7 +312,7 @@ public final class ViewerScreenTest {
     public void recorderClockAndCompletion() throws Exception {
         try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
             activity = controller.setup().get();
-            view(R.id.demo).performClick();
+            demo(0);
             waitFor("steady video", () -> text(R.id.frame_rate).startsWith("7") && view(R.id.picture).isShown());
             if (!view(R.id.controls).isShown()) view(R.id.picture).performClick();
             view(R.id.record).performClick();
@@ -408,7 +362,7 @@ public final class ViewerScreenTest {
                 activity = controller.setup().get();
                 assertEquals(scheme, ColorScheme.saved(activity));
                 save("colors-" + scheme.name().toLowerCase(java.util.Locale.ROOT) + "-welcome");
-                view(R.id.demo).performClick();
+                demo(0);
                 waitFor("video", () -> text(R.id.frequency).contains("R1") && view(R.id.picture).isShown());
                 view(R.id.channel).performClick();
                 save("colors-" + scheme.name().toLowerCase(java.util.Locale.ROOT) + "-channels");
@@ -442,7 +396,7 @@ public final class ViewerScreenTest {
     private void share(String name) throws Exception {
         try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
             activity = controller.setup().get();
-            view(R.id.demo).performClick();
+            demo(0);
             waitFor("video", () -> text(R.id.frequency).contains("R1") && view(R.id.picture).isShown());
             view(R.id.share).performClick();
             assertFalse("sharing needs a separate tap", TestShare.active);
@@ -519,7 +473,7 @@ public final class ViewerScreenTest {
             FakeLink link = new FakeLink("STATUS channel=A3 freq=5825\r\nUSBVIDEO on\r\n"
                     + "FIELD_DIAG t=1 t_ms=10 gain=80 max=83\r\n");
             link.rows = true;
-            activity.opened(link);
+            activity.opened(new Boards(link, null));
             waitFor("video", () -> text(R.id.strength).equals("0") && view(R.id.picture).isShown());
             view(R.id.find).performClick();
             String reading = text(R.id.find_value);
@@ -553,7 +507,7 @@ public final class ViewerScreenTest {
             String status = "STATUS channel=A3 freq=5825\r\nUSBVIDEO on\r\n";
             FakeLink link = new FakeLink(status + "FIELD_DIAG t=1 t_ms=10 gain=80 max=83\r\n");
             link.rows = true;
-            activity.opened(link);
+            activity.opened(new Boards(link, null));
             waitFor("video with zero strength", () -> text(R.id.strength).equals("0") && view(R.id.picture).isShown());
             view(R.id.find).performClick();
             assertFalse(TestTone.active);
@@ -574,7 +528,7 @@ public final class ViewerScreenTest {
             view(R.id.disconnect).performClick();
             FakeLink second = new FakeLink(status);
             second.rows = true;
-            activity.opened(second);
+            activity.opened(new Boards(second, null));
             waitFor("reconnect", () -> view(R.id.picture).isShown());
             view(R.id.image).performClick();
             assertTrue(view(R.id.night).isSelected());

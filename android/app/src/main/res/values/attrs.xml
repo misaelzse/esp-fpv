@@ -4,4 +4,7 @@
     <attr name="controlTint" format="color" />
     <attr name="onControlColor" format="color" />
     <attr name="signalColor" format="color" />
+    <declare-styleable name="StickPad">
+        <attr name="throttle" format="boolean" />
+    </declare-styleable>
 </resources>

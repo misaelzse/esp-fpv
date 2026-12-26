@@ -17,6 +17,8 @@ import android.window.OnBackInvokedDispatcher;
 import java.io.IOException;
 import java.util.Collections;
 import org.espdroid.app.R;
+import org.espdroid.app.boards.Boards;
+import org.espdroid.app.demo.DemoControl;
 import org.espdroid.app.demo.DemoReceiver;
 import org.espdroid.app.receiver.Channel;
 import org.espdroid.app.receiver.Link;
@@ -26,7 +28,7 @@ import org.espdroid.app.receiver.ReceiverState;
 import org.espdroid.app.stream.Picture;
 import org.espdroid.app.usb.BoardFinder;
 
-/** A single activity keeps the receiver open while the phone turns. */
+/** A single activity keeps the boards open while the phone turns. */
 public final class ViewerActivity extends Activity implements BoardFinder.Listener {
     private BoardFinder finder;
     private ReceiverSession session;
@@ -38,6 +40,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
     private ViewerSheet picker;
     private OverlayControls overlay;
     private CaptureControls capture;
+    private ControlDeck control;
     private boolean simulation;
     private final Runnable hideNotice = () -> notice.setVisibility(View.GONE);
 
@@ -52,10 +55,11 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         picker = findViewById(R.id.picker);
         picker.setup(this::tune, this::closePicker);
         overlay = new OverlayControls(screen);
+        control = new ControlDeck(findViewById(R.id.control), this::leaveControl);
         finder = new BoardFinder(this, this);
         findViewById(R.id.connect).setOnClickListener(v -> finder.find(true));
-        findViewById(R.id.demo).setOnClickListener(v ->
-                begin(new DemoReceiver(SystemClock::elapsedRealtime, SystemClock::sleep)));
+        findViewById(R.id.demo).setOnClickListener(v -> chooseDemo());
+        findViewById(R.id.drive).setOnClickListener(v -> openControl());
         findViewById(R.id.colors).setOnClickListener(v -> chooseColors());
         findViewById(R.id.disconnect).setOnClickListener(v -> end(0));
         findViewById(R.id.channel).setOnClickListener(v -> openPicker(ViewerSheet.Page.CHANNELS));
@@ -80,13 +84,19 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (session == null && UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction())) finder.find(false);
+        if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction())) finder.find(false);
     }
 
     @Override protected void onStop() {
         finder.stop();
-        if (session != null) end(0);
+        if (working()) end(0);
         super.onStop();
+    }
+
+    /** Nobody is in control while another window has the touches. */
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) control.stop();
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
@@ -107,16 +117,67 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
 
     private void back() {
         if (picker.getVisibility() == View.VISIBLE) closePicker();
-        else if (session != null) end(0);
+        else if (control.isOpen()) leaveControl();
+        else if (working()) end(0);
         else finish();
     }
 
-    @Override public void opened(Link link) {
-        begin(link);
+    private boolean working() {
+        return session != null || control.ready();
+    }
+
+    @Override public void identifying() {
+        if (working()) return;
+        showProblem(0);
+        findViewById(R.id.connect).setEnabled(false);
+        ((TextView) findViewById(R.id.connect)).setText(R.string.identifying);
+    }
+
+    /** A board that arrives while another one works joins it, unless that one does the same. */
+    @Override public void opened(Boards boards) {
+        restoreConnect();
+        Boards extra = new Boards(session == null ? null : boards.video(), control.ready() ? boards.control() : null);
+        extra.close();
+        if (boards.control() != null && extra.control() == null) control.connect(boards.control());
+        if (boards.video() != null && extra.video() == null) begin(boards.video());
+        else if (session == null) begin(null);
+        findViewById(R.id.drive).setVisibility(control.ready() ? View.VISIBLE : View.GONE);
     }
 
     @Override public void failed(BoardFinder.Problem problem) {
-        if (session == null) showProblem(StatusText.error(problem));
+        restoreConnect();
+        if (!working()) showProblem(StatusText.error(problem));
+    }
+
+    private void restoreConnect() {
+        findViewById(R.id.connect).setEnabled(true);
+        ((TextView) findViewById(R.id.connect)).setText(R.string.connect);
+    }
+
+    private void chooseDemo() {
+        String[] choices = {getString(R.string.demo_video), getString(R.string.demo_control), getString(R.string.demo_both)};
+        new AlertDialog.Builder(this).setTitle(R.string.demo).setItems(choices, (dialog, chosen) -> opened(new Boards(
+                chosen == 1 ? null : new DemoReceiver(SystemClock::elapsedRealtime, SystemClock::sleep),
+                chosen == 0 ? null : new DemoControl(SystemClock::elapsedRealtime, SystemClock::sleep)))).show();
+    }
+
+    private void openControl() {
+        if (!control.ready()) return;
+        closePicker();
+        overlay.driving(true);
+        findViewById(R.id.caution).setVisibility(View.GONE);
+        control.open(session == null);
+    }
+
+    /** Back to the video, or to the start without it. */
+    private void leaveControl() {
+        if (session == null) {
+            end(0);
+            return;
+        }
+        control.close();
+        overlay.driving(false);
+        findViewById(R.id.caution).setVisibility(View.VISIBLE);
     }
 
     /** Only offered without a receiver, because new colors need a new screen and that would close it. */
@@ -144,8 +205,14 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         }
     }
 
+    /** Null without a video board. Then only the control screen opens. */
     private void begin(Link link) {
-        if (session != null) end(0);
+        welcome.setVisibility(View.GONE);
+        bars(false);
+        if (link == null) {
+            openControl();
+            return;
+        }
         // An old reader can still deliver rows while closing, so sessions never share a picture.
         Picture picture = new Picture();
         simulation = link instanceof DemoReceiver;
@@ -154,17 +221,17 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         view.show(picture);
         SessionListener listener = new SessionListener();
         listener.owner = session = new ReceiverSession(link, picture, listener, SystemClock::elapsedRealtime);
-        welcome.setVisibility(View.GONE);
         screen.setVisibility(View.VISIBLE);
-        bars(false);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         display(new ReceiverState(ReceiverState.Phase.IDENTIFYING, "", 0, null, -1, Collections.emptyList(), 0));
         new Thread(session, "receiver").start();
+        if (control.isOpen()) openControl(); // the video arrives behind the sticks, without stopping them
     }
 
     private void end(int reason) {
         if (session != null) session.stop();
         if (capture != null) capture.close();
+        control.disconnect();
         session = null;
         capture = null;
         state = null;
@@ -172,6 +239,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         closePicker();
         picker.end();
         overlay.reset();
+        findViewById(R.id.caution).setVisibility(View.VISIBLE);
         notice.removeCallbacks(hideNotice);
         hideNotice.run();
         screen.setVisibility(View.GONE);

@@ -31,9 +31,10 @@ record StatusText(String title, String detail, int icon, boolean waiting) {
     static int error(BoardFinder.Problem problem) {
         return switch (problem) {
             case NO_BOARD -> R.string.no_board;
-            case SEVERAL_BOARDS -> R.string.several_boards;
+            case TOO_MANY_BOARDS -> R.string.too_many_boards;
             case NO_PERMISSION -> R.string.no_permission;
             case OPEN_FAILED -> R.string.open_failed;
+            case UNKNOWN_BOARD -> R.string.unknown_boards;
         };
     }
 

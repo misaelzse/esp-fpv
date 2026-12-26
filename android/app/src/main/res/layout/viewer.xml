@@ -99,6 +99,13 @@
                         android:background="?android:attr/selectableItemBackgroundBorderless" />
                 </LinearLayout>
             </org.espdroid.app.ui.StatusStrip>
+
+            <Button android:id="@+id/drive" style="@style/Key" android:layout_width="wrap_content"
+                android:layout_height="48dp" android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="124dp" android:background="@drawable/control_pill"
+                android:drawableStart="@drawable/ic_control" android:drawablePadding="9dp"
+                android:minHeight="48dp" android:paddingHorizontal="18dp" android:text="@string/control"
+                android:visibility="gone" />
         </FrameLayout>
 
         <TextView android:id="@+id/caution" style="@style/HudText"
@@ -119,6 +126,7 @@
             android:paddingVertical="6dp" android:fontFamily="monospace" android:visibility="gone" />
     </org.espdroid.app.ui.ViewerOverlay>
 
+    <include layout="@layout/control" />
     <include layout="@layout/welcome" />
     <include layout="@layout/picker" />
 

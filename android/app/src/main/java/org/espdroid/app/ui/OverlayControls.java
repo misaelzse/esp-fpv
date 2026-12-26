@@ -13,6 +13,7 @@ final class OverlayControls {
     private final AccessibilityManager access;
     private boolean live;
     private boolean picking;
+    private boolean driving;
     private final Runnable hide = () -> {
         if (canFade()) visible(false);
     };
@@ -21,7 +22,7 @@ final class OverlayControls {
         controls = screen.findViewById(R.id.controls);
         access = controls.getContext().getSystemService(AccessibilityManager.class);
         screen.findViewById(R.id.picture).setOnClickListener(v -> {
-            if (!live || picking) return;
+            if (!live || picking || driving) return;
             visible(controls.getVisibility() != View.VISIBLE);
         });
     }
@@ -37,8 +38,16 @@ final class OverlayControls {
         schedule();
     }
 
+    /** The sticks take the place of all the other controls. */
+    void driving(boolean on) {
+        if (driving == on) return;
+        driving = on;
+        visible(true);
+    }
+
     void reset() {
         live = false;
+        driving = false;
         picking = false;
         controls.removeCallbacks(hide);
         controls.animate().cancel();
@@ -58,7 +67,8 @@ final class OverlayControls {
         controls.postDelayed(hide, delay);
     }
 
-    private void visible(boolean show) {
+    private void visible(boolean wanted) {
+        boolean show = wanted && !driving;
         controls.animate().cancel();
         controls.setVisibility(show ? View.VISIBLE : View.GONE);
         if (show && ValueAnimator.areAnimatorsEnabled()) {

@@ -34,7 +34,7 @@ final class BoardPort implements Link {
     private final UsbInterface data;
     private final UsbEndpoint out;
     private final UsbRequest[] reads = new UsbRequest[READS];
-    private boolean closed;
+    private volatile boolean closed;
 
     static boolean accepts(UsbDevice device) {
         return device.getVendorId() == VENDOR && device.getProductId() == PRODUCT;
@@ -66,6 +66,10 @@ final class BoardPort implements Link {
             read.setClientData(buffer);
             if (!read.queue(buffer)) throw new IOException("read refused");
         }
+    }
+
+    boolean closed() {
+        return closed;
     }
 
     private static UsbInterface dataInterface(UsbDevice device) throws IOException {

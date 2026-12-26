@@ -1,8 +1,8 @@
 # esp-droid
 
-Watch the analog 5.8 GHz video of an FPV drone on a phone, received by an ESP32-C5 and carried over USB.
+Watch the analog 5.8 GHz video of an FPV drone on a phone, received by an ESP32-C5 and carried over USB. Control the drone on the bench with an ESP32-C3. Or do both, with the two boards.
 
-**State:** the Android app is written and tested on a computer with a simulated receiver. It has not been tried on a phone or with a board yet. For iPhone there are only instructions.
+**State:** the Android app is written and tested on a computer with simulated boards. It has not been tried on a phone or with a board yet. For iPhone there are only instructions.
 
 ## What to know first
 
@@ -25,19 +25,19 @@ It needs Android 8 or later and a phone that can power USB devices. Build it wit
 android/build.sh
 ```
 
-This runs the tests and leaves `build/esp-droid-debug.apk`. Copy that file to the phone and open it to install. **Try without a board** shows a moving test picture that goes through the same code as real video, at the speed calculated for the real port.
+This runs the tests and leaves `build/esp-droid-debug.apk`. Copy that file to the phone and open it to install. **Try without a board** simulates the video, the control or both, through the same code as the real boards.
 
-| Button | What it does |
+The app recognizes each board by its firmware:
+
+| Connect | To |
 | --- | --- |
-| Band, Channel | Tune the next band or the next channel |
-| Scan | Searches every channel for video |
-| Close | Stops the video and frees the board |
+| ESP32-C5 | Watch |
+| ESP32-C3 with the bench firmware | Control. [How it works and its limits](docs/control.md) |
+| Both, through a hub | Watch and control at the same time |
 
-Tap the picture to hide the buttons.
+With video, the app can scan every channel or go straight to one of the 48, show the strength of the signal, beep faster as you get closer to a lost drone, list the drones that a scan finds, save photos and recordings, and improve the contrast and noise of the picture. Another phone, an iPhone included, can watch in its browser over the same Wi-Fi or over the hotspot of the Android phone. That is off until you start it, and works only with the full address or its QR code.
 
-The app can also go straight to one of the 48 channels, show the strength of the signal, beep faster as you get closer to a lost drone, list the drones that a scan finds, save photos and recordings, and improve the contrast and noise of the picture. Another phone, an iPhone included, can watch in its browser over the same Wi-Fi or over the hotspot of the Android phone. That is off until you start it, and works only with the full address or its QR code.
-
-The only Android permissions are for the local network, for that last function.
+The only Android permissions are for the local network, for that last function. The colors of the controls and of the signal can be changed on the start screen.
 
 ## Which board
 
