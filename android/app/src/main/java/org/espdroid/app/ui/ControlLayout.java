@@ -67,11 +67,7 @@ public final class ControlLayout extends ViewGroup {
         int sticks = height - size - dp(wide ? 24 : 28);
         place(stick, side, sticks);
         place(findViewById(R.id.right_stick), width - side - size, sticks);
-        /* A thumb that starts at the edge moves a stick. It must not become the gesture to go back. */
-        if (Build.VERSION.SDK_INT >= 29) {
-            setSystemGestureExclusionRects(List.of(new Rect(0, sticks, side + size, sticks + size),
-                    new Rect(width - side - size, sticks, width, sticks + size)));
-        }
+        if (changed) keepEdgeSwipes(width, side + size, sticks, sticks + size);
         int row = (wide ? height - dp(16) : sticks - dp(16)) - keys.getMeasuredHeight();
         centre(keys, width, row);
         centre(hint, width, row - hint.getMeasuredHeight() - dp(8));
@@ -83,6 +79,12 @@ public final class ControlLayout extends ViewGroup {
         centre(attitude, width, reading.getBottom() + (space - attitude.getMeasuredHeight()) / 2);
         View setup = findViewById(R.id.control_setup);
         centre(setup, width, (height - setup.getMeasuredHeight()) / 2);
+    }
+
+    /** A thumb that starts at the edge moves a stick. It must not become the gesture to go back. */
+    private void keepEdgeSwipes(int width, int reach, int top, int bottom) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        setSystemGestureExclusionRects(List.of(new Rect(0, top, reach, bottom), new Rect(width - reach, top, width, bottom)));
     }
 
     private static void place(View view, int x, int y) {

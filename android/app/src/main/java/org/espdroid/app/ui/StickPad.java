@@ -1,5 +1,6 @@
 package org.espdroid.app.ui;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
@@ -64,6 +65,7 @@ public final class StickPad extends View {
         invalidate();
     }
 
+    @SuppressLint("ClickableViewAccessibility") /* a click has no position */
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (!isEnabled()) return false;
         switch (event.getActionMasked()) {

@@ -1,5 +1,6 @@
 package org.espdroid.app.ui;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
@@ -24,6 +25,7 @@ public final class HoldButton extends Button {
         if (!enabled) hold(false);
     }
 
+    @SuppressLint("ClickableViewAccessibility") /* a click has no release, so it must not arm */
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (!isEnabled()) return false;
         int action = event.getActionMasked();
