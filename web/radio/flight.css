@@ -120,13 +120,15 @@ body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadg
   #flightFeedback {padding:13px 0}
   #flightChannels {gap:7px 13px}
   #flightDrive {flex-wrap:wrap; gap:7px 13px}
-  #flightHorizon {order:3; width:100%; min-height:42px}
-  #flightBadge {top:calc(var(--safe-top) + 95px); min-height:40px; font-size:12px; max-width:calc(100% - 30px)}
+  #flightHorizon {order:3; width:100%; min-height:44px}
+  #flightBadge {top:calc(var(--safe-top) + 100px); font-size:12px; max-width:calc(100% - 30px)}
   #flightOpen {font-size:13px; padding:0 10px; gap:5px}
   #flightPanel[data-driving] .flightTop span {display:none}
+  #flightPanel[data-driving] #flightClose {margin-left:auto}
 }
 @media (max-width:370px) {
-  #flightOpen {max-width:43%; font-size:12px}
+  #flightOpen {width:44px; padding:0}
+  #flightOpen span {display:none}
   #flightPanel {padding:11px}
   #flightMeters b {font-size:16px}
   #flightSwitches small,#flightChannels > div {font-size:11px}
@@ -168,14 +170,14 @@ body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadg
   #flightPanel[data-driving] {width:min(660px,calc(100vw - 32px)); display:grid; grid-template-columns:1fr 1.15fr; column-gap:16px; align-items:center}
   #flightPanel[data-driving] .flightTop {grid-column:1/-1}
   #flightPanel[data-driving] #flightDrive {grid-area:2/2/5/3; padding:0; gap:8px; flex-wrap:wrap}
-  #flightPanel[data-driving] #flightHorizon {order:3; min-height:42px; width:100%}
+  #flightPanel[data-driving] #flightHorizon {order:3; min-height:44px; width:100%}
   .flightStick button {max-width:min(146px,34dvh)}
   .flightStick span,.flightStick output {font-size:11px}
   #flightPanel[data-driving] #flightMeters b {font-size:15px}
-  #flightBadge {min-height:36px; top:calc(var(--safe-top) + 50px); font-size:12px}
+  #flightBadge {top:calc(var(--safe-top) + 50px); font-size:12px}
 }
 @media (min-width:551px) and (max-width:720px) and (min-height:540px) {
-  #flightBadge {top:calc(var(--safe-top) + 95px)}
+  #flightBadge {top:calc(var(--safe-top) + 100px)}
 }
 @media (max-width:700px) and (max-height:675px) {
   #flightPanel[data-watching] #flightRoles {display:none}
@@ -292,6 +294,6 @@ body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadg
   }
   [data-picture] #flightPanel[data-driving] #flightState {font-size:11px}
   [data-picture] #flightPanel[data-driving] #flightMeters small {display:none}
-  [data-picture] #flightPanel[data-driving] #flightHorizon {width:78px}
+  [data-picture] #flightPanel[data-driving] #flightHorizon {width:84px; padding-inline:4px}
   [data-picture] #flightPanel[open][data-driving] {--hud-size:min(28vw,33dvh)}
 }

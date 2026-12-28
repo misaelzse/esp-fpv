@@ -125,6 +125,8 @@ async function exercise(engine,base) {
     assert.ok((await log()).filter(s=>s.startsWith('B2')).every(s=>s.endsWith(' 1500 1500 1500 1000 0 0\n')));
     await set({linked:true});
     await wait(()=>!document.querySelector('#flightRight').disabled);
+    assert.equal(await ui('Horizon').textContent(),'Ángulo');
+    assert.match(await ui('Horizon').getAttribute('aria-label'),/Angle/);
     await fit(844,390,'sticks-wide');
     await fit(390,844,'sticks');
     await fit(568,320,'sticks-short');
@@ -141,6 +143,8 @@ async function exercise(engine,base) {
     await page.mouse.up();
     await wait(()=>fixture.writes.at(-1).endsWith(' 1500 1500 1500 1000 0 0\n'));
     await ui('Horizon').click();
+    assert.equal(await ui('Horizon').textContent(),'Horizonte');
+    assert.match(await ui('Horizon').getAttribute('aria-label'),/Horizon/);
     await wait(()=>fixture.writes.at(-1).endsWith(' 1 0\n'));
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
     await ui('Connect').waitFor();

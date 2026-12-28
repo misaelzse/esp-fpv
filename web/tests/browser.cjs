@@ -37,7 +37,11 @@ function fakeDevices({tail,fixture}) {
     });
     let tuned = 'R5';
     const freq = {R5:5806, A5:5785, A6:5765, R4:5769, R7:5880};
-    const announce = () => send('STATUS channel='+tuned+' freq='+freq[tuned]+' afc_locked=1 video=1 signal=73');
+    const announce = () => {
+      // Match the periodic gain=70 heartbeat already in sample.stream.
+      if (state.mode === 'gain' && tuned === 'A6') return send('FIELD_DIAG t=2 freq=5765 gain=70');
+      send('STATUS channel='+tuned+' freq='+freq[tuned]+' afc_locked=1 video=1 signal=73');
+    };
     const writable = new WritableStream({
       write(bytes) {
         const c = String.fromCharCode(...bytes);
@@ -152,6 +156,7 @@ async function run(which, url) {
         for (const [index,el] of visible.entries()) {
           const {left,right,top,bottom,width,height} = el.getBoundingClientRect();
           const label = el.id || el.className;
+          if (el.matches('button,a') && (width < 43.99 || height < 43.99)) errors.push(label+' smaller than 44px');
           if (left < -1 || top < -1 || right > innerWidth+1 || bottom > innerHeight+1)
             errors.push(label + ' outside viewport ' + [left,top,right,bottom]);
           if (el.matches('button,a') && !el.contains(document.elementFromPoint(left+width/2,top+height/2)))
@@ -168,16 +173,22 @@ async function run(which, url) {
           const canRecord = !!(window.MediaRecorder && document.querySelector('#picture').captureStream);
           if (canRecord !== !!record.width) errors.push('recording control does not match browser support');
           const order = canRecord ? [photo,record,image] : [photo,image];
-          if (order.slice(1).some((r,i) => order[i].top >= r.top)) errors.push('unexpected control order');
-          const first = document.body.hasAttribute('data-radio') ? '#channelButton' : '#settings';
-          if (rect(first).right >= photo.left)
-            errors.push('left controls misplaced');
           const picture = rect('#picture');
+          const below = innerHeight-picture.height >= 304;
+          const sides = innerWidth-picture.width >= 136;
+          const axis = below ? 'left' : 'top';
+          if (order.slice(1).some((r,i) => order[i][axis] >= r[axis])) errors.push('unexpected control order');
+          const first = document.body.hasAttribute('data-radio') ? '#channelButton' : '#settings';
+          if (rect(first).right >= photo.left && rect(first).bottom >= photo.top)
+            errors.push('left controls misplaced');
           for (const key of document.querySelectorAll('#videoControls button')) {
             if (!key.getClientRects().length) continue;
             const icon = key.querySelector('i').getBoundingClientRect();
-            if (icon.left < picture.left-1 || icon.right > picture.right+1 ||
-                icon.top < picture.top-1 || icon.bottom > picture.bottom+1) errors.push(key.id+' outside the picture');
+            const box = key.getBoundingClientRect();
+            if (below && box.top < picture.bottom-1) errors.push(key.id+' not below the picture');
+            if (sides && box.right > picture.left+1 && box.left < picture.right-1) errors.push(key.id+' crosses side band');
+            if (!below && !sides && (icon.left < picture.left-1 || icon.right > picture.right+1 ||
+                icon.top < picture.top-1 || icon.bottom > picture.bottom+1)) errors.push(key.id+' outside the picture');
           }
           if (rect('#stopSlot').top >= photo.top || rect('#stopSlot').left > innerWidth/2) errors.push('exit misplaced');
         }
@@ -279,7 +290,7 @@ async function run(which, url) {
     await click('settings');
     await shot('phone-drawer');
     await click('closeDrawer');
-    for (const [width,height] of [[320,600],[480,320],[568,320],[667,375],[844,390],[820,600],[1280,820]]) {
+    for (const [width,height] of [[320,568],[320,600],[390,844],[768,1024],[480,320],[568,320],[667,375],[844,390],[820,600],[1440,900],[1280,820]]) {
       await fit(width,height);
       const rect=await page.locator('#picture').boundingBox();
       assert(Math.abs(rect.width/rect.height - 4/3) < .003);
@@ -522,8 +533,12 @@ async function run(which, url) {
       await phase('video');
       await page.waitForSelector('#picture:visible');
       assert.equal(await field('strength'),'73');
+      assert.equal(await page.locator('#signalButton').innerText(),'73/100');
+      assert.match(await page.locator('#signalButton').getAttribute('aria-label'),/Señal del receptor 73 de 100/);
       await click('signalButton');
+      await page.waitForSelector('#finderView:visible');
       assert.equal(await field('finderValue'),'73');
+      assert.equal(await page.locator('#meter').getAttribute('aria-valuetext'),'73 de 100');
       await click('closeRadio');
       await click('channelButton');
       await page.locator('#bands button').nth(1).click();
@@ -534,10 +549,17 @@ async function run(which, url) {
       await click('saveChannel');
       assert.equal(await page.locator('#favoriteList [data-channel=R5]').count(),0);
       assert.deepEqual((await state('commands')).slice(first),['T','V']);
-      if (transport === 'serial') await page.locator('#channelGrid button').nth(5).click();
+      if (transport === 'serial') {
+        await mode('gain');
+        await page.locator('#channelGrid button').nth(5).click();
+      }
       else await page.locator('#favoriteList [data-channel=A6]').click();
       await page.waitForFunction(()=>document.querySelector('#tuned').textContent==='A6 · 5765 MHz');
       if (transport === 'serial') {
+        await page.waitForSelector('#strength[data-estimated]');
+        assert.equal(await field('strength'),'17');
+        assert.match(await page.locator('#signalButton').getAttribute('aria-label'),/estimada por ganancia 17 de 100/);
+        await mode('normal');
         await click('channelButton');
         await click('saveChannel');
         await click('closeRadio');

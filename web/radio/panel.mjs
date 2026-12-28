@@ -59,6 +59,15 @@ export function setupFlight() {
   const age=ms => ms == null ? '—' : ms<1000 ? tr('ahora','now') :
       tr('hace '+Math.floor(ms/1000)+' s',Math.floor(ms/1000)+' s ago');
 
+  // Only localize the switch. Telemetry keeps the exact mode sent by the board.
+  function showMode(horizon) {
+    const button=$('flightHorizon');
+    const mode=horizon ? 'Horizon' : 'Angle';
+    const label=tr(horizon ? 'Horizonte' : 'Ángulo', mode);
+    put(button,label);
+    button.title=button.ariaLabel=tr('Modo '+label+' ('+mode+')',mode+' mode');
+    button.setAttribute('aria-pressed',String(horizon));
+  }
   function change(next) {
     phase=next;
     $('flightSafe').checked=false;
@@ -67,8 +76,7 @@ export function setupFlight() {
     if (next!=='live') {
       left();
       right();
-      $('flightHorizon').setAttribute('aria-pressed','false');
-      $('flightHorizon').textContent='Angle';
+      showMode(false);
     }
     if (next!=='watch') state=freshState();
     refresh();
@@ -211,13 +219,12 @@ export function setupFlight() {
       $('flightSave').click();
     }
   };
-  $('flightHorizon').onclick=e => {
+  $('flightHorizon').onclick=() => {
     if (!tx.bench?.moving) return;
     const demand=tx.bench.demand;
     demand.horizon=!demand.horizon;
     right.recalculate();
-    e.currentTarget.textContent=demand.horizon?'Horizon':'Angle';
-    e.currentTarget.setAttribute('aria-pressed',String(demand.horizon));
+    showMode(demand.horizon);
   };
   const stop=() => device().close(tx.active?'stopped':'idle');
   $('flightStop').onclick=stop;
@@ -248,6 +255,7 @@ export function setupFlight() {
       badge.hidden=playback;
       if (playback && device().session) device().close('idle');
       translate(tr);
+      showMode($('flightHorizon').getAttribute('aria-pressed')==='true');
       refresh();
     }
     if (initial && (q.has('radio') || location.hash==='#radio')) showPanel();

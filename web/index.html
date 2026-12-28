@@ -58,6 +58,13 @@
       </div>
       <div id="detectionLayer" aria-hidden="true"></div>
       <div id="stage">
+        <header class="identity">
+          <div class="brand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</div>
+          <div id="preferences">
+            <button id="quickLanguage" class="icon">EN</button>
+            <button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button>
+          </div>
+        </header>
         <div class="welcome">
           <div class="art" aria-hidden="true">
             <svg class="receiverArt" viewBox="0 0 312 258" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -107,10 +114,6 @@
             <span class="band">ESP32-C5 <span>·</span> <span data-en="5.8 GHz">5,8 GHz</span></span>
           </div>
           <div class="setup">
-            <div class="identity">
-              <div class="brand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</div>
-              <div id="preferences"><button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button></div>
-            </div>
             <div id="blank">
               <div id="receiverState" aria-hidden="true"><svg><use href="#radio"/></svg></div>
               <h1 id="screenTitle"></h1>
@@ -139,14 +142,16 @@
           <div id="stopSlot"></div>
           <div class="status"><i></i><span id="source"></span></div>
         </div>
-        <button class="channel" id="openChannel" aria-haspopup="dialog" aria-controls="radioDrawer" disabled>
-          <svg aria-hidden="true"><use href="#radio"/></svg><span id="tuned"></span><span id="standard"></span>
-        </button>
-        <div class="metrics">
+        <div class="readout">
+          <button class="channel" id="openChannel" aria-haspopup="dialog" aria-controls="radioDrawer" disabled>
+            <svg aria-hidden="true"><use href="#radio"/></svg><span id="tuned"></span><span id="standard"></span>
+          </button>
           <button id="signalButton" aria-haspopup="dialog" aria-controls="radioDrawer" hidden>
-            <span class="signalBars" aria-hidden="true"></span><span id="strength">—</span>
+            <span class="signalBars" aria-hidden="true"></span><span class="level"><span id="strength">—</span><small hidden>/100</small></span>
           </button>
           <div class="fps"><svg aria-hidden="true"><use href="#pulse"/></svg><span id="rate"></span></div>
+        </div>
+        <div class="metrics">
           <div id="hudTools"></div>
           <button id="fullscreen" class="icon" hidden><svg aria-hidden="true"><use href="#wide"/></svg></button>
         </div>
@@ -238,7 +243,7 @@
         </section>
         <section id="finderView" hidden>
           <div class="levelLabel" id="levelLabel"></div>
-          <div id="finderValue">—</div>
+          <div class="level"><span id="finderValue">—</span><small hidden>/100</small></div>
           <div id="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-labelledby="levelLabel"></div>
           <p class="radioDetail" data-en="Tune to your drone’s video transmitter. As the signal gets stronger, the beeps get higher and faster. The tone cannot tell you direction or distance.">Sintonizá el emisor de video de tu dron. Con más señal, el tono es más agudo y frecuente. No indica dirección ni distancia.</p>
           <div class="setting">

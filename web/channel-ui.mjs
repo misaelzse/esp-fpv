@@ -188,16 +188,30 @@ export function setupRadio(render) {
     }));
   }
 
+  function sourceLabel(reading) {
+    if (!reading) return tr('Esperando una medición','Waiting for a reading');
+    if (demo) return tr('Señal simulada','Simulated signal');
+    return reading.estimated ? tr('Señal estimada por ganancia','Signal estimated from gain')
+      : tr('Señal del receptor','Receiver signal');
+  }
+
+  function showReading(field,reading) {
+    const text = String(reading?.value ?? '—');
+    if (field.textContent !== text) field.textContent = text;
+    field.nextElementSibling.hidden = !reading;
+    field.toggleAttribute('data-estimated',!!reading?.estimated);
+  }
+  const spokenScale = reading => reading.value+tr(' de 100',' out of 100');
+
   function liveDetails() {
     const where = caption(radio.current) || tr('Canal sin confirmar','Channel not confirmed');
     $('radioSource').textContent = (demo ? tr('Simulación','Simulation') : 'USB')+' · '+where;
     if (view !== 'finder') return;
     const reading = read(), level = reading?.value ?? null;
-    $('levelLabel').textContent = demo ? tr('Señal simulada','Simulated signal')
-      : reading?.estimated ? tr('Señal estimada por ganancia','Signal estimated from gain')
-      : reading ? tr('Señal del receptor','Receiver signal') : tr('Esperando una medición','Waiting for a reading');
-    $('finderValue').textContent = level ?? '—';
+    $('levelLabel').textContent = sourceLabel(reading);
+    showReading($('finderValue'),reading);
     scale(level);
+    $('meter').setAttribute('aria-valuetext', reading ? spokenScale(reading) : tr('Sin datos','No data'));
   }
 
   function setTitle() {
@@ -268,10 +282,12 @@ export function setupRadio(render) {
     }
     $('openChannel').disabled = !enabled;
     if (!active) return;
-    const value = read()?.value ?? null;
-    bars(value);
-    $('strength').textContent = value ?? '—';
-    $('signalButton').setAttribute('aria-label', tr('Localizar mi dron. Señal ', 'Find my drone. Signal ') + (value ?? tr('sin datos','unknown')));
+    const reading = read();
+    bars(reading?.value ?? null);
+    showReading($('strength'),reading);
+    const detail = sourceLabel(reading) + (reading ? ' '+spokenScale(reading) : '');
+    $('signalButton').setAttribute('aria-label', tr('Localizar mi dron. ', 'Find my drone. ') + detail);
+    $('signalButton').title = detail;
     if (changed) {
       $('bands').setAttribute('aria-label',tr('Bandas de video','Video bands'));
       $('closeRadio').title = tr('Cerrar panel','Close panel');

@@ -28,7 +28,7 @@ Al recibir una placa sin perfil, escribí la misma **frase ELRS** que usa tu equ
 
 ### Idioma
 
-En **Ajustes del visor → Idioma**, tocá **Español** o **English**. El cambio se aplica al instante, incluso con el video abierto. Al cambiar de entrada se conservan el idioma y los nombres originales de los dispositivos.
+Tocá **EN** o **ES** en la barra superior para cambiar de idioma sin interrumpir el video. También podés elegir **Español** o **English** en **Ajustes del visor → Idioma**. Al cambiar de entrada se conservan el idioma y los nombres originales de los dispositivos.
 
 El visor abre en español la primera vez. Si el navegador permite guardar preferencias, recuerda tu elección en ese navegador. Los enlaces en [español](http://127.0.0.1:8785/?lang=es) e [inglés](http://127.0.0.1:8785/?lang=en) abren ese idioma para la visita. La preferencia sólo cambia si tocás uno de los dos idiomas en Ajustes.
 
@@ -40,7 +40,7 @@ Con una C5 identificada y el video USB habilitado, los tres botones aparecen aun
 
 1. **Canales** también se abre tocando la frecuencia de arriba. Elegí una de las bandas R, A, B, E, F o L para ver sus ocho canales. Mirar otra banda deja la C5 en el canal actual. Al tocar un canal, el receptor avanza por pasos y confirma cada cambio. La C5 puede guardar la sintonía al reiniciarse.
 2. **Buscar** inicia un barrido de los 48 canales y pausa la imagen. El firmware sintoniza la mejor señal de video que confirma. Si no la encuentra, conserva el canal de partida. Tocá un resultado para sintonizarlo o volvé a **Canales → Última búsqueda**. El indicador de calidad corresponde al barrido y la señal no identifica al emisor.
-3. **Localizar** también se abre desde las barras de señal. Usalo con tu emisor encendido y sintonizado. Un valor más alto indica mayor señal. Si activás **Tono de señal**, los pulsos suben de tono y se aceleran con la intensidad. El tono se silencia sin datos recientes, al cerrar el panel o al ocultar la pestaña. Este indicador no mide dirección ni distancia.
+3. **Localizar** también se abre desde las barras de señal. Usalo con tu emisor encendido y sintonizado. Un valor más alto en la escala de 0 a 100 indica mayor señal. El símbolo **≈** identifica una estimación a partir de la ganancia del receptor. Sin datos recientes aparece **—**. Si activás **Tono de señal**, los pulsos suben de tono y se aceleran con la intensidad. El tono se silencia sin datos recientes, al cerrar el panel o al ocultar la pestaña. Este indicador no mide dirección ni distancia.
 
 Terminá la grabación antes de cambiar de canal o buscar. Si se pierde una confirmación, el visor pide el estado y cancela el cambio si la C5 sigue sin contestar. Una búsqueda sin respuesta termina en el visor al cabo de 30 segundos. La **×** del visor cierra la entrada USB, pero la placa puede seguir un barrido ya iniciado.
 
@@ -64,6 +64,7 @@ El visor abre en la pantalla de la ESP32-C5. Para otra entrada, elegí **Captura
 
 Los controles usan ámbar. Con la paleta inicial, el punto cian indica que llegan imágenes de una entrada en vivo. La muestra y los archivos locales llevan un punto naranja. Si preferís que el indicador en vivo también sea ámbar, elegí **Colores → Ámbar**.
 
+- Cuando hay espacio en las bandas negras, los controles se ubican ahí para dejar la imagen despejada. Al llenar la pantalla vuelven a los laterales del video.
 - Tocá el centro para ocultar o mostrar los controles y los recuadros. Esc vuelve a mostrarlos. La fuente y el aviso de uso en banco quedan visibles.
 - Con la C5 o la simulación, tocá **Llenar** abajo a la derecha y **Ver todo** para volver al cuadro completo. En **Imagen** también podés activar **Llenar** y **Guías**. **Guías** divide la imagen en tercios. **Llenar** recorta los bordes para ocupar la pantalla sin estirar la imagen. **Imagen** permite cambiar el brillo y el contraste, y pasar a escala de grises en la capturadora. Para video de la C5 podés elegir **Grises**, **Color** o **Noche**, usar contraste automático y reducir ruido. **Color** representa brillo y no mide temperatura. **Restablecer vista** deshace los ajustes de imagen, las guías y el recorte. Se conserva la imagen original en fotos y grabaciones.
 - **Foto**, **Grabar** e **Imagen** flotan sobre el borde derecho del video en ambas orientaciones. Con poco espacio se muestran los iconos solos. El icono de las cuatro esquinas abre la pantalla completa si el navegador lo admite. La **×** de arriba a la izquierda cierra la entrada actual y permite elegir otra.

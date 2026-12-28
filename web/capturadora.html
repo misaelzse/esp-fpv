@@ -46,6 +46,13 @@
       </div>
       <div id="detectionLayer" aria-hidden="true"></div>
       <div id="stage">
+        <header class="identity">
+          <div class="brand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</div>
+          <div id="preferences">
+            <button id="quickLanguage" class="icon">EN</button>
+            <button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button>
+          </div>
+        </header>
         <div class="welcome">
           <div class="art" aria-hidden="true">
             <svg class="receiverArt" viewBox="0 0 312 258" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -68,10 +75,6 @@
             <span class="band">USB <span>·</span> UVC</span>
           </div>
           <div class="setup">
-            <div class="identity">
-              <div class="brand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</div>
-              <div id="preferences"><button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button></div>
-            </div>
             <div id="blank">
               <h1 id="screenTitle"></h1>
               <ol id="steps">
@@ -98,9 +101,11 @@
           <div id="stopSlot"></div>
           <div class="status"><i></i><span id="source"></span></div>
         </div>
-        <div class="channel"><svg aria-hidden="true"><use href="#radio"/></svg><span id="tuned"></span><span id="standard"></span></div>
-        <div class="metrics">
+        <div class="readout">
+          <div class="channel"><svg aria-hidden="true"><use href="#radio"/></svg><span id="tuned"></span><span id="standard"></span></div>
           <div class="fps"><svg aria-hidden="true"><use href="#pulse"/></svg><span id="rate"></span></div>
+        </div>
+        <div class="metrics">
           <button id="fullscreen" class="icon" hidden><svg aria-hidden="true"><use href="#wide"/></svg></button>
         </div>
       </div>

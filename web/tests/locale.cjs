@@ -48,6 +48,9 @@ async function check(engine, url) {
       const tr = (es,en) => lang === 'en' ? en : es;
       await page.waitForSelector('body[data-state]',{state:'attached'});
       assert.equal(await page.locator('html').getAttribute('lang'),lang);
+      assert.equal(await field('quickLanguage'),tr('EN','ES'));
+      assert.equal(await field('flightHorizon'),tr('Ángulo','Angle'));
+      assert.match(await attr('flightHorizon','aria-label'),/Angle/);
       assert.equal(await page.title(),'esp-fpv · '+ (camera ? tr('Capturadora USB','USB capture card') : tr('Video USB','USB video')));
       assert.equal(await field('optionsTitle'),tr('Ajustes del visor','Viewer settings'));
       assert.equal(await field('imageTitle'),tr('Ajustes de imagen','Image settings'));
@@ -66,6 +69,10 @@ async function check(engine, url) {
     };
 
     await page.goto(url);
+    await verify('es');
+    await page.locator('header #quickLanguage').press('Enter');
+    await verify('en');
+    await click('quickLanguage');
     await verify('es');
     const labels = () => page.locator('[data-en]').allTextContents();
     const spanish = await labels();
@@ -106,6 +113,7 @@ async function check(engine, url) {
     await click('findButton');
     assert.equal(await field('radioTitle'),'Find my drone');
     assert.equal(await field('levelLabel'),'Simulated signal');
+    assert.match(await page.locator('#finderView .level').innerText(),/^\d+\/100$/);
     await click('closeRadio');
     await click('scanButton');
     await page.waitForSelector('#resultsView:visible');
@@ -115,6 +123,13 @@ async function check(engine, url) {
     const channel = await field('tuned');
     await page.waitForFunction(()=>/^\d+\.\d fps$/.test(document.getElementById('rate').textContent));
     assert.match(await field('standard'),/-bit$/);
+    await page.locator('.hud #quickLanguage').press('Space');
+    await verify('es');
+    assert.equal(await field('tuned'),channel);
+    assert.equal(await field('source'),'Simulación');
+    assert.match(await attr('signalButton','aria-label'),/Señal simulada \d+ de 100/);
+    await click('quickLanguage');
+    await verify('en');
     await change('es');
     await verify('es');
     assert.equal(await field('tuned'),channel);

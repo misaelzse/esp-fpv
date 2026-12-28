@@ -56,7 +56,7 @@ export function layout() {
         <button id="flightLeft" disabled><i></i></button>
         <span data-alt="Yaw / Throttle">Giro / Gas</span><output id="flightLeftOut"></output>
       </div>
-      <button id="flightHorizon" aria-pressed="false" disabled>Angle</button>
+      <button id="flightHorizon" aria-pressed="false" disabled>Ángulo</button>
       <div class="flightStick">
         <button id="flightRight" disabled><i></i></button>
         <span data-alt="Roll / Pitch">Alabeo / Cabeceo</span><output id="flightRightOut"></output>

@@ -69,12 +69,15 @@ async function run(engine, url, rgb) {
         const video=document.querySelector('#picture').getBoundingClientRect();
         const tools=[...document.querySelectorAll('#videoControls button, .hud button, .hud .status,.hud .channel,.fps,#warning,#quickFit')].filter(e=>e.offsetWidth);
         const overlap=(a,b)=>a.left<b.right-1 && a.right>b.left+1 && a.top<b.bottom-1 && a.bottom>b.top+1;
-        const bounds = {left:Math.max(0,video.left),top:Math.max(0,video.top),right:Math.min(innerWidth,video.right),bottom:Math.min(innerHeight,video.bottom)};
+        const bounds = {left:0,top:0,right:innerWidth,bottom:innerHeight};
+        const docked = !fill && (innerHeight-video.height >= 304 || innerWidth-video.width >= 136);
         for(const btn of document.querySelectorAll('#videoControls button')){
           if (!btn.offsetWidth) continue;
           const r=btn.getBoundingClientRect(), icon=btn.querySelector('i').getBoundingClientRect();
           if(r.width<43.5||r.height<43.5)bad.push('small '+btn.id);
           if(icon.left<bounds.left-1||icon.top<bounds.top-1||icon.right>bounds.right+1||icon.bottom>bounds.bottom+1)bad.push('outside '+btn.id);
+          if(docked && overlap(r,video))bad.push('blocks picture '+btn.id);
+          if(!docked && !overlap(icon,video))bad.push('detached '+btn.id);
           if(!btn.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))bad.push('blocked '+btn.id);
         }
         for(const el of document.querySelectorAll('.objectBox span')){

@@ -6,6 +6,7 @@ export function setupLanguage(titles, render) {
   const key = 'esp-droid.lang';
   const link = document.querySelector('#switcher a');
   const choices = document.querySelectorAll('#language button');
+  const shortcut = document.getElementById('quickLanguage');
   const labels = Array.from(document.querySelectorAll('[data-en]'),
     el => [el, el.textContent, el.dataset.en]);
   let lang = new URL(location.href).searchParams.get('lang');
@@ -19,22 +20,24 @@ export function setupLanguage(titles, render) {
     document.title = 'esp-fpv · ' + tr(...titles);
     for (const [el, es, en] of labels) el.textContent = tr(es, en);
     for (const button of choices) button.setAttribute('aria-pressed', String(button.lang === lang));
+    shortcut.textContent = tr('EN', 'ES');
+    shortcut.title = shortcut.ariaLabel = tr('EN · Cambiar a inglés', 'ES · Switch to Spanish');
     const next = new URL(link.href);
     next.searchParams.set('lang', lang);
     link.href = next.href;
   }
-  for (const button of choices) {
-    button.onclick = () => {
-      lang = button.lang;
-      try { localStorage.setItem(key, lang); } catch {}
-      const url = new URL(location.href);
-      url.searchParams.set('lang', lang);
-      // Some browsers restrict history changes when opening a local HTML file.
-      try { history.replaceState(history.state, '', url.href); } catch {}
-      apply();
-      render();
-    };
+  function choose(next) {
+    lang = next;
+    try { localStorage.setItem(key, lang); } catch {}
+    const url = new URL(location.href);
+    url.searchParams.set('lang', lang);
+    // Some browsers restrict history changes when opening a local HTML file.
+    try { history.replaceState(history.state, '', url.href); } catch {}
+    apply();
+    render();
   }
+  for (const button of choices) button.onclick = () => choose(button.lang);
+  shortcut.onclick = () => choose(tr('en','es'));
   apply();
   return {
     tr,
@@ -159,7 +162,11 @@ export function setupMonitor() {
         button.querySelector('use').setAttribute('href', '#close');
         $('stopSlot').append(button);
       }
-      (mode === 'idle' ? $('preferences') : videoTools).append(fullscreen);
+      if (mode === 'idle') $('preferences').prepend(fullscreen,$('quickLanguage'));
+      else {
+        videoTools.prepend($('quickLanguage'));
+        videoTools.append(fullscreen);
+      }
       previous = body.dataset.input = mode;
     }
     const recording = $('record').getAttribute('aria-pressed') === 'true';
