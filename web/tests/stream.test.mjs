@@ -28,6 +28,22 @@ test('the simulated PAL capture decodes under arbitrary serial fragmentation', (
   }
 });
 
+test('all packed nibbles and 8-bit levels write opaque gray and never alter adjacent rows',()=>{
+  const pic=new Picture();
+  const pixels=Uint8Array.from({length:256},(_,x)=>x);
+  for (const four of [true,false,true]) {
+    const width=four ? 512 : 256;
+    pic.put({width,height:3,y:1,seq:9,pal:false,four,pixels},17);
+    const expected=new Uint8ClampedArray(width*3*4);
+    for(let i=3;i<expected.length;i+=4)expected[i]=255;
+    for(let x=0;x<width;x++) {
+      const gray=four ? 17*((x&1)?((x>>1)&15):(x>>5)) : x;
+      expected.fill(gray,(width+x)*4,(width+x)*4+3);
+    }
+    assert.deepEqual(pic.rgba,expected);
+  }
+});
+
 test('CRC check, mixed text and rows across damaged data', () => {
   assert.equal(crc16(bytes('123456789')),0x29b1);
   const lines = [], rows = [];

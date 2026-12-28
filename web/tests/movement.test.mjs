@@ -32,6 +32,42 @@ test('A first real row is visible immediately. Unseen and wide gaps stay black',
  assert.equal(m.v(72,79),238);
 });
 
+test('a settled two-step edge moves on the first sample in either direction',()=>{
+ for (const [a,b] of [[102,136],[136,102]]) for (const velocity of [-3,-1,1,3]) {
+   const m=make();
+   for (let n=0;n<4;n++) m.frame(x=>x<55?a:b);
+   for (let n=1;n<=5;n++) {
+     const edge=55+velocity*n;
+     m.frame(x=>x<edge?a:b);
+     assert.equal(m.v(edge-1,35),a);
+     assert.equal(m.v(edge,35),b);
+   }
+ }
+});
+
+test('recent vertical support crosses a sequence change and expires before an old row can confirm noise',()=>{
+ const run=(aboveTime,now)=>{
+   const m=make();
+   m.pic.arrival=new Float64Array(H).fill(-Infinity);
+   const put=(y,t,moving)=>{
+     m.pic.arrival[y]=t;
+     m.row(y,x=>moving&&x===46?136:102);
+   };
+   for(const t of [0,35,70]) {
+     put(41,t,false);put(42,t,false);
+   }
+   put(41,aboveTime,true);
+   m.next();
+   put(42,now,true);
+   m.draw();
+   return m.v(46,42);
+ };
+ assert.equal(run(135,150),136);
+ assert(run(71,160)<120,'a single unsupported step still gets filtered');
+ assert.equal(run(71,200),136,'a missed group of updates discards the old level');
+ assert.equal(run(71,420),136,'long pause');
+});
+
 test('Dark scene with bright strokes and black outlines cannot pin automatic gain at both extremes',()=>{
  const raw=corrupt4bit(makeScene(15,true).gt,15,createRng());
  const m=make();m.look.auto=true;m.frame((x,y)=>raw[y*W+x]);

@@ -3,6 +3,48 @@ import {PictureLook} from '../look.mjs';
 import {test} from 'node:test';
 import {crc16,Picture,Stream,ChromaPlane} from '../stream.mjs';
 
+for (const steady of [false,true]) test('old chroma stays with a stationary edge, not the departing object, smooth='+steady,()=>{
+  const pic=new Picture(),look=new PictureLook();
+  look.steady=steady;
+  const out=new Uint8ClampedArray(160*120*4);
+  const row=(y,t,a,b=a,color=false)=>{
+    const pixels=new Uint8Array(80).fill(a*17);
+    pixels.fill(b*17,40);
+    const info={seq:Math.floor(t/35)&255,width:160,height:120,four:true,pal:false,y};
+    pic.put({...info,pixels},t);
+    look.row(pic,y);
+    if (color) assert(pic.putColor({...info,pixels:new Uint8Array(40).fill(0x4e)},t));
+  };
+  const pixel=(x,y)=>Array.from(out.slice((160*y+x)*4,(160*y+x)*4+3));
+  for (let t=0;t<=140;t+=35) {
+    for (let y=40;y<=44;y++) {
+      // Row 42 is darker even when still. Its own prior Y is the reference.
+      const v=y===42?4:8;
+      row(y,t,v,v,y%4===0);
+    }
+    look.paint(pic,out,true,t,1);
+  }
+  assert(pixel(48,42)[0]-pixel(48,42)[1]>100);
+  for (const t of [175,210,315,455]) {
+    for (let y=40;y<=44;y++) row(y,t,4,y===42?4:8);
+    const original=pic.rgba.slice();
+    look.paint(pic,out,true,t,1);
+    for (const y of [40,41,43,44]) {
+      const [r,g,b]=pixel(48,y);
+      assert.equal(r,g);assert.equal(g,b);
+      assert(pixel(112,y)[0]-pixel(112,y)[1]>100);
+    }
+    assert(pixel(48,42)[0]-pixel(48,42)[1]>100);
+    assert.deepEqual(pic.rgba,original);
+  }
+  row(40,460,4,8,true);
+  look.paint(pic,out,true,460,1);
+  assert(pixel(48,40)[0]-pixel(48,40)[1]>100);
+  look.paint(pic,out,true,810,1);
+  const [r,g,b]=pixel(48,40);
+  assert.equal(r,g);assert.equal(g,b);
+});
+
 function packet(f,y=4,seq=0,w=160,h=(f&2)?144:120) {
   const p=new Uint8Array([197,86,f,seq,y,y>>8,w,w>>8,h,h>>8,
     ...new Uint8Array(f&4?40:w/2).fill(f&4?0x6f:0x55),0,0]);

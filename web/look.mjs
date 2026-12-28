@@ -101,6 +101,7 @@ export class PictureLook {
       for (let i=0; i<this.levels.length; i++) this.levels[i] = this.source[i*4]<<4;
       if (pic.four && this.liveInput) {
         this.live={last:new Uint8Array(this.levels.length),prior:new Uint8Array(this.levels.length),
+          time:new Float64Array(this.height).fill(-Infinity),period:new Float32Array(this.height),
           jump:new Uint8Array(this.height),visits:new Uint8Array(this.height)};
       }
     }
@@ -120,14 +121,26 @@ export class PictureLook {
     if (!history) return;
     const start=y*pic.width, end=start+pic.width, raw=pic.rgba;
     if (this.live) {
-      const {last,prior,jump,visits}=this.live;
-      const w=pic.width, count=visits[y], above=pic.seen?.[y-1];
+      const {last,prior,jump,visits,time,period}=this.live;
+      const w=pic.width, count=visits[y], now=pic.arrival?.[y];
+      // A packet sequence can roll over in the middle of an edge. Keep
+      // only recent vertical evidence, independently of the field number.
+      const timed=Number.isFinite(now), age=now-time[y-1];
+      const above=timed ? age>=0 && age<=80 && visits[y-1]>1 : pic.seen?.[y-1];
+      const dt=now-time[y];
+      const gap=timed && count>0 && (dt>=350 || (dt>=110 && dt>2.25*period[y]));
+      if (timed) {
+        if (dt>5 && dt<350) period[y]=period[y] ? period[y]*.7+dt*.3 : dt;
+        else if (dt>=350 || dt<0) period[y]=0;
+        time[y]=now;
+      }
       let jumps=0, left=0;
       for(let i=start; i<end; i++) {
         const a=raw[i*4], b=last[i], c=prior[i], old=history[i];
         const delta=a-(old>>4);
         if (Math.abs(delta)>=51) jumps++;
         let target=a<<4;
+        let snap=fresh || (gap && Math.abs(delta)>=34);
         if (count>=2 && Math.abs(delta)>=17 && Math.abs(a-b)>=34 && Math.abs(a-c)>=34 && Math.abs(b-c)<=34) {
           const dir=delta>0?1:-1;
           const right=i+1<end ? raw[i*4+4]-last[i+1] : 0;
@@ -138,12 +151,21 @@ export class PictureLook {
             Math.abs(a-raw[4*i-4])>34 && Math.abs(a-raw[4*i+4])>34 &&
             Math.abs(a-last[i-w])>34 &&
             Math.min(Math.abs(a-raw[4*i-4]),Math.abs(a-raw[4*i+4]))<221;
-          if ((Math.abs(delta)<51 || isolated) && dir*left<34 && dir*right<34 && dir*up<34) {
+          const supported=dir*left>=34 || dir*right>=34 || dir*up>=34;
+          // Two 4-bit steps are often a moving low-contrast boundary.
+          // Require a settled history plus a matching transition next to
+          // this pixel, or an edge that advances by just one pixel.
+          if (b===c && old===(b<<4) && Math.abs(a-b)===34) {
+            const l=i>start ? raw[4*i-4] : -1, r=i+1<end ? raw[4*i+4] : -1;
+            if ((l===a && (left===a-b || r===b)) || (r===a && (right===a-b || l===b)) ||
+                (above && up===a-b && last[i-w]===a)) snap=true;
+          }
+          if (!snap && (Math.abs(delta)<51 || isolated) && !supported) {
             const med=a+b+c-Math.min(a,b,c)-Math.max(a,b,c);
             target=(med*3+a)<<2;
           }
         }
-        history[i]=fresh ? a<<4 : old+correction[target-old+4080];
+        history[i]=snap ? a<<4 : old+correction[target-old+4080];
         prior[i]=b;
         last[i]=a;
         left=a-b;

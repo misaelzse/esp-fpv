@@ -99,6 +99,16 @@ export class Stream {
   }
 }
 
+// Pack one whole RGBA pixel at a time in the same byte order as ImageData.
+// Both 4-bit luminance nibbles share a byte on the USB wire.
+const grayBytes=new Uint8Array(256*4);
+for (let v=0;v<256;v++) {
+  grayBytes.fill(v,v*4,v*4+3);
+  grayBytes[v*4+3]=255;
+}
+const gray8=new Uint32Array(grayBytes.buffer);
+const gray4=Uint32Array.from({length:16},(_,v)=>gray8[v*17]);
+
 // A frame is sent one row at a time, in arbitrary order. Keep the last pixels
 // visible as a new frame arrives, but count only unique rows of the same frame.
 export class Picture {
@@ -125,13 +135,15 @@ export class Picture {
     if (width !== this.width || height !== this.height || pal !== this.pal || this.four !== four) {
       Object.assign(this, {width, height, pal, four, seq: -1});
       this.rgba = new Uint8ClampedArray(width * height * 4);
-      for (let i = 3; i < this.rgba.length; i += 4) this.rgba[i] = 255;
+      this.words = new Uint32Array(this.rgba.buffer);
+      this.words.fill(gray8[0]);
       this.seen = new Uint8Array(height);
       this.arrival = new Float64Array(height).fill(-Infinity);
       this.chroma = null;
       this.totalRows = 0;
     }
     ++this.totalRows;
+    this.chroma?.remember(y,this.arrival[y],this.rgba);
     this.arrival[y]=receivedAt??-Infinity;
     this.awaitColor = y;
     if (this.seq !== seq) {
@@ -143,10 +155,15 @@ export class Picture {
       this.seen[y] = 1;
       if (++this.rows === height) this.frames++;
     }
-    let j = y * width * 4;
-    for (let x = 0; x < width; x++, j += 4) {
-      const v = four ? ((pixels[x >> 1] >> (x & 1 ? 0 : 4)) & 15) * 17 : pixels[x];
-      this.rgba[j] = this.rgba[j+1] = this.rgba[j+2] = v;
+    const start=y*width, words=this.words;
+    if (four) {
+      for (let x=0; x<width; x+=2) {
+        const pair=pixels[x>>1];
+        words[start+x]=gray4[pair>>4];
+        words[start+x+1]=gray4[pair&15];
+      }
+    } else {
+      for (let x=0; x<width; x++) words[start+x]=gray8[pixels[x]];
     }
     this.changed = true;
   }
@@ -156,13 +173,18 @@ export class Picture {
         height!==(pal?144:120) || seq!==this.seq || y!==this.awaitColor ||
         y<0 || y>=height || pixels.length!==40 || !Number.isFinite(now)) return false;
     this.awaitColor = -1;
-    this.chroma ??= new ChromaPlane(height);
+    this.chroma ??= new ChromaPlane(height,this.arrival);
     this.chroma.put(y,pixels,now,this.rgba);
     return true;
   }
 }
 
 const chromaAge=350;
+// Permit split USB reads without carrying old color into a moving patch.
+const pairWindow=15;
+function cellY(rgba,i) {
+  return (rgba[i]+rgba[i+4]+rgba[i+8]+rgba[i+12]+2)>>2;
+}
 // OSD outlines and thin white strokes share a chroma sample with up to
 // three background pixels. Fade only the last quantization step at each end.
 const colorGain=Float32Array.from({length:256},(_,y)=>Math.min(1,y/17,(255-y)/17));
@@ -181,19 +203,33 @@ function sameMotion(samples,prev,x,i,shift,delta) {
 // Only present on firmware that sends colour packets. Keep the decoded luma
 // untouched for recording and detection. Storage is bounded by image height.
 export class ChromaPlane {
-  constructor(height) {
+  constructor(height,arrival=null) {
+    this.arrival=arrival;
     this.at = new Float64Array(height).fill(-Infinity);
     this.period = new Float32Array(height);
     this.expanded = new Array(height);
     this.ready = new Uint8Array(height);
     this.values = new Uint8Array(height*40);
     this.luma = new Uint8Array(height*40);
+    this.near = new Float64Array(height).fill(-Infinity);
+    this.referenceAt = new Float64Array(height).fill(-Infinity);
+    this.reference = new Uint8Array(height*40);
     this.blue = new Float32Array(height*40);
     this.red = new Float32Array(height*40);
     this.last = -Infinity;
     this.firstDirty=Infinity;
     this.lastDirty=-1;
     this.expiry=Infinity;
+  }
+  // A chroma line also shades nearby Y-only rows. Before replacing one,
+  // keep its own co-timed brightness. A different line across a horizontal
+  // edge would be a poor motion reference. Do not rebase on repeated Y.
+  remember(y,when,rgba) {
+    const t=this.near[y];
+    if (this.at[y]===t || this.referenceAt[y]===t || Math.abs(when-t)>pairWindow) return;
+    this.referenceAt[y]=t;
+    const start=y*40;
+    for (let i=start;i<start+40;i++) this.reference[i]=cellY(rgba,i*16);
   }
   put(y,data,now,rgba) {
     const dt = now-this.at[y];
@@ -206,7 +242,7 @@ export class ChromaPlane {
     const {blue,red,luma} = this;
     for (let x=0;x<40;x++) {
       const i=40*y+x, p=16*i, b=data[x]>>4, r=data[x]&15;
-      const level=rgba ? (rgba[p]+rgba[p+4]+rgba[p+8]+rgba[p+12]+2)>>2 : 0;
+      const level=rgba ? cellY(rgba,p) : 0;
       const shift=Math.max(Math.abs(b-blue[i]),Math.abs(r-red[i]));
       let mix;
       if (reset || Math.abs(level-luma[i])>=30) mix=1;
@@ -227,6 +263,7 @@ export class ChromaPlane {
     this.values.set(data,40*y); // The stream's receive slab can be reused now.
     this.ready[y]=0;
     this.last = this.at[y] = now;
+    this.near.fill(now,Math.max(0,y-4),y+5);
     this.firstDirty=Math.min(this.firstDirty,y);
     this.lastDirty=Math.max(this.lastDirty,y);
     this.expiry=Math.min(this.expiry,now+chromaAge);
@@ -280,7 +317,7 @@ export class ChromaPlane {
   apply(output,valid,now,saturation,steady=false,topY=0,bottomY=this.at.length,source=null) {
     if (!this.fresh(now) || !saturation) return;
     const scale = saturation * 255 / 16;
-    const {at} = this;
+    const {at,arrival} = this;
     const minTime = now - chromaAge;
     for (let y=topY;y<bottomY;y++) {
       if (!valid[y]) continue;
@@ -293,14 +330,22 @@ export class ChromaPlane {
       if (!bottom) below=above;
       const f = above===below ? 0 : (y-above)/(below-above);
       const a=this.expand(above,steady),b=above===below?a:this.expand(below,steady);
-      let i=y*160*4;
+      const stamp=Math.max(at[above],at[below]);
+      const baseline=source && arrival && arrival[y]>stamp+pairWindow ?
+        (above===y ? this.luma : this.referenceAt[y]===stamp ? this.reference : null) : null;
+      // Judge the original sample before contrast affects the display.
+      // Four pixels share each motion weight, just as on the wire.
+      const original=source||output;
+      let i=y*160*4, factor=scale;
       for (let x=0;x<160;x++,i+=4) {
-        // Judge the original sample, before a contrast curve can push
-        // saturated blue or yellow into the display's shadow/highlight range.
-        const level=output[i], gain=colorGain[source?source[i]:level];
+        if (baseline && (x&3)===0) {
+          const delta=Math.abs(cellY(source,i)-baseline[i>>4]);
+          factor=scale*Math.min(1,Math.max(0,(48-delta)/24));
+        }
+        const level=output[i], gain=colorGain[original[i]]*factor;
         if (!gain) continue;
-        const cb=(a[x]+(b[x]-a[x])*f-8)*scale*gain;
-        const cr=(a[160+x]+(b[160+x]-a[160+x])*f-8)*scale*gain;
+        const cb=(a[x]+(b[x]-a[x])*f-8)*gain;
+        const cr=(a[160+x]+(b[160+x]-a[160+x])*f-8)*gain;
         output[i]=level+1.402*cr;
         output[i+1]=level-.344136*cb-.714136*cr;
         output[i+2]=level+1.772*cb;

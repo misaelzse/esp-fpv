@@ -58,7 +58,9 @@ El tamaño afecta a la sesión USB. El cambio requiere que la C5 confirme cada p
 
 En **Ajustes → Datos de video**, **Filas en 100 ms** cuenta las posiciones distintas actualizadas por USB durante los últimos 100 ms. Por ejemplo, 120 / 120 indica que todas las filas recibieron datos recientes, aunque pertenezcan a cuadros diferentes. Si baja mientras el contador de filas válidas sigue subiendo, parte de la imagen queda atrasada. El cálculo se actualiza cuatro veces por segundo mientras el panel está abierto. La demora anterior a la recepción USB queda fuera de esa medición.
 
-El color se calcula a partir de muestras independientes de brillo y color. Se respetan los píxeles blancos y negros del texto superpuesto antes de aplicar contraste. Con **Suavizar** activo, los cambios de brillo y los bordes de color anchos entran enseguida. Un cambio aislado de color con brillo constante puede necesitar una segunda muestra. Las zonas que pierden color vuelven a gris al caducar las muestras, incluso si otra parte de la imagen sigue recibiendo color.
+El color se calcula a partir de muestras independientes de brillo y color. **Suavizar** usa los píxeles vecinos y el tiempo desde la última actualización de la fila para seguir los bordes en movimiento. Conserva el blanco y negro del texto superpuesto.
+
+Si se mueve un objeto y llega primero el brillo, el visor atenúa el color viejo donde cambió la imagen. El área puede verse gris hasta que vuelva a llegar color. Si dos objetos tienen el mismo brillo, el visor puede conservar el tono anterior hasta recibir otra muestra o hasta que caduque a los 350 ms. Las fotos, la grabación y el detector siguen leyendo la señal original en escala de grises.
 
 Terminá la grabación antes de cambiar de canal o buscar. Si se pierde una confirmación, el visor pide el estado y cancela el cambio si la C5 sigue sin contestar. Una búsqueda sin respuesta termina en el visor al cabo de 30 segundos. La **×** del visor cierra la entrada USB, pero la placa puede seguir un barrido ya iniciado.
 
@@ -156,7 +158,9 @@ Size selection affects the USB session. The receiver confirms each step. The **�
 
 Open **Settings → Video details** to check **Rows in 100 ms**. This counts distinct row positions refreshed over USB in the last 100 ms. A reading of 120 / 120 means all rows received data recently, even if the updates belong to different fields. A falling value alongside rising valid row counts indicates stale parts of the picture. The panel samples four times per second while open. Delay before USB reception is outside this measurement.
 
-The display combines separate luma and chroma samples. Black and white overlay pixels are protected using their original brightness before contrast adjustments. With smoothing enabled, moving luma edges and wide color changes take effect immediately. An isolated color change at constant brightness may need a second sample. Regions with expired chroma revert to gray even while other regions still receive color.
+The display combines separate brightness and color samples. **Smooth** uses neighboring pixels and the time since the last row update to follow moving edges. It preserves black and white overlay text.
+
+When a moving object changes brightness before the next color packet arrives, the viewer fades old color in the affected area. The area can look gray until color returns. If two objects share the same brightness, the old tint can remain until the next sample or the 350 ms timeout. Photos, recording and detection still use the original grayscale image.
 
 Stop recording before tuning or scanning. If an acknowledgement is missing, the viewer requests status and stops stepping if the C5 stays silent. It stops waiting for scan results after 30 seconds. Closing USB does not cancel a scan running on the board.
 
