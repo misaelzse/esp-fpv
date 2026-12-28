@@ -1,101 +1,140 @@
-# esp-fpv · Radio por USB / USB radio
+# Radio over USB
 
-[Enlazar](#enlazar) · [Link](#link) · [Instalación / Installation](#firmware) · [Builds](#builds) · [Pruebas / Checks](#checks)
+ExpressLRS 3.x at 2.4 GHz with the built-in radio of an ESP32-C6, ESP32-C3 or ESP8266.
 
-## Enlazar
+**Experimental** · [English](#english) · [Español](#español)
 
-Conectá una placa con el firmware correspondiente. Para recibir video a la vez usá una C5 aparte. Si probás el mando, dejá el AIR65 sujeto y sin hélices. Seguí las [precauciones de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
+> [!WARNING]
+> **USE AT YOUR OWN RISK.** For bench use, without warranty of any kind. **Do not fly with it.** Remove the propellers, secure the drone and use one transmitter at a time. You are responsible for your equipment, for the safety of people around you and for the radio rules of your country.
+>
+> **USALO BAJO TU PROPIO RIESGO.** Para uso en banco, sin garantía de ningún tipo. **No vueles con esto.** Sacá las hélices, sujetá el dron y usá un solo transmisor a la vez. Sos responsable de tu equipo, de la seguridad de las personas a tu alrededor y de cumplir las normas de radio de tu país.
 
-1. **Web**. Abrí [Radio](http://127.0.0.1:8785/?radio=c6) o tocá **Radio** en el visor. Elegí C6, C3 o ESP8266 y tocá **Conectar**. Elegí el puerto de esa placa. **Android**. Tocá **Conectar por USB** y aceptá el permiso de la placa. Si conectaste dos TX podés cambiar entre ellos antes de iniciar.
-2. Cuando aparezca **Enlazar**, usá la misma frase de enlace ELRS que ya tiene tu equipo, respetando espacios y mayúsculas. Se aceptan de 1 a 96 caracteres ASCII visibles, incluidos espacios internos. Una frase compuesta solo de espacios se rechaza. **Solo en la ESP8266**, mantené presionado **FLASH** con la placa ya encendida al confirmar. Soltalo cuando aparezca **Perfil guardado**.
-3. El perfil se guarda en la placa y se vuelve a consultar. La app conserva un perfil existente. Si desconocés la frase, revisá la [configuración original de ExpressLRS](https://www.expresslrs.org/quick-start/binding/). Esta operación configura la placa por USB y deja intactos el receptor y la LiteRadio.
-4. **Para escuchar**, encendé la LiteRadio con el armado apagado y el gas abajo. Si la C6 detecta los sticks y sigue buscando al AIR65, todavía faltan respuestas del receptor. **Para transmitir**, apagá la LiteRadio. Confirmá el banco y elegí un solo TX. En la web pulsá **Iniciar desarmado**. Los sticks esperan las confirmaciones de radio. Tocá **Detener** para terminar.
+## English
+
+### Boards
+
+| Board | Function | Arming |
+| --- | --- | --- |
+| [ESP32-C6](../radio/c6/README.md), native USB, 4 MiB | Monitor. Shows the sticks and switches of a remote control and the telemetry of the drone. Receives only | Never |
+| ESP32-C3, native USB, 2 MiB layout | Bench control in place of the remote control | Off in the browser. On Android, [2 seconds per press](control.md) |
+| [ESP8266EX](../radio/esp8266/README.md), 160 MHz, 4 MiB, CH340 | Second bench control | Blocked in the firmware |
 
 ```text
-LiteRadio  ── ELRS 2,4 GHz ──►  AIR65
-           ◄── telemetría ────
-                    │ escucha
-                    ▼
-                 C6 RX ─── USB ─► esp-fpv
+LiteRadio ───── sticks ─────►  Air65
+          ◄──── telemetry ───
+                   │
+                 C6 ── USB ──► esp-fpv
 
-esp-fpv ── USB ──► C3 o ESP8266 ── ELRS ──► AIR65
-        ◄────────────── telemetría ─────────┘
-
-C5VRX ── USB de video ──► esp-fpv ◄── USB de radio ── placa elegida
+esp-fpv ── USB ──► C3 or ESP8266 ───── sticks ─────►  Air65
+        ◄─────────               ◄──── telemetry ───
 ```
 
-El modo y la batería se actualizan cuando llegan tramas válidas, aunque el dron esté quieto. El tiempo junto al valor indica su antigüedad. Un guion significa que falta el dato o venció. Cero voltios es una lectura posible. Un perfil guardado no confirma por sí solo el enlace por aire.
+Each function has its own board. Video comes from an ESP32-C5. Several boards can share a powered USB hub. The USB port of the drone is not used.
 
-## Link
+### Firmware
 
-Connect the board with its matching firmware. On desktop select **Radio**, choose the role and click **Connect**. Android checks connected boards after USB permission. Use **Connect via USB** for a CH340. With an empty profile store choose **Link** and enter the same ELRS phrase as your equipment. Keep capitalization and spacing. Only on a running ESP8266, hold **FLASH** while confirming, then release it. Both apps check the firmware and the empty profile before writing. They verify the result by reading the presence flag again. They do not overwrite an existing binding.
-
-This is local setup for an existing model. It cannot put a remote receiver into bind mode or recover its phrase. Use [the ExpressLRS binding guide](https://www.expresslrs.org/quick-start/binding/) for the original radio and receiver. Keep USB connections and backups private. The apps do not persist the phrase. USB setup uses plaintext. The four model bytes remain in unencrypted NVS on C3/C6 or EEPROM emulation on ESP8266. Keep that in mind before sharing any flash dump.
-
-For RX turn the LiteRadio on, arm off and throttle low. For bench TX remove the propellers, secure the AIR65, turn the LiteRadio off, select one TX and confirm the bench. Follow [Betaflight safety guidance](https://betaflight.com/docs/wiki/guides/current/Safety). USB profile confirmation and receiver replies are independent. The C6 never drives a model. The browser and the ESP8266 use disarmed controls only. Android retains the [original C3 bench limits](control.md).
-
-## Firmware
-
-Las direcciones son parte de cada imagen. El paquete incluye `firmware/manifest.json` y `SHA256SUMS`. Comprobá el modelo, el tamaño de flash y el puerto antes de escribir. Respaldá la flash completa en una ubicación privada, con una placa por vez. La instalación sustituye el firmware actual. Conservá las imágenes separadas y evitá el borrado completo. Si tenés otra tabla de particiones, verificá primero tu respaldo. No instales el TX en una placa que esté controlando servos.
-
-Use a single, positively identified board and a private full-flash backup. This replaces the installed firmware. Do not erase the whole chip or combine the images across the reserved gaps. Different partition maps may use the same addresses for different purposes. The application does not auto-flash on USB connection.
-
-| Target | Flash layout | Files relative to `firmware/` |
-| --- | --- | --- |
-| ESP32-C3 native USB, 2 MiB layout | `0x0000`, `0x8000`, `0x10000` | `esp32c3/bootloader.bin`, `esp32c3/partition-table.bin`, `esp32c3/esp_sdr.bin` |
-| ESP32-C6 native USB, 4 MiB | `0x0000`, `0x8000`, `0x60000` | `esp32c6/bootloader.bin`, `esp32c6/partition-table.bin`, `esp32c6/c6_monitor.bin` |
-| ESP8266EX, 4 MiB, 160 MHz | `0x0000` | `esp8266/esp-fpv-esp8266-tx.bin`, Arduino image with its boot code |
-
-La C6 reserva desde `0x10000` hasta `0x5ffff` inclusive. No grabes la aplicación C3 en ese espacio. Ambas ESP32 conservan su zona NVS entre `0x9000` y `0xefff` con este mapa. La ESP8266 usa un solo archivo. El firmware USB de la C5 está en [c5vrx-groundstation](https://github.com/Ad4mk0/c5vrx-groundstation/tree/c435eda3d12a765e2ce785acdc9ee0de5af9a1b6/firmware/bin) y lleva su propio mapa.
-
-### Comandos opcionales / Optional commands
-
-En el directorio extraído, asigná `PORT` al puerto de tu placa. Cerrá cualquier visor serie. Con esptool 5 verificá la identidad y la copia antes de elegir **una sola** de las instrucciones de instalación. No hay que ejecutar las tres.
-
-Use esptool 5 in the extracted directory. Set `PORT` to the correct serial port first. Close other USB clients. Verify the board and backup before running **only the matching** installation command.
+1. Install esptool 5 with `python3 -m pip install esptool`. Connect one board with a USB data cable and close every program that uses its port.
+2. [Build](#build-and-test) the image. The `esp-fpv-radio.zip` package made by `tools/package.py` holds the same files under `firmware/`. Check them with `shasum -a 256 -c SHA256SUMS`.
+3. Set `PORT` to the port of the board. Check the chip and the flash size, then back up the whole flash. Keep the copy private: it contains the link profile.
 
 ```sh
-shasum -a 256 -c SHA256SUMS
-python3 -m esptool --port "${PORT:?Choose a USB port}" flash-id
+python3 -m esptool --port "${PORT:?}" flash-id
 umask 077
-python3 -m esptool --port "$PORT" read-flash 0 ALL "$HOME/esp-fpv-backup-$(date +%Y%m%d-%H%M%S).bin"
+python3 -m esptool --port "${PORT:?}" read-flash 0 ALL "$HOME/esp-fpv-backup-$(date +%Y%m%d-%H%M%S).bin"
 ```
 
-**ESP32-C3 TX**
+4. Run only the command of your board.
+
+**ESP32-C3**, in `radio/firmware/build`. In the package: `firmware/esp32c3`.
 
 ```sh
-python3 -m esptool --chip esp32c3 --port "${PORT:?}" write-flash 0x0 firmware/esp32c3/bootloader.bin 0x8000 firmware/esp32c3/partition-table.bin 0x10000 firmware/esp32c3/esp_sdr.bin
+python3 -m esptool --chip esp32c3 --port "${PORT:?}" write-flash 0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 esp_sdr.bin
 ```
 
-**ESP32-C6 RX**
+**ESP32-C6**, in `radio/c6/build`. In the package, the three files are in `firmware/esp32c6` without subfolders.
 
 ```sh
-python3 -m esptool --chip esp32c6 --port "${PORT:?}" write-flash 0x0 firmware/esp32c6/bootloader.bin 0x8000 firmware/esp32c6/partition-table.bin 0x60000 firmware/esp32c6/c6_monitor.bin
+python3 -m esptool --chip esp32c6 --port "${PORT:?}" write-flash 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x60000 c6_monitor.bin
 ```
 
-**ESP8266 TX experimental**
+**ESP8266**, in `radio/esp8266/build`. In the package: `firmware/esp8266`.
 
 ```sh
-python3 -m esptool --chip esp8266 --port "${PORT:?}" write-flash 0x0 firmware/esp8266/esp-fpv-esp8266-tx.bin
+python3 -m esptool --chip esp8266 --port "${PORT:?}" write-flash 0x0 esp-fpv-esp8266-tx.bin
 ```
 
-## USB and radio
+- Writing replaces the program on the board. Do not erase the whole chip and do not join the files into one image.
+- The C3 and the C6 keep the link profile between `0x9000` and `0xefff`. On the C6, `0x10000` to `0x5ffff` is reserved.
+- A board with another partition table uses these addresses for other data. Check the backup before writing.
+- Do not write a control image to a board that drives servos.
+- The ESP32-C5 has [its own steps and reset options](../video/firmware/README.md).
 
-| Board | USB and expected reply | Activity |
+### Link
+
+Each board needs the ELRS binding phrase of your remote control and drone once.
+
+1. In the browser open **Radio**, select the board, press **Connect** and choose its port. On Android press **Connect via USB**.
+2. A board without a profile offers **Link**. Enter the same phrase, with its capitals and spaces: 1 to 96 printable ASCII characters.
+3. On the ESP8266 only, hold **FLASH** on the running board while you confirm. Release it when **Profile saved** appears.
+
+**Profile saved** confirms the storage over USB. The replies of the drone appear separately.
+
+The apps keep an existing profile and do not store the phrase. The board stores four bytes derived from it, without encryption. Linking changes neither the remote control nor the drone. To find or set the phrase, see [ExpressLRS binding](https://www.expresslrs.org/quick-start/binding/).
+
+### Use
+
+- **Browser:** run `node web/server.mjs` and open the panel of the [C6](http://127.0.0.1:8785/?lang=en&radio=c6), [C3](http://127.0.0.1:8785/?lang=en&radio=c3) or [ESP8266](http://127.0.0.1:8785/?lang=en&radio=esp8266) in desktop Chrome or Edge.
+- **Android:** use the [app](phone-apps.md).
+- **With video:** start the live video first, then open **Radio**. The panel is off while a sample or a file plays.
+
+**Listen with the C6.** Turn the remote control on, with the arm switch off and the throttle low. The panel shows sticks and switches, and the replies of the drone when it is powered.
+
+**Control with the C3 or the ESP8266.**
+
+1. Remove the propellers, secure the drone and turn its own remote control off. Set up the failsafe of the drone.
+2. Select one transmitter and confirm the bench conditions.
+3. Press **Start disarmed** in the browser or **Look for the drone** on Android. Nothing is transmitted before.
+4. The sticks unlock when the drone replies. On release they return to the center and the throttle drops.
+5. Press **Stop**. Closing the panel, hiding the tab or opening another window also ends the session.
+
+### Limits
+
+| Item | Value |
+| --- | --- |
+| Radio link | ExpressLRS 3.x, LoRa, 250 Hz, 2.4 GHz |
+| Profiles | One per board |
+| Listening session | 10 minutes |
+| Control session in the browser or with the ESP8266 | 10 minutes |
+| Boards on Android | One of each type |
+| Sticks, throttle and arming | [Bench control](control.md#safety-limits) |
+
+### USB interface
+
+115200 baud, 8N1, one command per line. The C3, the C5 and the C6 have the same USB numbers, so the apps identify the firmware first.
+
+| Board | USB | Question and answer |
 | --- | --- | --- |
-| C3 | `303a:1001`, `CONTROLS 1` | `BENCH65 READY 2` after explicit start |
-| ESP8266 | CH340 `1a86:7523`, `ESPFPV 1 ESP8266 TX-BENCH 2` | Same protocol with arming blocked in firmware |
-| C6 | `303a:1001`, `C6MON 1 ESP32-C6 RX-ONLY ELRS3-250` | `WATCH 600` only after a confirmed profile |
+| ESP32-C3 | `303a:1001` | `CONTROLS?` → `CONTROLS 1` |
+| ESP32-C6 | `303a:1001` | `ID?` → `C6MON 1 ESP32-C6 RX-ONLY ELRS3-250` |
+| ESP8266 | `1a86:7523` | `ID?` → `ESPFPV 1 ESP8266 TX-BENCH 2` |
 
-All three use 115200 8N1. USB IDs alone cannot distinguish different firmware. Setup uses `ELRSUID?` and only offers the phrase field on `ELRSUID NONE`. The host sends `ELRSPHRASE` only after the user requests it and checks `ELRSUID SET` after a successful write. A trace must never contain the phrase. The CH340 support is scoped to the listed VID/PID. See the [Android CH34x driver](https://github.com/mik3y/usb-serial-for-android/blob/master/usbSerialForAndroid/src/main/java/com/hoho/android/usbserial/driver/Ch34xSerialDriver.java) and [Linux ch341](https://github.com/torvalds/linux/blob/master/drivers/usb/serial/ch341.c).
+| Command | Answer |
+| --- | --- |
+| `ELRSUID?` | `ELRSUID SET` or `ELRSUID NONE`. The profile itself is never sent |
+| `ELRSPHRASE <phrase>` | `OK` or `ERR`. Replaces the profile. On the ESP8266 only while **FLASH** is held |
+| `ELRSUID CLEAR` | `OK` or `ERR`. Removes the profile. C3 and C6 |
 
-These profiles target ELRS 3.x LoRa at 250 Hz on 2.4 GHz. In the C6 monitor, channel readings expire after 450 ms. Replies expire after the larger of 1.7 s and six scheduled return opportunities. A valid mode or battery frame keeps its own age for 8–24 s only while replies continue. At a 1:64 [telemetry ratio](https://www.expresslrs.org/info/telem-bandwidth/), a return opportunity occurs every 256 ms. The individual field limit is then 16.384 s. Quality, mode and battery are separate readings.
+The other commands are in [Bench control](control.md#commands) and [ESP32-C6 monitor](../radio/c6/README.md#usb-commands). The CH340 setup follows the [Linux ch341 driver](https://github.com/torvalds/linux/blob/master/drivers/usb/serial/ch341.c) and [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android/blob/master/usbSerialForAndroid/src/main/java/com/hoho/android/usbserial/driver/Ch34xSerialDriver.java).
 
-The web TX sends neutral input first and requires a valid USB acknowledgement plus two matching recent link reports to unlock sticks. It sends `STOP` on close, blur or stale replies when the port is usable. The firmware has an independent 280 ms USB limit. A disconnected cable cannot carry a final command. Never rely on browser timing as a flight failsafe.
+### Build and test
 
-## Builds
+| Board | Requires | Command from the repository root | Result |
+| --- | --- | --- | --- |
+| ESP32-C3 | ESP-IDF 6.2, ESP-SDR with its esp-dsp submodule | `./radio/firmware/build.sh` | `radio/firmware/build/` |
+| ESP32-C6 | ESP-IDF 6.2, ESP-SDR | `./radio/c6/build.sh` | `radio/c6/build/` |
+| ESP8266 | Arduino CLI, core `esp8266:esp8266@3.1.2` | `./radio/esp8266/build.sh` | `radio/esp8266/build/` |
 
-Use ESP-IDF 6.2 for the ESP32 builds and a Git checkout of [ESP-SDR](https://github.com/ESPARGOS/esp-sdr/tree/3ab3b65bb62f2d9427ee33c2c3b627427e729294) with the matching esp-dsp submodule. The C3 build applies the local patch to a fresh archive. The C6 build selects the monitor target. ESP8266 uses Arduino CLI with core `esp8266:esp8266@3.1.2`. The build scripts never upload.
+[ESP-SDR](https://github.com/ESPARGOS/esp-sdr) is a Git checkout that contains the revision in [upstream-commit.txt](../radio/firmware/upstream-commit.txt). The scripts never open a port.
 
 ```sh
 . "$HOME/esp/esp-idf/export.sh"
@@ -103,12 +142,149 @@ export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/firmware/build.sh
 ./radio/c6/build.sh
 ./radio/esp8266/build.sh
-./radio/test.sh
 ```
 
-## Checks
+`./radio/test.sh` needs a C compiler, Node 20 and Python 3, and no board. It covers the protocol, the timing and the modulation of both control boards, 300 commands of the browser against both firmwares and eleven simulated scenarios of the C6. `--fast` leaves out the C6 scenarios. The browser tests are in the [viewer guide](../web/README.md).
 
-- `./radio/test.sh` runs the C3 and ESP8266 protocol, timing and modulation tests, 300 common USB command/acknowledgement comparisons, C3 digital loopback and 11 simulated C6 scenarios. `--fast` skips the C6 IQ scenarios.
-- Browser tests exercise independent USB ports, simultaneous live video and radio fixtures, profile verification, disconnection, motionless telemetry and stop conditions in Chromium and WebKit. See [web checks](../web/README.md#reproduce-the-checks).
-- Android unit and Robolectric tests run with `./android/build.sh`. The same signing certificate is required to update a previously installed debug APK.
-- All current integration checks are simulated. The [C6 report](../radio/c6/README.en.md) includes earlier device observations. The [ESP8266 port](../radio/esp8266/README.md) still needs a physical CH340, timing, spectrum, link and telemetry check. No real range or RF performance is claimed.
+License: [GPL](../radio/LICENSE).
+
+---
+
+## Español
+
+### Placas
+
+| Placa | Función | Armado |
+| --- | --- | --- |
+| [ESP32-C6](../radio/c6/README.md#español), USB nativo, 4 MiB | Monitor. Muestra los sticks y las llaves de un control remoto y la telemetría del dron. Solo recibe | Nunca |
+| ESP32-C3, USB nativo, mapa de 2 MiB | Mando de banco en lugar del control remoto | Apagado en el navegador. En Android, [2 segundos por pulsación](control.md#español) |
+| [ESP8266EX](../radio/esp8266/README.md#español), 160 MHz, 4 MiB, CH340 | Segundo mando de banco | Bloqueado en el firmware |
+
+```text
+LiteRadio ───── sticks ─────►  Air65
+          ◄──── telemetría ──
+                   │
+                 C6 ── USB ──► esp-fpv
+
+esp-fpv ── USB ──► C3 o ESP8266 ───── sticks ─────►  Air65
+        ◄─────────              ◄──── telemetría ──
+```
+
+Cada función tiene su placa. El video llega por una ESP32-C5. Varias placas pueden compartir un hub USB alimentado. El puerto USB del dron no se usa.
+
+### Grabar el firmware
+
+1. Instalá esptool 5 con `python3 -m pip install esptool`. Conectá una sola placa con un cable USB de datos y cerrá todos los programas que usen su puerto.
+2. [Compilá](#compilar-y-probar) la imagen. El paquete `esp-fpv-radio.zip` que arma `tools/package.py` trae los mismos archivos en `firmware/`. Comprobalos con `shasum -a 256 -c SHA256SUMS`.
+3. Asigná `PORT` al puerto de la placa. Comprobá el chip y el tamaño de la flash, y después guardá una copia de toda la flash. Tenela en un lugar privado: contiene el perfil de enlace.
+
+```sh
+python3 -m esptool --port "${PORT:?}" flash-id
+umask 077
+python3 -m esptool --port "${PORT:?}" read-flash 0 ALL "$HOME/esp-fpv-backup-$(date +%Y%m%d-%H%M%S).bin"
+```
+
+4. Ejecutá solo el comando de tu placa.
+
+**ESP32-C3**, en `radio/firmware/build`. En el paquete: `firmware/esp32c3`.
+
+```sh
+python3 -m esptool --chip esp32c3 --port "${PORT:?}" write-flash 0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 esp_sdr.bin
+```
+
+**ESP32-C6**, en `radio/c6/build`. En el paquete, los tres archivos están en `firmware/esp32c6` sin subcarpetas.
+
+```sh
+python3 -m esptool --chip esp32c6 --port "${PORT:?}" write-flash 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x60000 c6_monitor.bin
+```
+
+**ESP8266**, en `radio/esp8266/build`. En el paquete: `firmware/esp8266`.
+
+```sh
+python3 -m esptool --chip esp8266 --port "${PORT:?}" write-flash 0x0 esp-fpv-esp8266-tx.bin
+```
+
+- Grabar reemplaza el programa de la placa. No borres el chip completo ni unas los archivos en una sola imagen.
+- La C3 y la C6 guardan el perfil de enlace entre `0x9000` y `0xefff`. En la C6, de `0x10000` a `0x5ffff` es espacio reservado.
+- Una placa con otra tabla de particiones usa estas direcciones para otros datos. Comprobá la copia antes de grabar.
+- No grabes una imagen de mando en una placa que controla servos.
+- La ESP32-C5 tiene [sus propios pasos y opciones de reinicio](../video/firmware/README.md#español).
+
+### Enlazar
+
+Cada placa necesita una vez la frase de enlace ELRS de tu control remoto y tu dron.
+
+1. En el navegador abrí **Radio**, elegí la placa, tocá **Conectar** y elegí su puerto. En Android tocá **Conectar por USB**.
+2. Una placa sin perfil ofrece **Enlazar**. Escribí la misma frase, con sus mayúsculas y espacios: de 1 a 96 caracteres ASCII visibles.
+3. Solo en la ESP8266, mantené apretado **FLASH** con la placa encendida al confirmar. Soltalo cuando aparezca **Perfil guardado**.
+
+**Perfil guardado** confirma el guardado por USB. Las respuestas del dron se muestran por separado.
+
+Las apps conservan un perfil existente y no guardan la frase. La placa guarda cuatro bytes derivados de ella, sin cifrar. Enlazar no cambia el control remoto ni el dron. Para encontrar o definir la frase, consultá la [vinculación de ExpressLRS](https://www.expresslrs.org/quick-start/binding/).
+
+### Usar
+
+- **Navegador:** ejecutá `node web/server.mjs` y abrí el panel de la [C6](http://127.0.0.1:8785/?lang=es&radio=c6), la [C3](http://127.0.0.1:8785/?lang=es&radio=c3) o la [ESP8266](http://127.0.0.1:8785/?lang=es&radio=esp8266) en Chrome o Edge de escritorio.
+- **Android:** usá la [app](phone-apps.md#español).
+- **Con video:** iniciá primero el video en vivo y después abrí **Radio**. El panel se desactiva mientras se reproduce una muestra o un archivo.
+
+**Escuchar con la C6.** Encendé el control remoto, con el armado apagado y el gas abajo. El panel muestra los sticks y las llaves, y las respuestas del dron cuando está encendido.
+
+**Manejar con la C3 o la ESP8266.**
+
+1. Sacá las hélices, sujetá el dron y apagá su propio control remoto. Configurá el failsafe del dron.
+2. Elegí un solo transmisor y confirmá las condiciones del banco.
+3. Tocá **Iniciar desarmado** en el navegador o **Buscar el dron** en Android. Antes no se transmite nada.
+4. Los sticks se habilitan cuando el dron responde. Al soltarlos vuelven al centro y el gas baja.
+5. Tocá **Detener** en el navegador o **Parar** en Android. Cerrar el panel, ocultar la pestaña o abrir otra ventana también termina la sesión.
+
+### Límites
+
+| Dato | Valor |
+| --- | --- |
+| Enlace de radio | ExpressLRS 3.x, LoRa, 250 Hz, 2,4 GHz |
+| Perfiles | Uno por placa |
+| Sesión de escucha | 10 minutos |
+| Sesión de mando en el navegador o con la ESP8266 | 10 minutos |
+| Placas en Android | Una de cada tipo |
+| Sticks, gas y armado | [Mando de banco](control.md#límites-de-seguridad) |
+
+### Interfaz USB
+
+115200 baudios, 8N1, un comando por línea. La C3, la C5 y la C6 tienen los mismos números USB, por eso las apps identifican primero el firmware.
+
+| Placa | USB | Pregunta y respuesta |
+| --- | --- | --- |
+| ESP32-C3 | `303a:1001` | `CONTROLS?` → `CONTROLS 1` |
+| ESP32-C6 | `303a:1001` | `ID?` → `C6MON 1 ESP32-C6 RX-ONLY ELRS3-250` |
+| ESP8266 | `1a86:7523` | `ID?` → `ESPFPV 1 ESP8266 TX-BENCH 2` |
+
+| Comando | Respuesta |
+| --- | --- |
+| `ELRSUID?` | `ELRSUID SET` o `ELRSUID NONE`. El perfil nunca se envía |
+| `ELRSPHRASE <frase>` | `OK` o `ERR`. Reemplaza el perfil. En la ESP8266, solo con **FLASH** apretado |
+| `ELRSUID CLEAR` | `OK` o `ERR`. Borra el perfil. C3 y C6 |
+
+Los demás comandos están en [Mando de banco](control.md#comandos) y [Monitor ESP32-C6](../radio/c6/README.md#comandos-usb). La configuración del CH340 sigue el [driver ch341 de Linux](https://github.com/torvalds/linux/blob/master/drivers/usb/serial/ch341.c) y [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android/blob/master/usbSerialForAndroid/src/main/java/com/hoho/android/usbserial/driver/Ch34xSerialDriver.java).
+
+### Compilar y probar
+
+| Placa | Necesita | Comando desde la raíz del repositorio | Resultado |
+| --- | --- | --- | --- |
+| ESP32-C3 | ESP-IDF 6.2, ESP-SDR con su submódulo esp-dsp | `./radio/firmware/build.sh` | `radio/firmware/build/` |
+| ESP32-C6 | ESP-IDF 6.2, ESP-SDR | `./radio/c6/build.sh` | `radio/c6/build/` |
+| ESP8266 | Arduino CLI, core `esp8266:esp8266@3.1.2` | `./radio/esp8266/build.sh` | `radio/esp8266/build/` |
+
+[ESP-SDR](https://github.com/ESPARGOS/esp-sdr) es una copia Git que contiene la revisión de [upstream-commit.txt](../radio/firmware/upstream-commit.txt). Los scripts nunca abren un puerto.
+
+```sh
+. "$HOME/esp/esp-idf/export.sh"
+export ESP_SDR="$HOME/esp/esp-sdr"
+./radio/firmware/build.sh
+./radio/c6/build.sh
+./radio/esp8266/build.sh
+```
+
+`./radio/test.sh` necesita un compilador de C, Node 20 y Python 3, y ninguna placa. Cubre el protocolo, los tiempos y la modulación de las dos placas de mando, 300 comandos del navegador contra los dos firmwares y once escenarios simulados de la C6. `--fast` omite los escenarios de la C6. Las pruebas del navegador están en la [guía del visor](../web/README.md#español).
+
+Licencia: [GPL](../radio/LICENSE).
