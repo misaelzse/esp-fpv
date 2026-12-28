@@ -2,7 +2,7 @@
 
 Receives analog 5.8 GHz FPV video with the radio of an ESP32-C5 and sends the picture over USB, row by row.
 
-**Working** · Version `usbvideo14` · [English](#english) · [Español](#español)
+**Work in progress · En desarrollo** · Version `usbvideo14` · [English](#english) · [Español](#español)
 
 ## English
 
@@ -97,6 +97,7 @@ Air65 on channel R3, NTSC, color, 160 × 120, 4 bits per pixel, antenna attached
 | Pictures with every row updated | 3 of 268 |
 | Damaged rows | 0 of 28,110 |
 | Longest pause between rows | 32 ms |
+| Delay from antenna to screen | Not measured |
 
 ### Build and test
 
@@ -221,6 +222,7 @@ Air65 en el canal R3, NTSC, color, 160 × 120, 4 bits por píxel, antena puesta,
 | Imágenes con todas las filas actualizadas | 3 de 268 |
 | Filas dañadas | 0 de 28.110 |
 | Pausa más larga entre filas | 32 ms |
+| Retardo de la antena a la pantalla | Sin medir |
 
 ### Compilar y probar
 

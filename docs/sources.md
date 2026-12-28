@@ -32,6 +32,9 @@ The projects that esp-fpv builds on, the parts it uses from each one, and relate
 | `video/firmware` | [GPL-3.0-only](../video/firmware/LICENSE) | [NOTICE](../video/firmware/NOTICE) |
 | `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Receiver](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
 | Third-party parts of `web` | [MIT, c5vrx-groundstation](../web/LICENSE-groundstation.txt) | [Apache-2.0, model and photo](../web/NOTICE-model.txt) |
+| Transmit sequence in `radio/firmware/src/lora_playback.h` | [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | Required Notice: Copyright (c) 2026 SP8ESA (https://github.com/SP8ESA) |
+
+**The transmit sequence follows ESP32-DATV, whose license excludes commercial use. The GPL does not allow that restriction.** Replace it, or get the permission of its author, before publishing the ESP32-C3 program.
 
 ### Related projects
 
@@ -90,6 +93,9 @@ Los proyectos en los que se basa esp-fpv, las partes que usa de cada uno y proye
 | `video/firmware` | [GPL-3.0-only](../video/firmware/LICENSE) | [NOTICE](../video/firmware/NOTICE) |
 | `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Receptor](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
 | Partes de terceros en `web` | [MIT, c5vrx-groundstation](../web/LICENSE-groundstation.txt) | [Apache-2.0, modelo y foto](../web/NOTICE-model.txt) |
+| Secuencia de transmisión en `radio/firmware/src/lora_playback.h` | [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | Required Notice: Copyright (c) 2026 SP8ESA (https://github.com/SP8ESA) |
+
+**La secuencia de transmisión sigue a ESP32-DATV, cuya licencia excluye el uso comercial. La GPL no permite esa restricción.** Reemplazala, o pedile permiso a su autor, antes de publicar el programa de la ESP32-C3.
 
 ### Proyectos relacionados
 
