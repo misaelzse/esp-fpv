@@ -1,94 +1,267 @@
-# Video from an ESP32-C5 to a phone
+# USB video protocol
 
-For current setup see [the unified app](../README.md), [the program of the C5](../video/firmware/README.md), [the browser viewer](../web/README.md) and [USB radio](usb-radio.md). This document holds the packet format and the research behind the phone apps.
+Format of the video that the ESP32-C5 sends over USB, version `usbvideo14`.
 
-## The USB port of each chip
+[English](#english) · [Español](#español)
 
-Taken from the chip definitions in ESP-IDF (`components/soc/<chip>/include/soc/soc_caps.h`).
+## English
 
-| Chip | 5 GHz radio | USB serial port | Can be any USB device |
-| --- | --- | --- | --- |
-| ESP32-C5 | Yes | Yes | No |
-| ESP32-C3 | No | Yes | No |
-| ESP32-S3 | No | Yes | Yes, full speed |
-| ESP32-P4 | No radio | Yes | Yes, high speed |
+The [receiver program](../video/firmware/README.md) sends the picture as packets of one row each, with lines of text between them. Single characters control it.
 
-The serial port appears as `303a:1001`, the same as on the ESP32-C3. The Android code of the reference app already opens it.
+### Port
 
-## How many pictures per second
-
-The [program of the C5](../video/firmware/README.md) sends one packet per row: a 10-byte header, the pixels and a 2-byte checksum. With 4 bits per pixel a 160 x 120 picture takes 11,040 bytes and a 320 x 240 one 41,280, or 79,680 with 8 bits.
-
-Measured on one XIAO ESP32-C5 and a Mac, as rows per second divided by the height of the picture: 47 at 160 x 120 and 17 at 320 x 240 with the test picture of the board, 29 to 34 at 160 x 120 with a drone. Few of these pictures are complete. The conditions are in [sizes and measurements](../video/firmware/README.md#sizes-and-measurements).
-
-It is **not for flying**: rows are missing, and the delay has not been measured.
-
-## Packet format
-
-Little endian, defined in [vstream.h](../video/firmware/src/vstream.h). The format of the brightness rows comes from c5vrx-groundstation.
-
-| Offset | Size | Field |
-| --- | --- | --- |
-| 0 | 2 | `C5 56` |
-| 2 | 1 | Flags. Bit 0: 4 bits per pixel, high half first. Bit 1: PAL. Bit 2: color |
-| 3 | 1 | Picture number |
-| 4 | 2 | Row |
-| 6 | 2 | Width |
-| 8 | 2 | Height |
-| 10 | width, or width / 2 | Pixels |
-| end | 2 | CRC-16/CCITT-FALSE of bytes 2 up to the end of the pixels |
-
-Every fourth row of a 160 x 120 picture with 4 bits per pixel can be followed by the color of the same row, if the signal has a color burst. That packet repeats the header with bit 2 set and holds 40 bytes, one for four pixels: Cb in the high half and Cr in the low half, each as 8 + 16 x difference between 0 and 15, so 8 is no color. The CRC follows as in the other packets. The C5 sends no color for PAL.
-
-Console text can appear between packets. Look for `C5 56`, check the CRC, and skip what does not match. Send `V` to start or stop the video and `B` to change the bits per pixel. The other keys are in [the README of the program](../video/firmware/README.md#keys).
-
-## Android: the C5 alone
-
-The app is in `android/`. Each package has one subject, in `app/src/main/java/org/espdroid/app/`:
-
-| Package | Subject | Needs Android |
-| --- | --- | --- |
-| `stream` | Splits the bytes into rows and text, and puts the rows in a picture | No |
-| `receiver` | Runs a connection: recognizes the firmware, starts the video, tunes the channel | No |
-| `capture` | Draws the picture, and saves photos and MP4 recordings | Yes |
-| `image` | Contrast, noise and colors | No |
-| `finder` | The beeps to find a lost drone | Only to play them |
-| `share` | Shows the video in the browser of other phones, with a QR code | Only to read the picture |
-| `boards` | Learns which board is for video and which one is for control | No |
-| `control` | Runs a [control session](control.md) on the other board | No |
-| `demo` | Stands in for each board, with the same packets, text and keys | No |
-| `usb` | Finds the boards, asks for access and reads its port | Yes |
-| `ui` | The only screen | Yes |
-
-Choices that matter with a real board:
-
-- **It never touches DTR or RTS.** Their sequences restart the board.
-- **It asks for the status before anything else.** Every ESP32-C3, C5, C6 and S3 has the same USB numbers, and other firmware would obey the keys in its own way. The status key changes nothing in C5VRX, which also writes a line at least every 5 seconds. The other keys wait until the board identifies itself.
-- **`V` and `B` are toggles.** The app reads the answer before it sends one again.
-- **Four reads wait at the same time**, so that the board does not have to pause between them.
-- **A channel is reached step by step.** Every version of the firmware has keys for the next band and the next channel, so the app presses one, waits until the board reports the change, and goes on. It takes 12 presses at most.
-- **The signal strength comes from the gain.** The board changes its gain to keep the signal at a constant level, and reports it once per second. In the recordings of the C5VRX project the gain goes from about 20 beside the drone to 83 without a signal. The app shows that range as 100 to 0. It gives no direction and no distance.
-- **A drone shows up on several channels of a scan.** The app keeps the best channel of those less than 10 MHz apart, and leaves out those more than 3 MHz off centre, which is also the limit of the firmware.
-- **It asks for 4 bits per pixel**, which almost doubles the pictures per second.
-
-### What the app says
-
-| Message | Meaning |
+| Property | Value |
 | --- | --- |
-| No board found | The cable only charges, or the phone does not power USB devices |
-| The board does not run a firmware this app knows | It did not answer as C5VRX or as the control firmware in 6 seconds |
-| This firmware does not send video over USB | It is C5VRX without the USB video. Write [the program of the C5](../video/firmware/README.md) |
-| No video. Is the drone on? | The receiver works, but there is no signal on this channel. Use Scan |
+| USB device | `303a:1001`, the USB Serial/JTAG port of the chip |
+| Access | Serial port (CDC-ACM), or the bulk endpoints of the CDC data interface |
+| Baud rate | 115200. The USB link does not depend on it |
+| DTR, RTS | Leave them unchanged. Their sequences restart the board |
 
-## iPhone: the C5 with an S3
+### Session
 
-Apple gives iPhone apps no access to a USB serial port. USB cameras work on iPad, but an Apple engineer confirms in the [developer forum](https://developer.apple.com/forums/thread/775883) that they do not on an iPhone 15 Pro. Two ways remain:
+1. Open the port and wait for a line that starts with `STATUS channel=` (every 2 seconds) or `HB t_s=` (every 5 seconds). Other ESP32 boards have the same USB numbers and do not send these lines.
+2. Send `T`. The answer contains `USBVIDEO off` or `USBVIDEO on`.
+3. If the video is off, send `V`. The board answers `USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0`, and rows follow while it receives a video signal.
+4. To end, send `V` again and wait for `USBVIDEO off`.
 
-1. **Wi-Fi, which exists.** ESP-VRX wires the C5 to an S3. The S3 opens its own Wi-Fi network and serves the picture as a web page: 320 x 240 in colour, up to 30 pictures per second, as reported by its author. It has a photo of it running on an iPhone.
-2. **USB cable, to be written.** The S3 presents itself as a USB network card (CDC-NCM) and serves the same page over the cable. The iPhone needs no driver for this. There is a known fault to avoid: an iPhone often sends nothing until the board repeats its link notification, as described in this [Pico SDK report](https://github.com/raspberrypi/pico-sdk/issues/3324).
+`V`, `B` and `t` are toggles. Read the answer before sending one again.
 
-The USB MIDI adapter of the reference app solves the same problem for short messages. MIDI is a poor fit for video.
+### Packets
 
-## Better picture on Android
+Numbers are little endian.
 
-fpvDROID with an RTL8812BU adapter shows colour video, and its author measured an average delay of 12 ms. Its README recommends the TP-Link Archer T4U v3 and T3U Plus. The installer is `reference/releases/fpvdroid.apk` (version 1.3.1), and there is one for Mac beside it.
+| Offset | Bytes | Field |
+| ---: | ---: | --- |
+| 0 | 2 | `C5 56` |
+| 2 | 1 | Flags |
+| 3 | 1 | Picture number, 0 to 255 and then 0 again |
+| 4 | 2 | Row, 0 at the top |
+| 6 | 2 | Width of the picture |
+| 8 | 2 | Height of the picture |
+| 10 | n | Data |
+| 10 + n | 2 | CRC-16 of bytes 2 to 9 + n |
+
+| Flag | Meaning when set | When clear |
+| --- | --- | --- |
+| Bit 0 | 4 bits per pixel | 8 bits per pixel |
+| Bit 1 | PAL | NTSC |
+| Bit 2 | Color | Brightness |
+
+| Data | n | Content |
+| --- | --- | --- |
+| Brightness, 4 bits | width ÷ 2 | Two pixels per byte, the left one in the high half. 0 is black, 15 is white |
+| Brightness, 8 bits | width | One pixel per byte. 0 is black, 255 is white |
+| Color | 40 | Four pixels per byte, Cb in the high half and Cr in the low half |
+
+**Example.** `C5 56 01 2A 05 00 A0 00 78 00` starts row 5 of picture 42, 160 × 120, NTSC, 4 bits. 80 bytes of pixels and the CRC follow.
+
+**CRC.** CRC-16/CCITT-FALSE: polynomial `0x1021`, initial value `0xFFFF`, no reflection, no final XOR. The text `123456789` gives `0x29B1`.
+
+**Color.** A color packet follows the brightness packet of the same row and repeats its header with bit 2 set (flags `05`). The program sends it for rows 0, 4, 8 and so on of a 160 × 120 picture with 4 bits per pixel, when the NTSC signal has a color burst and the port has room. Each half byte v, from 0 to 15, is a color difference of (v − 8) ÷ 16, so 8 is no color. With Y from 0 to 1:
+
+```text
+R = Y + 1.402 Cr
+G = Y − 0.344 Cb − 0.714 Cr
+B = Y + 1.772 Cb
+```
+
+**Order.** The rows of a video field arrive from top to bottom. A row that finds no room in the port is left out and comes with a later field. The picture number changes when every row has been sent, or after the number of fields in the next table. Keep the previous pixels of a row until a new packet for it arrives.
+
+### Sizes
+
+| Size | NTSC | PAL (experimental) | Lines used of each field | Fields per picture number, up to | Packet, 4 bits | Packet, 8 bits |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| `fast` | 160 × 120 | 160 × 144 | 1 of 2 | 2 | 92 bytes | 172 bytes |
+| `normal` | 240 × 180 | 240 × 216 | 3 of 4 | 4 | 132 bytes | 252 bytes |
+| `sharp` | 320 × 240 | 320 × 288 | All | 4 | 172 bytes | 332 bytes |
+
+A color packet has 52 bytes. The program starts with the automatic size and 4 bits per pixel. The automatic size starts at `fast`, moves up when the measured data rate leaves room for 25 pictures per second of the next size, and moves down below 20.
+
+### Reading the stream
+
+1. Search for `C5 56`. The bytes outside packets are text.
+2. Read the 10 bytes of the header. Accept flags 0 to 3 and 5, a width from 1 to 1024, a height from 1 to 625 and a row below the height.
+3. Get n from the flags and the width, and wait for n + 12 bytes.
+4. Calculate the CRC and compare it with the last two bytes, low byte first.
+5. If it matches, use the packet and continue behind it. If not, continue the search one byte after its start, because an intact packet can begin inside a damaged one. Discard text up to the next line end.
+
+Text lines are ASCII and end with `\n`. Ignore `\r`.
+
+| Decoder in this repository | Reads |
+| --- | --- |
+| [`Stream` in web/stream.mjs](../web/stream.mjs) | Brightness, color and text |
+| [`StreamReader` for Android](../android/app/src/main/java/org/espdroid/app/stream/StreamReader.java) | Brightness and text |
+
+```js
+import {Stream} from './web/stream.mjs';
+
+const stream = new Stream(
+  row => console.log(row.seq, row.y, row.pixels),      // brightness; pixels are valid during the call
+  line => console.log(line),                           // text
+  color => console.log(color.seq, color.y));           // Cb and Cr
+stream.push(bytes);                                    // Uint8Array, in pieces of any size
+```
+
+### Commands
+
+Single ASCII characters, without Enter. Uppercase and lowercase differ.
+
+| Send | Effect | Answer |
+| --- | --- | --- |
+| `V` | Video on or off | `USBVIDEO on …`, `USBVIDEO off frames=…` or, without enough memory, `USBVIDEO refused …` |
+| `B` | 4 or 8 bits per pixel | `USBVIDEO on …`. With the video off, `USBVIDEO depth=…` |
+| `P` | Next size: automatic, fast, normal, sharp | `USBVIDEO on …`. With the video off, `USBVIDEO size=…` |
+| `p` | Automatic size | The same as `P` |
+| `t` | Test picture on or off | `USBVIDEO on …`. With the video off, `USBVIDEO test=…` |
+| `@R3` | Channel by name: band R, A, B, E, F or L and a number from 1 to 8 | `[CHANNEL] R3 5732 MHz` or `CHANNEL refused name=…` |
+| `b`, `c` | Next band, next channel | `[CHANNEL] …` |
+| `s` | Scan of the 48 channels, about 10 seconds. The video pauses meanwhile | `SCAN …` lines, then `[CHANNEL] …` |
+| `T` | Status | Several lines, among them `C5VRX5 version=…`, `CONTROL channel=…` and `USBVIDEO …` |
+| `R` | Radio report every second, on or off | `FIELD_DIAG stream=…`, then `FIELD_DIAG t=…` |
+| `` ` `` | Restart into the loader | `C5VRX5 download_boot=requested`, then the port closes |
+
+### Text lines
+
+| Line | Sent | Content |
+| --- | --- | --- |
+| `USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0` | After each change of the format | Width, PAL height, NTSC height, bits per pixel, size, automatic size, test picture |
+| `USBVIDEO on std=NTSC depth=4bit …` | After `T`, video on | Standard, bits per pixel and counters since the video was switched on |
+| `USBVIDEO_RATE mode=fast … rows=5655 pictures=47.1 kBps=520 full=0 …` | After `T`, video on | Last full second: rows, refresh rate in Hz, kB/s and rows without room in the port |
+| `USBVIDEO off depth=4bit size=auto test=0` | After `T`, video off | Settings for the next start |
+| `STATUS channel=R3 freq=5732 … video=1 … signal=64 …` | Every 2 seconds | Channel, MHz, video sync present, signal strength from 0 to 100 |
+| `HB t_s=916 stage=ready gain=33 …` | Every 5 seconds | Seconds since the start, stage, receiver gain |
+| `SCAN candidate R3 5732 MHz video=88 offset_khz=350 quality=81 NTSC` | During a scan | Channel with a video signal, sync quality, frequency offset, signal strength, standard |
+| `SCAN steady R3 5732 MHz video=88` | At the end of a scan | Second measurement of the best channels, up to six |
+| `SCAN result=found channel=R3` | At the end of a scan | Selected channel. `none_kept` keeps the previous one |
+
+---
+
+## Español
+
+El [programa receptor](../video/firmware/README.md#español) manda la imagen en paquetes de una fila cada uno, con líneas de texto entre ellos. Se controla con caracteres sueltos.
+
+### Puerto
+
+| Propiedad | Valor |
+| --- | --- |
+| Dispositivo USB | `303a:1001`, el puerto USB Serial/JTAG del chip |
+| Acceso | Puerto serie (CDC-ACM) o los endpoints bulk de la interfaz de datos CDC |
+| Velocidad | 115200. El enlace USB no depende de ella |
+| DTR, RTS | Dejalos sin cambios. Sus secuencias reinician la placa |
+
+### Sesión
+
+1. Abrí el puerto y esperá una línea que empiece con `STATUS channel=` (cada 2 segundos) o `HB t_s=` (cada 5 segundos). Otras placas ESP32 tienen los mismos números USB y no mandan esas líneas.
+2. Mandá `T`. La respuesta contiene `USBVIDEO off` o `USBVIDEO on`.
+3. Si el video está apagado, mandá `V`. La placa contesta `USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0`, y las filas llegan mientras reciba una señal de video.
+4. Para terminar, mandá `V` otra vez y esperá `USBVIDEO off`.
+
+`V`, `B` y `t` alternan entre dos estados. Leé la respuesta antes de repetirlas.
+
+### Paquetes
+
+Los números van con el byte bajo primero.
+
+| Posición | Bytes | Campo |
+| ---: | ---: | --- |
+| 0 | 2 | `C5 56` |
+| 2 | 1 | Indicadores |
+| 3 | 1 | Número de imagen, de 0 a 255 y otra vez 0 |
+| 4 | 2 | Fila, 0 arriba |
+| 6 | 2 | Ancho de la imagen |
+| 8 | 2 | Alto de la imagen |
+| 10 | n | Datos |
+| 10 + n | 2 | CRC-16 de los bytes 2 a 9 + n |
+
+| Indicador | En 1 | En 0 |
+| --- | --- | --- |
+| Bit 0 | 4 bits por píxel | 8 bits por píxel |
+| Bit 1 | PAL | NTSC |
+| Bit 2 | Color | Brillo |
+
+| Datos | n | Contenido |
+| --- | --- | --- |
+| Brillo, 4 bits | ancho ÷ 2 | Dos píxeles por byte, el izquierdo en la mitad alta. 0 es negro, 15 es blanco |
+| Brillo, 8 bits | ancho | Un píxel por byte. 0 es negro, 255 es blanco |
+| Color | 40 | Cuatro píxeles por byte, Cb en la mitad alta y Cr en la mitad baja |
+
+**Ejemplo.** `C5 56 01 2A 05 00 A0 00 78 00` empieza la fila 5 de la imagen 42, de 160 × 120, NTSC, 4 bits. Siguen 80 bytes de píxeles y el CRC.
+
+**CRC.** CRC-16/CCITT-FALSE: polinomio `0x1021`, valor inicial `0xFFFF`, sin reflexión ni XOR final. El texto `123456789` da `0x29B1`.
+
+**Color.** Un paquete de color sigue al paquete de brillo de la misma fila y repite su encabezado con el bit 2 en 1 (indicadores `05`). El programa lo manda para las filas 0, 4, 8 y así sucesivamente de una imagen de 160 × 120 con 4 bits por píxel, cuando la señal NTSC trae la referencia de color y el puerto tiene lugar. Cada medio byte v, de 0 a 15, es una diferencia de color de (v − 8) ÷ 16, así que 8 es sin color. Con Y de 0 a 1:
+
+```text
+R = Y + 1.402 Cr
+G = Y − 0.344 Cb − 0.714 Cr
+B = Y + 1.772 Cb
+```
+
+**Orden.** Las filas de un campo de video llegan de arriba hacia abajo. Una fila que no encuentra lugar en el puerto se omite y llega con un campo posterior. El número de imagen cambia cuando se mandaron todas las filas, o después de la cantidad de campos de la tabla siguiente. Conservá los píxeles anteriores de una fila hasta que llegue un paquete nuevo para ella.
+
+### Tamaños
+
+| Tamaño | NTSC | PAL (experimental) | Líneas usadas de cada campo | Campos por número de imagen, hasta | Paquete, 4 bits | Paquete, 8 bits |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| `fast` | 160 × 120 | 160 × 144 | 1 de 2 | 2 | 92 bytes | 172 bytes |
+| `normal` | 240 × 180 | 240 × 216 | 3 de 4 | 4 | 132 bytes | 252 bytes |
+| `sharp` | 320 × 240 | 320 × 288 | Todas | 4 | 172 bytes | 332 bytes |
+
+Un paquete de color tiene 52 bytes. El programa arranca con el tamaño automático y 4 bits por píxel. El tamaño automático empieza en `fast`, sube cuando la cantidad de datos medida deja lugar para 25 imágenes por segundo del tamaño siguiente y baja por debajo de 20.
+
+### Leer los datos
+
+1. Buscá `C5 56`. Los bytes que están fuera de los paquetes son texto.
+2. Leé los 10 bytes del encabezado. Aceptá los indicadores 0 a 3 y 5, un ancho de 1 a 1024, un alto de 1 a 625 y una fila menor que el alto.
+3. Calculá n a partir de los indicadores y del ancho, y esperá n + 12 bytes.
+4. Calculá el CRC y comparalo con los dos últimos bytes, el bajo primero.
+5. Si coincide, usá el paquete y seguí después de él. Si no, seguí la búsqueda un byte después de su comienzo, porque un paquete sano puede empezar dentro de uno dañado. Descartá el texto hasta el próximo fin de línea.
+
+Las líneas de texto son ASCII y terminan con `\n`. Ignorá `\r`.
+
+| Decodificador de este repositorio | Lee |
+| --- | --- |
+| [`Stream` en web/stream.mjs](../web/stream.mjs) | Brillo, color y texto |
+| [`StreamReader` para Android](../android/app/src/main/java/org/espdroid/app/stream/StreamReader.java) | Brillo y texto |
+
+```js
+import {Stream} from './web/stream.mjs';
+
+const stream = new Stream(
+  row => console.log(row.seq, row.y, row.pixels),      // brillo; los píxeles valen durante la llamada
+  line => console.log(line),                           // texto
+  color => console.log(color.seq, color.y));           // Cb y Cr
+stream.push(bytes);                                    // Uint8Array, en partes de cualquier tamaño
+```
+
+### Comandos
+
+Son caracteres ASCII sueltos, sin Enter. Las mayúsculas y las minúsculas son distintas.
+
+| Mandar | Efecto | Respuesta |
+| --- | --- | --- |
+| `V` | Prende o apaga el video | `USBVIDEO on …`, `USBVIDEO off frames=…` o, sin memoria suficiente, `USBVIDEO refused …` |
+| `B` | 4 u 8 bits por píxel | `USBVIDEO on …`. Con el video apagado, `USBVIDEO depth=…` |
+| `P` | Tamaño siguiente: automático, rápido, normal, nítido | `USBVIDEO on …`. Con el video apagado, `USBVIDEO size=…` |
+| `p` | Tamaño automático | La misma que `P` |
+| `t` | Prende o apaga la imagen de prueba | `USBVIDEO on …`. Con el video apagado, `USBVIDEO test=…` |
+| `@R3` | Canal por su nombre: banda R, A, B, E, F o L y número del 1 al 8 | `[CHANNEL] R3 5732 MHz` o `CHANNEL refused name=…` |
+| `b`, `c` | Banda siguiente, canal siguiente | `[CHANNEL] …` |
+| `s` | Búsqueda en los 48 canales, unos 10 segundos. El video se pausa mientras tanto | Líneas `SCAN …` y después `[CHANNEL] …` |
+| `T` | Estado | Varias líneas, entre ellas `C5VRX5 version=…`, `CONTROL channel=…` y `USBVIDEO …` |
+| `R` | Prende o apaga un informe de la radio por segundo | `FIELD_DIAG stream=…` y después `FIELD_DIAG t=…` |
+| `` ` `` | Reinicio en modo de carga | `C5VRX5 download_boot=requested` y después el puerto se cierra |
+
+### Líneas de texto
+
+| Línea | Cuándo llega | Contenido |
+| --- | --- | --- |
+| `USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0` | Después de cada cambio de formato | Ancho, alto PAL, alto NTSC, bits por píxel, tamaño, tamaño automático, imagen de prueba |
+| `USBVIDEO on std=NTSC depth=4bit …` | Después de `T`, con video | Norma, bits por píxel y contadores desde que se prendió el video |
+| `USBVIDEO_RATE mode=fast … rows=5655 pictures=47.1 kBps=520 full=0 …` | Después de `T`, con video | Último segundo completo: filas, frecuencia de refresco en Hz, kB/s y filas sin lugar en el puerto |
+| `USBVIDEO off depth=4bit size=auto test=0` | Después de `T`, sin video | Ajustes para el próximo arranque del video |
+| `STATUS channel=R3 freq=5732 … video=1 … signal=64 …` | Cada 2 segundos | Canal, MHz, sincronismo de video presente, intensidad de la señal de 0 a 100 |
+| `HB t_s=916 stage=ready gain=33 …` | Cada 5 segundos | Segundos desde el arranque, etapa, ganancia del receptor |
+| `SCAN candidate R3 5732 MHz video=88 offset_khz=350 quality=81 NTSC` | Durante una búsqueda | Canal con señal de video, calidad del sincronismo, desvío de frecuencia, intensidad, norma |
+| `SCAN steady R3 5732 MHz video=88` | Al final de una búsqueda | Segunda medición de los mejores canales, hasta seis |
+| `SCAN result=found channel=R3` | Al final de una búsqueda | Canal elegido. `none_kept` conserva el anterior |

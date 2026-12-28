@@ -1,49 +1,117 @@
-# Downloaded projects
+# Sources and licenses
 
-The exact commits are in [tools/references.txt](../tools/references.txt). Descriptions come from each project's own documentation. Two projects have been built and run on a board here, together: `C5VRX` and the USB video of `c5vrx-groundstation` are the base of [video/firmware](../video/firmware/README.md). None of the others has.
+[English](#english) · [Español](#español)
 
-## fpvDROID and its variants
+## English
 
-These need an RTL8812BU adapter, not an ESP32.
+The projects that esp-fpv builds on, the parts it uses from each one, and related projects.
 
-| Folder | What it is |
-| --- | --- |
-| `fpvDROID` | The original by Auburn: Android, Windows, Linux, macOS and a web version. Start with `docs/development.md` |
-| `wifi-sdr` | The library that turns the adapter into a radio receiver |
-| `releases` | Installers of version 1.3.1 for Android and Mac, from the project's releases page |
-| `fpvDROID-windows` | Native Windows version |
-| `fpvDROID-desktop` | Linux and Windows version |
-| `fpvDROID-CN` | Chinese translation, web and desktop |
-| `fpvdroid-macos-docker` | Web receiver for Mac with Docker, and an experimental ELRS monitor |
-| `analog-fpv-stick` | A simple viewer and recorder for laptops |
-| `forks/Piroman1200` | The fork with the most changes of its own (399 commits) |
-| `forks/Drone-TechUK` | Web version with HDZero, and Meta Quest |
-| `forks/devilcg` | Output to goggles |
-| `forks/apoorv1in` | Adds fpvOS, a link with replies to the air unit. **It transmits** |
-| `forks/L1cardo` | HarmonyOS version |
+### Used in this repository
 
-GitHub lists 82 forks. At least 13 have commits of their own when compared with the original's main branch. The five with the most are here.
+| Project | Used for | Where | License |
+| --- | --- | --- | --- |
+| [C5VRX](https://github.com/Twotoz/C5VRX) by Twotoz and contributors | Receiver: radio, demodulation, frequency control, analog output, keys | `video/firmware` | GPL-3.0-only |
+| [c5vrx-groundstation](https://github.com/Ad4mk0/c5vrx-groundstation) by Adam Mikulášek | Base of the video over USB, packet format for brightness, sample recording | `video/firmware`, `web` | MIT |
+| [ESP-IDF](https://github.com/espressif/esp-idf) by Espressif | System and radio libraries | `video/firmware/image`, `radio` | [Espressif notices](https://docs.espressif.com/projects/esp-idf/en/latest/esp32c5/COPYRIGHT.html) |
+| [TensorFlow.js and COCO-SSD](https://github.com/tensorflow/tfjs-models/tree/master/coco-ssd) by Google | Object detection | `web/object-worker.js` | Apache-2.0 |
+| [Chelsea the cat](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.chelsea) by Stefan van der Walt | Reference photo for the detection | `web/objects.stream` | CC0 |
+| [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) by ESPARGOS | Radio samples on the ESP32-C3 and ESP32-C6 | `radio/firmware`, `radio/c6` | GPL-3.0-or-later |
+| [ExpressLRS](https://github.com/ExpressLRS/ExpressLRS) | Packet layout, hop sequence and checksum of the radio link | `radio` | GPL-3.0 |
+| [c3-elrs-rx](https://github.com/misaelzse/c3-elrs-rx) | Link rules of the ExpressLRS receiver | `radio` | GPL-3.0 |
+| [esp32-s3-elrs-receiver](https://github.com/villimikko/esp32-s3-elrs-receiver) by villimikko | LoRa decoder and sampling on the ESP8266 | `radio/esp8266` | GPL-3.0-or-later |
+| [ESP-AnalogRadio](https://github.com/kaboom748/ESP-AnalogRadio) by kaboom748 | Radio registers of the ESP8266 | `radio/esp8266` | GPL-3.0 |
+| [ESP8266_2.4GHz_SSB_TRX](https://github.com/SP8ESA/ESP8266_2.4GHz_SSB_TRX) by SP8ESA | Radio registers of the ESP8266 | `radio/esp8266` | MIT |
+| [ESP32-DATV](https://github.com/SP8ESA/ESP32-DATV) by SP8ESA | Reference for the hardware sequence of the ESP32-C3 transmitter | `radio/firmware/src/lora_playback.h` | PolyForm Noncommercial 1.0.0 |
+| [LiteRadio 3 photo](https://betafpv.com/products/literadio-3-radio-transmitter) by BETAFPV | Picture of the switches | `web/radio`, `android` | Rights of BETAFPV |
+| [Gradle](https://github.com/gradle/gradle) | Build of the Android app | `android` | Apache-2.0 |
 
-Guide with photos: [Oscar Liang](https://oscarliang.com/analog-android-phone-fpvdroid/).
+### License texts
 
-## Receivers with an ESP32-C5
-
-| Folder | What it is | Use it for |
+| Part | License | Notices |
 | --- | --- | --- |
-| `C5VRX` | The receiver on which the others are based. Its output is an analog video signal through seven resistors | Radio and demodulation, base of [video/firmware](../video/firmware/README.md) |
-| `c5vrx-groundstation` | C5VRX plus a patch that sends grey video over USB, with ready-made firmware. **Tested by its author only in simulation** | Origin of the USB video in [video/firmware](../video/firmware/README.md), which replaces its firmware |
-| `ESP-VRX` | C5 with an S3 that shows colour video in a phone's browser by Wi-Fi | iPhone, and the S3 side of a USB version |
-| `FPV_Intercept` | Decodes on the C5 alone and shows it on the board's own screen. `GRAB` sends one picture by USB | Decoding without a second board |
-| `FPVBox` | C5 with a P4 that appears as a USB camera. Its own list marks the video tests as pending | A faster design |
-| `widscan58-android` | Android app that opens a C5 by USB and shows which channels are in use | A small example of an app with this chip |
+| `video/firmware` | [GPL-3.0-only](../video/firmware/LICENSE) | [NOTICE](../video/firmware/NOTICE) |
+| `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Receiver](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
+| Third-party parts of `web` | [MIT, c5vrx-groundstation](../web/LICENSE-groundstation.txt) | [Apache-2.0, model and photo](../web/NOTICE-model.txt) |
 
-## Licenses
+### Related projects
 
-| License | Projects |
-| --- | --- |
-| GPL-2.0 (`wifi-sdr`: version 2 only) | `fpvDROID`, `wifi-sdr`, `fpvDROID-windows`, `fpvDROID-desktop` |
-| GPL-3.0 | `C5VRX`, `ESP-VRX`, `FPV_Intercept`, `FPVBox`, `widscan58-android` |
-| MIT | `c5vrx-groundstation`. The firmware it patches is GPL-3.0 |
-| Unlicense | `analog-fpv-stick` |
+[`tools/fetch_references.sh`](../tools/fetch_references.sh) downloads them to `reference/`, each at the commit listed in [`references.txt`](../tools/references.txt). The descriptions come from the documentation of each project.
 
-**Do not mix code from the first two rows in one published program**: GPL version 2 only and GPL version 3 are not compatible. Reading both is fine. The forks derive from GPL-2.0 code. `fpvDROID-CN` and `fpvdroid-macos-docker` have no license file, so ask before reusing their code.
+| Project | Receiver | Description | License |
+| --- | --- | --- | --- |
+| [ESP-VRX](https://github.com/Iamethan1755/ESP-VRX) | ESP32-C5 and ESP32-S3 | Color video in the browser of a phone over Wi-Fi | GPL-3.0 |
+| [FPV_Intercept](https://github.com/skickar/FPV_Intercept) | ESP32-C5 | Grayscale video on the screen of the board | GPL-3.0 |
+| [FPVBox](https://github.com/ItsRebaseTime/FPVBox) | ESP32-C5 and ESP32-P4 | USB camera and ExpressLRS transmitter, in development | GPL-3.0 |
+| [widscan58-android](https://github.com/Krhomv/widscan58-android) | ESP32-C5 | Android app that shows the channels in use | GPL-3.0 |
+| [fpvDROID](https://github.com/Auburn/fpvDROID) | RTL8812BU adapter | Analog and HDZero video on Android, Windows, Linux and macOS | GPL-2.0 |
+| [wifi-sdr](https://github.com/snokvist/wifi-sdr) | RTL8812BU adapter | Radio samples from Wi-Fi adapters, used by fpvDROID | GPL-2.0-only |
+| [fpvDROID-windows](https://github.com/YanpengGuo/fpvDROID-windows) | RTL8812BU adapter | Native Windows version | GPL-2.0 |
+| [fpvDROID-desktop](https://github.com/alazcelik/fpvDROID-desktop) | RTL8812BU adapter | Linux and Windows version | GPL-2.0 |
+| [fpvDROID-CN](https://github.com/iicefly/fpvDROID-CN) | RTL8812BU adapter | Chinese version for Android, web and desktop | GPL-2.0 |
+| [fpvdroid-macos-docker](https://github.com/pjsig30/fpvdroid-macos-docker) | RTL8812BU adapter | Web version for macOS with Docker, and an ExpressLRS monitor | GPL-2.0 |
+| [Piroman1200/fpvDROID](https://github.com/Piroman1200/fpvDROID) | RTL8812BU adapter | Fork with its own picture processing | GPL-2.0 |
+| [fpvDROID-DroneTech](https://github.com/Drone-TechUK/fpvDROID-DroneTech) | RTL8812BU adapter | Fork with a web version and Meta Quest | GPL-2.0 |
+| [devilcg/fpvDROID](https://github.com/devilcg/fpvDROID) | RTL8812BU adapter | Fork with output to goggles | GPL-2.0 |
+| [apoorv1in/fpvDROID](https://github.com/apoorv1in/fpvDROID) | RTL8812BU adapter | Fork with fpvOS air units. **Transmits** | GPL-2.0 |
+| [fpvMONITOR](https://github.com/L1cardo/fpvMONITOR) | RTL8812BU adapter | HarmonyOS version | GPL-2.0 |
+| [analog-fpv-stick](https://github.com/TijnVennink/analog-fpv-stick) | RTL8812BU adapter | Viewer and recorder for laptops | Unlicense, and GPL-2.0 for `src/` and `patches/` |
+
+**Do not mix GPL-2.0-only code, such as wifi-sdr, with GPL-3.0 code in one published program.** The two licenses are not compatible. The programs in `video/firmware` and `radio` are under GPL-3.0.
+
+---
+
+## Español
+
+Los proyectos en los que se basa esp-fpv, las partes que usa de cada uno y proyectos relacionados.
+
+### Usados en este repositorio
+
+| Proyecto | Para qué se usa | Dónde | Licencia |
+| --- | --- | --- | --- |
+| [C5VRX](https://github.com/Twotoz/C5VRX), de Twotoz y colaboradores | Receptor: radio, demodulación, control de frecuencia, salida analógica, teclas | `video/firmware` | GPL-3.0-only |
+| [c5vrx-groundstation](https://github.com/Ad4mk0/c5vrx-groundstation), de Adam Mikulášek | Base del video por USB, formato de los paquetes de brillo, grabación de muestra | `video/firmware`, `web` | MIT |
+| [ESP-IDF](https://github.com/espressif/esp-idf), de Espressif | Sistema y bibliotecas de radio | `video/firmware/image`, `radio` | [Avisos de Espressif](https://docs.espressif.com/projects/esp-idf/en/latest/esp32c5/COPYRIGHT.html) |
+| [TensorFlow.js y COCO-SSD](https://github.com/tensorflow/tfjs-models/tree/master/coco-ssd), de Google | Detección de objetos | `web/object-worker.js` | Apache-2.0 |
+| [La gata Chelsea](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.chelsea), de Stefan van der Walt | Foto de referencia para la detección | `web/objects.stream` | CC0 |
+| [ESP-SDR](https://github.com/ESPARGOS/esp-sdr), de ESPARGOS | Muestras de radio en la ESP32-C3 y la ESP32-C6 | `radio/firmware`, `radio/c6` | GPL-3.0-or-later |
+| [ExpressLRS](https://github.com/ExpressLRS/ExpressLRS) | Formato de los paquetes, secuencia de saltos y suma de control del enlace de radio | `radio` | GPL-3.0 |
+| [c3-elrs-rx](https://github.com/misaelzse/c3-elrs-rx) | Reglas de enlace del receptor ExpressLRS | `radio` | GPL-3.0 |
+| [esp32-s3-elrs-receiver](https://github.com/villimikko/esp32-s3-elrs-receiver), de villimikko | Decodificador LoRa y muestreo en la ESP8266 | `radio/esp8266` | GPL-3.0-or-later |
+| [ESP-AnalogRadio](https://github.com/kaboom748/ESP-AnalogRadio), de kaboom748 | Registros de radio de la ESP8266 | `radio/esp8266` | GPL-3.0 |
+| [ESP8266_2.4GHz_SSB_TRX](https://github.com/SP8ESA/ESP8266_2.4GHz_SSB_TRX), de SP8ESA | Registros de radio de la ESP8266 | `radio/esp8266` | MIT |
+| [ESP32-DATV](https://github.com/SP8ESA/ESP32-DATV), de SP8ESA | Referencia para la secuencia de hardware del transmisor de la ESP32-C3 | `radio/firmware/src/lora_playback.h` | PolyForm Noncommercial 1.0.0 |
+| [Foto de la LiteRadio 3](https://betafpv.com/products/literadio-3-radio-transmitter), de BETAFPV | Imagen de los interruptores | `web/radio`, `android` | Derechos de BETAFPV |
+| [Gradle](https://github.com/gradle/gradle) | Compilación de la app de Android | `android` | Apache-2.0 |
+
+### Textos de las licencias
+
+| Parte | Licencia | Avisos |
+| --- | --- | --- |
+| `video/firmware` | [GPL-3.0-only](../video/firmware/LICENSE) | [NOTICE](../video/firmware/NOTICE) |
+| `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Receptor](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
+| Partes de terceros en `web` | [MIT, c5vrx-groundstation](../web/LICENSE-groundstation.txt) | [Apache-2.0, modelo y foto](../web/NOTICE-model.txt) |
+
+### Proyectos relacionados
+
+[`tools/fetch_references.sh`](../tools/fetch_references.sh) los descarga en `reference/`, cada uno en el commit que figura en [`references.txt`](../tools/references.txt). Las descripciones salen de la documentación de cada proyecto.
+
+| Proyecto | Receptor | Descripción | Licencia |
+| --- | --- | --- | --- |
+| [ESP-VRX](https://github.com/Iamethan1755/ESP-VRX) | ESP32-C5 y ESP32-S3 | Video en color en el navegador de un teléfono por Wi-Fi | GPL-3.0 |
+| [FPV_Intercept](https://github.com/skickar/FPV_Intercept) | ESP32-C5 | Video en escala de grises en la pantalla de la placa | GPL-3.0 |
+| [FPVBox](https://github.com/ItsRebaseTime/FPVBox) | ESP32-C5 y ESP32-P4 | Cámara USB y transmisor ExpressLRS, en desarrollo | GPL-3.0 |
+| [widscan58-android](https://github.com/Krhomv/widscan58-android) | ESP32-C5 | App de Android que muestra los canales en uso | GPL-3.0 |
+| [fpvDROID](https://github.com/Auburn/fpvDROID) | Adaptador RTL8812BU | Video analógico y HDZero en Android, Windows, Linux y macOS | GPL-2.0 |
+| [wifi-sdr](https://github.com/snokvist/wifi-sdr) | Adaptador RTL8812BU | Muestras de radio de adaptadores Wi-Fi, usadas por fpvDROID | GPL-2.0-only |
+| [fpvDROID-windows](https://github.com/YanpengGuo/fpvDROID-windows) | Adaptador RTL8812BU | Versión nativa para Windows | GPL-2.0 |
+| [fpvDROID-desktop](https://github.com/alazcelik/fpvDROID-desktop) | Adaptador RTL8812BU | Versión para Linux y Windows | GPL-2.0 |
+| [fpvDROID-CN](https://github.com/iicefly/fpvDROID-CN) | Adaptador RTL8812BU | Versión en chino para Android, web y escritorio | GPL-2.0 |
+| [fpvdroid-macos-docker](https://github.com/pjsig30/fpvdroid-macos-docker) | Adaptador RTL8812BU | Versión web para macOS con Docker, y un monitor de ExpressLRS | GPL-2.0 |
+| [Piroman1200/fpvDROID](https://github.com/Piroman1200/fpvDROID) | Adaptador RTL8812BU | Variante con su propio procesamiento de imagen | GPL-2.0 |
+| [fpvDROID-DroneTech](https://github.com/Drone-TechUK/fpvDROID-DroneTech) | Adaptador RTL8812BU | Variante con versión web y Meta Quest | GPL-2.0 |
+| [devilcg/fpvDROID](https://github.com/devilcg/fpvDROID) | Adaptador RTL8812BU | Variante con salida a gafas | GPL-2.0 |
+| [apoorv1in/fpvDROID](https://github.com/apoorv1in/fpvDROID) | Adaptador RTL8812BU | Variante para unidades de aire fpvOS. **Transmite** | GPL-2.0 |
+| [fpvMONITOR](https://github.com/L1cardo/fpvMONITOR) | Adaptador RTL8812BU | Versión para HarmonyOS | GPL-2.0 |
+| [analog-fpv-stick](https://github.com/TijnVennink/analog-fpv-stick) | Adaptador RTL8812BU | Visor y grabador para notebooks | Unlicense, y GPL-2.0 para `src/` y `patches/` |
+
+**No mezcles código GPL-2.0-only, como el de wifi-sdr, con código GPL-3.0 en un mismo programa publicado.** Las dos licencias no son compatibles. Los programas de `video/firmware` y `radio` están bajo GPL-3.0.
