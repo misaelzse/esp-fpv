@@ -6,90 +6,268 @@ const palettes = {
 };
 
 function palette(stops) {
-  const rgb = new Uint8ClampedArray(256*3);
+  const rgb = new Uint8ClampedArray(256*4);
   for (let i=0; i<256; i++) {
     const position = i*(stops.length-1)/255;
     const n = Math.min(Math.floor(position),stops.length-2);
     for (let k=0; k<3; k++) {
       const shift = 16-8*k;
       const from = (stops[n] >> shift) & 255, to = (stops[n+1] >> shift) & 255;
-      rgb[i*3+k] = from+(to-from)*(position-n);
+      rgb[i*4+k] = from+(to-from)*(position-n);
     }
+    rgb[i*4+3] = 255;
   }
-  return rgb;
+  return new Uint32Array(rgb.buffer);
 }
 
 const tables = Object.fromEntries(Object.entries(palettes).map(([name,stops]) => [name,palette(stops)]));
 
+// Four fractional bits prevent a steady area from getting stuck at a quantization
+// step. Follow one-level flicker slowly, but replace large changes immediately.
+const correction = Int16Array.from({length:8161}, (_,i) => {
+  const d = i - 4080, t = Math.max(0,Math.min(1,(Math.abs(d)/16-17)/29));
+  return Math.round(d*(.23+.77*t*t));
+});
+
+// A bright line moving vertically can also look like a scanline error.
+// Compare a few columns with nearby rows from the previous observation.
+function movedRow(live,seen,y,w) {
+  const {last,prior,visits}=live, radius=Math.ceil(visits.length/20);
+  for(let k=Math.max(0,y-radius); k<=Math.min(visits.length-1,y+radius); k++) {
+    if (k===y || visits[k]<1+Number(!!seen[k])) continue;
+    const previous=seen[k] ? prior : last;
+    let matches=0;
+    for(let x=0; x<w; x+=4) {
+      if (Math.abs(last[y*w+x]-previous[k*w+x])<=34) matches++;
+    }
+    if (matches>.7*Math.ceil(w/4)) return true;
+  }
+  return false;
+}
+
+// Only attenuate a newly discontinuous scanline when both adjacent lines
+// have arrived in this field and agree. The incoming samples remain valid.
+function isolatedRow(levels,start,w) {
+  let agreement=0, different=0;
+  for (let i=start; i<start+w; i++) {
+    const a=levels[i-w], b=levels[i+w], v=levels[i];
+    if (Math.abs(a-b)<=34*16) {
+      agreement++;
+      if (Math.abs(v-a)>=51*16 && Math.abs(v-b)>=51*16) different++;
+    }
+  }
+  return agreement>w*.8 && different>w*.65;
+}
+
+// A single spike must disagree with every neighbour, including diagonals.
+// Thin strokes, diagonal markings and boundaries keep their original pixels.
+function despike(levels,i,w,v) {
+  const a=levels[i-1], b=levels[i+1], c=levels[i-w], d=levels[i+w];
+  const low=Math.min(a,b,c,d), high=Math.max(a,b,c,d);
+  if (high-low>34*16 || (v>=low-68*16 && v<=high+68*16)) return v;
+  if (Math.abs(v-levels[i-w-1])<68*16 || Math.abs(v-levels[i-w+1])<68*16 ||
+      Math.abs(v-levels[i+w-1])<68*16 || Math.abs(v-levels[i+w+1])<68*16) return v;
+  return (a+b+c+d-low-high+1)>>1;
+}
+
 export class PictureLook {
-  constructor() {
+  constructor(liveInput=true) {
+    this.liveInput=liveInput;
     this.palette = 'gray';
     this.auto = this.steady = false;
     this.histogram = new Uint32Array(256);
+    this.colors = new Uint32Array(256);
     this.reset();
   }
 
   reset() {
-    this.source = this.levels = this.low = this.seq = null;
+    this.source = this.levels = this.low = this.seq = this.mode = this.live = null;
+    this.first = Infinity;
+    this.last = -1;
+    this.samples = 0;
   }
 
   get active() { return this.palette !== 'gray' || this.auto || this.steady; }
 
-  prepare(picture) {
-    if (this.source !== picture.rgba) {
+  prepare(pic) {
+    if (this.source !== pic.rgba) {
       this.reset();
-      this.source = picture.rgba;
+      this.source = pic.rgba;
+      this.height = this.source.length / (4*pic.width);
+      this.valid = pic.seen ? pic.seen.slice() : new Uint8Array(this.height).fill(1);
     }
     if (this.steady && !this.levels) {
       this.levels = new Uint16Array(this.source.length/4);
-      for (let i=0; i<this.levels.length; i++) this.levels[i] = this.source[i*4] * 16;
-    }
-    if (!this.steady) this.levels = null;
-  }
-
-  // Blend small changes only once per received row. Motion replaces the old value.
-  row(picture, y) {
-    if (!this.steady) return;
-    this.prepare(picture);
-    const start = y*picture.width;
-    for (let i=start; i<start+picture.width; i++) {
-      const now = this.source[i*4]*16, delta = now-this.levels[i];
-      const amount = Math.min(1,Math.abs(delta)/(48*16));
-      this.levels[i] += Math.round(delta*(.30+.70*amount*amount));
-    }
-  }
-
-  paint(picture, output) {
-    this.prepare(picture);
-    let from = 0, scale = 1;
-    if (this.auto) {
-      if (this.low == null || this.seq !== picture.seq) {
-        const count = this.histogram;
-        count.fill(0);
-        for (let i=0; i<this.source.length; i+=4) count[this.source[i]]++;
-        const ignored = Math.floor(this.source.length/400);
-        let low = 0, high = 255;
-        for (let n=count[0]; n<=ignored && low<255; n+=count[low]) low++;
-        for (let n=count[255]; n<=ignored && high>low; n+=count[high]) high--;
-        const fresh = this.low == null;
-        this.low = fresh ? low : this.low + .10*(low-this.low);
-        this.high = fresh ? high : this.high + .10*(high-this.high);
-        this.seq = picture.seq;
+      for (let i=0; i<this.levels.length; i++) this.levels[i] = this.source[i*4]<<4;
+      if (pic.four && this.liveInput) {
+        this.live={last:new Uint8Array(this.levels.length),prior:new Uint8Array(this.levels.length),
+          jump:new Uint8Array(this.height),visits:new Uint8Array(this.height)};
       }
-      const extent = this.high - this.low, range = Math.max(85,extent);
-      const keep = (this.low+this.high)/2*(1-range/255);
-      from = keep + (this.low-keep)*Math.min(1,extent/85);
-      scale = 255/range;
-    } else this.low = null;
-    const table = tables[this.palette];
-    for (let i=0; i<this.source.length; i+=4) {
-      const value = this.levels ? this.levels[i/4] >> 4 : this.source[i];
-      const j = Math.max(0,Math.min(255,Math.round((value-from)*scale)))*3;
-      output[i] = table[j];
-      output[i+1] = table[j+1];
-      output[i+2] = table[j+2];
-      output[i+3] = 255;
     }
+    if (!this.steady) this.levels = this.live = null;
+  }
+
+  row(pic,y) {
+    this.prepare(pic);
+    const fresh = !this.valid[y];
+    this.valid[y] = 1;
+    // Live chroma can use these rows even with every luma filter disabled.
+    this.first = Math.min(this.first,y);
+    this.last = Math.max(this.last,y);
+    if (!this.active) return;
+    this.samples++;
+    const history = this.levels;
+    if (!history) return;
+    const start=y*pic.width, end=start+pic.width, raw=pic.rgba;
+    if (this.live) {
+      const {last,prior,jump,visits}=this.live;
+      const w=pic.width, count=visits[y], above=pic.seen?.[y-1];
+      let jumps=0, left=0;
+      for(let i=start; i<end; i++) {
+        const a=raw[i*4], b=last[i], c=prior[i], old=history[i];
+        const delta=a-(old>>4);
+        if (Math.abs(delta)>=51) jumps++;
+        let target=a<<4;
+        if (count>=2 && Math.abs(delta)>=17 && Math.abs(a-b)>=34 && Math.abs(a-c)>=34 && Math.abs(b-c)<=34) {
+          const dir=delta>0?1:-1;
+          const right=i+1<end ? raw[i*4+4]-last[i+1] : 0;
+          const up=above ? last[i-w]-prior[i-w] : 0;
+          // A moving edge gets the new level immediately. Only damp a
+          // saturated outlier if it also disagrees with its spatial peers.
+          const isolated=(a===0 || a===255) && i>start && i+1<end && above &&
+            Math.abs(a-raw[4*i-4])>34 && Math.abs(a-raw[4*i+4])>34 &&
+            Math.abs(a-last[i-w])>34 &&
+            Math.min(Math.abs(a-raw[4*i-4]),Math.abs(a-raw[4*i+4]))<221;
+          if ((Math.abs(delta)<51 || isolated) && dir*left<34 && dir*right<34 && dir*up<34) {
+            const med=a+b+c-Math.min(a,b,c)-Math.max(a,b,c);
+            target=(med*3+a)<<2;
+          }
+        }
+        history[i]=fresh ? a<<4 : old+correction[target-old+4080];
+        prior[i]=b;
+        last[i]=a;
+        left=a-b;
+      }
+      jump[y]=count>0 && jumps>w*.72 && pic.seen && !movedRow(this.live,pic.seen,y,w);
+      visits[y]=Math.min(3,count+1);
+      return;
+    }
+    for(let i=start; i<end; i++) {
+      const next=raw[i*4]<<4, old=history[i];
+      history[i] = fresh ? next : old+correction[next-old+4080];
+    }
+  }
+
+  // Incomplete fields need not share a sequence number. Sample the most recent
+  // valid rows only, at most once per field's worth of new data in Smooth mode.
+  contrast(pic) {
+    const count=this.histogram, step=this.auto ? 1 : 4;
+    const w=pic.width,omitOverlay=this.auto && w>=8 && this.height>=3;
+    // Use either the fixed-point denoised history or the matching Y bytes.
+    // Contrast is independent of the smoothing switch and of USB vs replay.
+    const values=this.levels||this.source, stride=this.levels?1:4;
+    const threshold=this.levels?136*16:136;
+    count.fill(0);
+    let total=0;
+    for(let y=0; y<this.height; y++) {
+      if (!this.valid[y]) continue;
+      const start=y*pic.width;
+      for(let i=start; i<start+pic.width; i+=step) {
+        if (omitOverlay) {
+          const j=i*stride,v=values[j],l=i>start?values[j-stride]:v,r=i+1<start+w?values[j+stride]:v;
+          const u=this.valid[y-1]?values[j-w*stride]:v,d=this.valid[y+1]?values[j+w*stride]:v;
+          if (Math.max(v,l,r,u,d)-Math.min(v,l,r,u,d)>threshold) continue;
+        }
+        count[this.levels ? this.levels[i]>>4 : this.source[i*4]]++;
+        total++;
+      }
+    }
+    if (!total || (!this.auto && total*step < this.source.length/12)) return;
+    const ignored=Math.floor(total*(this.auto && !omitOverlay ? .01 : .02));
+    let low=0, high=255;
+    for(let n=count[0]; n<=ignored && low<255; n+=count[low]) low++;
+    for(let n=count[255]; n<=ignored && high>low; n+=count[high]) high--;
+    const weight=this.low==null ? 1 : this.auto ? .10 : .20;
+    this.low = this.low==null ? low : this.low+weight*(low-this.low);
+    this.high = weight===1 ? high : this.high+weight*(high-this.high);
+  }
+
+  map(pic) {
+    const mode=this.auto ? (this.live ? 'auto-smooth' : 'auto') : this.steady ? 'smooth' : 'fixed';
+    const changed = mode!==this.mode || this.lastPalette!==this.palette;
+    if (mode!==this.mode) this.low=this.seq=null;
+    const refresh=this.auto ? this.low==null || this.seq!==pic.seq : this.steady && this.samples>=this.height;
+    if (!changed && !refresh) return false;
+    if (refresh) {
+      this.contrast(pic);
+      this.seq=pic.seq;
+      this.samples=0;
+    }
+    this.mode=mode;
+    this.lastPalette=this.palette;
+    let from=0, scale=1;
+    if (this.low!=null) {
+      const extent=this.high-this.low, center=(this.low+this.high)/2;
+      if (this.auto) {
+        const range=Math.max(85,extent), keep=center*(1-range/255);
+        from=keep+(this.low-keep)*Math.min(1,extent/85);
+        scale=255/range;
+      } else {
+        // Modest gain only. Do not stretch a flat field or amplify its noise.
+        const weight=Math.max(0,Math.min(1,(extent-34)/51));
+        scale=1+weight*Math.max(0,Math.min(.16,232/Math.max(1,extent)-1));
+        from=center*(1-1/scale);
+      }
+    }
+    const palette=tables[this.palette];
+    let repaint=changed;
+    for (let i=0;i<256;i++) {
+      const color=palette[Math.max(0,Math.min(255,Math.round((i-from)*scale)))];
+      if (color!==this.colors[i]) repaint=true;
+      this.colors[i]=color;
+    }
+    return repaint;
+  }
+
+  paint(pic,output,incremental=false,colorAt=null,saturation=1) {
+    this.prepare(pic);
+    const full=this.map(pic)||!incremental;
+    const chroma=colorAt===null ? null : pic.chroma;
+    const dirty=chroma?.takeBand(colorAt);
+    const top=full ? 0 : Math.min(Math.max(0,this.first-1),dirty?.top??Infinity);
+    const bottom=full ? this.height : Math.max(Math.min(this.height,this.last+2),dirty?.bottom??0);
+    this.first=Infinity;
+    this.last=-1;
+    if (top>=bottom) return null;
+    const dest=new Uint32Array(output.buffer,output.byteOffset,output.length/4);
+    const {valid,levels,source,colors}=this, w=pic.width;
+    for(let y=top; y<bottom; y++) {
+      const start=y*w, end=start+w;
+      if (!valid[y]) {
+        dest.fill(tables.gray[0],start,end);
+      } else if (!levels) {
+        for(let i=start;i<end;i++) dest[i]=colors[source[4*i]];
+      } else {
+        const near=valid[y-1] && valid[y+1];
+        const fix=this.live?.jump[y] && !this.live.jump[y-1] && !this.live.jump[y+1] &&
+          pic.seen?.[y-1] && pic.seen[y] && pic.seen[y+1] && isolatedRow(levels,start,w);
+        for(let i=start;i<end;i++) {
+          let v=levels[i];
+          if (fix && Math.abs(levels[i-w]-levels[i+w])<=34*16) {
+            v=(v*2+7*(levels[i-w]+levels[i+w])+8)>>4;
+          } else if (near && i>start && i+1<end && Math.abs(v-levels[i-1])>68*16) {
+            const stable=this.live && this.live.visits[y]>1 && Math.abs(this.live.last[i]-this.live.prior[i])<=34;
+            const point=this.live && ((v>=221*16 && Math.max(levels[i-1],levels[i+1])<=34*16) ||
+              (v<=34*16 && Math.min(levels[i-1],levels[i+1])>=221*16));
+            if (!stable && !point) v=despike(levels,i,w,v);
+          }
+          dest[i]=colors[(v+8)>>4];
+        }
+      }
+    }
+    // Only blend pixels that were just rebuilt from gray in this callback.
+    chroma?.apply(output,valid,colorAt,saturation,this.steady,top,bottom,source);
+    return {top,height:bottom-top};
   }
 }
 
@@ -97,15 +275,39 @@ export function setupLook(current) {
   const panel = document.getElementById('imageDrawer');
   const overlay = document.getElementById('processed');
   const context = overlay.getContext('2d',{alpha:false});
-  const look = new PictureLook();
+  const look = new PictureLook(false);
   const choices = [...panel.querySelectorAll('[data-palette]')];
   const auto = document.getElementById('autoContrast'), steady = document.getElementById('denoise');
-  let pixels;
+  const box = document.getElementById('signalColors'), toggle = document.getElementById('trueColor');
+  const sat = document.getElementById('saturation');
+  let pixels, sourceKind, useColor = true, wasTinted = false, available = false;
 
-  function draw(picture) {
-    if (!look.active || !picture?.width) {
+  function signalControls(picture,now) {
+    const visible = (sourceKind==='live' || sourceKind==='file') && picture?.width===160 &&
+      picture.height===(picture.pal ? 144 : 120) && look.palette==='gray';
+    const fresh = visible && !!picture.chroma?.fresh(now);
+    const tinted = fresh && useColor;
+    if (box.hidden===visible) box.hidden = !visible;
+    if (available!==fresh || toggle.checked!==tinted) {
+      toggle.disabled = !fresh;
+      toggle.checked = tinted;
+      document.getElementById('grayOnly').hidden = fresh;
+      document.getElementById('saturationLine').hidden = !tinted;
+      available = fresh;
+    }
+    return tinted;
+  }
+
+  function draw(picture,force=false) {
+    const now=performance.now();
+    const tinted=signalControls(picture,now);
+    // Switching between gray and color invalidates the entire output.
+    force ||= tinted!==wasTinted;
+    wasTinted=tinted;
+    if ((!look.active && !tinted) || !picture?.width) {
       overlay.hidden = true;
-      look.reset();
+      if (!picture?.width) look.reset();
+      else look.prepare(picture);
       return;
     }
     if (!pixels || pixels.width !== picture.width || pixels.height !== picture.height) {
@@ -113,8 +315,9 @@ export function setupLook(current) {
       overlay.height = picture.height;
       pixels = context.createImageData(picture.width,picture.height);
     }
-    look.paint(picture,pixels.data);
-    context.putImageData(pixels,0,0);
+    const band=look.paint(picture,pixels.data,!force && !overlay.hidden,
+      tinted?now:null,tinted?Number(sat.value)/100:1);
+    if (band) context.putImageData(pixels,0,0,0,band.top,picture.width,band.height);
     overlay.hidden = false;
   }
 
@@ -124,13 +327,36 @@ export function setupLook(current) {
     look.steady = steady.checked;
     for (const option of choices) option.setAttribute('aria-pressed',String(option.dataset.palette===palette));
     document.getElementById('colorNote').hidden = palette !== 'color';
-    draw(current());
+    draw(current(),true);
   }
   for (const option of choices) option.onclick = () => change(option.dataset.palette);
   auto.onchange = steady.onchange = () => change(look.palette);
+  toggle.onchange = () => {
+    useColor = toggle.checked;
+    document.getElementById('saturationLine').hidden = !useColor;
+    draw(current(),true);
+  };
+  sat.oninput = () => {
+    document.getElementById('saturationValue').value = sat.value+'%';
+    draw(current(),true);
+  };
   document.getElementById('resetImage').addEventListener('click',() => {
+    useColor = true;
+    sat.value = '100';
+    document.getElementById('saturationValue').value = '100%';
     auto.checked = steady.checked = false;
     change('gray');
   });
-  return {draw, row: (pic,y) => look.row(pic,y)};
+  function begin(kind) {
+    look.reset();
+    sourceKind = kind;
+    look.liveInput = kind==='live';
+    wasTinted = false;
+    signalControls(null,performance.now());
+    steady.checked = look.steady = kind === 'live';
+  }
+  function expire(pic,now) {
+    if (available && (!pic.chroma?.fresh(now) || (useColor && now>=pic.chroma.expiry))) draw(pic);
+  }
+  return {begin,draw,expire,row:(pic,y)=>look.row(pic,y)};
 }

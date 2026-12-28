@@ -19,11 +19,12 @@ const MAX_PACKET = 10 + 1024 + 2;
 // Keep at most one partial packet between reads. A damaged length can never reserve
 // memory, and a failed CRC cannot hide a complete packet nested in the damaged one.
 export class Stream {
-  constructor(onRow, onText = () => {}) {
+  constructor(onRow, onText = () => {}, onColor = null) {
     this.row = onRow;
+    this.color = onColor;
     this.line = onText;
     this.storage = new Uint8Array(8192 + MAX_PACKET);
-    this.good = this.bad = this.invalid = 0;
+    this.good = this.colorRows = this.bad = this.invalid = 0;
     this.boundary();
   }
 
@@ -50,11 +51,15 @@ export class Stream {
             const flags = b[at + 2], seq = b[at + 3], y = word(b, at + 4);
             const width = word(b, at + 6), height = word(b, at + 8);
             const four = !!(flags & 1);
-            if (flags > 3 || !width || width > 1024 || !height || height > 625 ||
+            // Optional C5 chroma comes after a luma row. Its 40 bytes describe
+            // 160 pixels. Never count chroma as a picture or a tuning lock.
+            const chroma = (flags === 5 || flags === 7) && width === 160 &&
+              height === (flags === 7 ? 144 : 120);
+            if ((!chroma && flags > 3) || !width || width > 1024 || !height || height > 625 ||
                 y >= height || (four && width % 2)) {
               this.invalid++;
             } else {
-              const check = at + 10 + (four ? width / 2 : width);
+              const check = at + 10 + (chroma ? 40 : four ? width / 2 : width);
               if (check + 2 > this.length) break;
               if (crc16(b, at + 2, check) === word(b, check)) {
                 // After a damaged row, a valid packet restores the console boundary too.
@@ -62,8 +67,14 @@ export class Stream {
                   this.text = '';
                   this.discardLine = false;
                 }
-                this.good++;
-                this.row({seq, width, height, y, four, pal: !!(flags & 2), pixels: b.subarray(at + 10, check)});
+                const row = {seq, width, height, y, four, pal: !!(flags & 2), pixels: b.subarray(at + 10, check)};
+                if (chroma) {
+                  this.colorRows++;
+                  this.color?.(row);
+                } else {
+                  this.good++;
+                  this.row(row);
+                }
                 at = check + 2;
                 continue;
               }
@@ -92,18 +103,37 @@ export class Stream {
 // visible as a new frame arrives, but count only unique rows of the same frame.
 export class Picture {
   constructor() {
+    this.chroma = null;
+    this.awaitColor = -1;
     this.frames = 0;
     this.rows = 0;
+    this.totalRows = 0;
     this.changed = false;
     this.width = 0;
   }
-  put({seq, width, height, y, four, pal, pixels}) {
+  // A continuously refreshed field may never include every row with the
+  // same sequence number. This is throughput, not a count of distinct images.
+  get equivalents() { return this.height ? this.totalRows / this.height : 0; }
+  // Count positions, not packets. One very busy line cannot make a stale
+  // image look healthy. Age starts when JS receives the end of the row.
+  recentRows(now) {
+    let n=0;
+    if (this.arrival) for (const t of this.arrival) if (t<=now && now-t<100) n++;
+    return n;
+  }
+  put({seq, width, height, y, four, pal, pixels}, receivedAt) {
     if (width !== this.width || height !== this.height || pal !== this.pal || this.four !== four) {
       Object.assign(this, {width, height, pal, four, seq: -1});
       this.rgba = new Uint8ClampedArray(width * height * 4);
       for (let i = 3; i < this.rgba.length; i += 4) this.rgba[i] = 255;
       this.seen = new Uint8Array(height);
+      this.arrival = new Float64Array(height).fill(-Infinity);
+      this.chroma = null;
+      this.totalRows = 0;
     }
+    ++this.totalRows;
+    this.arrival[y]=receivedAt??-Infinity;
+    this.awaitColor = y;
     if (this.seq !== seq) {
       this.seen.fill(0);
       this.seq = seq;
@@ -120,6 +150,232 @@ export class Picture {
     }
     this.changed = true;
   }
+
+  putColor({seq, width, height, y, pal, pixels}, now) {
+    if (width!==160 || width!==this.width || height!==this.height || pal!==this.pal ||
+        height!==(pal?144:120) || seq!==this.seq || y!==this.awaitColor ||
+        y<0 || y>=height || pixels.length!==40 || !Number.isFinite(now)) return false;
+    this.awaitColor = -1;
+    this.chroma ??= new ChromaPlane(height);
+    this.chroma.put(y,pixels,now,this.rgba);
+    return true;
+  }
+}
+
+const chromaAge=350;
+// OSD outlines and thin white strokes share a chroma sample with up to
+// three background pixels. Fade only the last quantization step at each end.
+const colorGain=Float32Array.from({length:256},(_,y)=>Math.min(1,y/17,(255-y)/17));
+const tapLeft=new Uint8Array(160), tapRight=new Uint8Array(160), tapMix=new Float32Array(160);
+for (let x=0;x<160;x++) {
+  const pos=Math.max(0,Math.min(39,(x-1.5)*.25));
+  tapLeft[x]=pos;
+  tapRight[x]=Math.min(39,tapLeft[x]+1);
+  tapMix[x]=pos-tapLeft[x];
+}
+function sameMotion(samples,prev,x,i,shift,delta) {
+  const d=((samples[x]>>shift)&15)-((prev[i]>>shift)&15);
+  return Math.abs(d)>=2 && delta*d>0;
+}
+
+// Only present on firmware that sends colour packets. Keep the decoded luma
+// untouched for recording and detection. Storage is bounded by image height.
+export class ChromaPlane {
+  constructor(height) {
+    this.at = new Float64Array(height).fill(-Infinity);
+    this.period = new Float32Array(height);
+    this.expanded = new Array(height);
+    this.ready = new Uint8Array(height);
+    this.values = new Uint8Array(height*40);
+    this.luma = new Uint8Array(height*40);
+    this.blue = new Float32Array(height*40);
+    this.red = new Float32Array(height*40);
+    this.last = -Infinity;
+    this.firstDirty=Infinity;
+    this.lastDirty=-1;
+    this.expiry=Infinity;
+  }
+  put(y,data,now,rgba) {
+    const dt = now-this.at[y];
+    const reset=dt<0 || dt>=chromaAge || (dt>=110 && dt>2.25*this.period[y]);
+    if (dt>0 && dt<chromaAge) this.period[y]=dt;
+    else if (dt!==0) this.period[y]=0;
+    // One update per measured cell, independent of the browser paint cadence.
+    // A new burst after a gap or a moving edge replaces history immediately.
+    // In flat areas retain fractional nibbles for small variations.
+    const {blue,red,luma} = this;
+    for (let x=0;x<40;x++) {
+      const i=40*y+x, p=16*i, b=data[x]>>4, r=data[x]&15;
+      const level=rgba ? (rgba[p]+rgba[p+4]+rgba[p+8]+rgba[p+12]+2)>>2 : 0;
+      const shift=Math.max(Math.abs(b-blue[i]),Math.abs(r-red[i]));
+      let mix;
+      if (reset || Math.abs(level-luma[i])>=30) mix=1;
+      else if (shift>=3.5) {
+        // A lone, one-packet burst error is not a moving color boundary.
+        // A matching adjacent change or the next measurement confirms it.
+        const prev=this.values, db=b-(prev[i]>>4), dr=r-(prev[i]&15);
+        const s=Math.abs(db)>=Math.abs(dr)?4:0, d=s?db:dr;
+        const confirmed=Math.abs(d)<=2 ||
+          (x>0 && sameMotion(data,prev,x-1,i-1,s,d)) ||
+          (x<39 && sameMotion(data,prev,x+1,i+1,s,d));
+        mix=confirmed?1:.20;
+      } else mix=dt>=140 || shift>=2.5 ? .60 : .25;
+      blue[i]+=mix*(b-blue[i]);
+      red[i]+=mix*(r-red[i]);
+      luma[i]=level;
+    }
+    this.values.set(data,40*y); // The stream's receive slab can be reused now.
+    this.ready[y]=0;
+    this.last = this.at[y] = now;
+    this.firstDirty=Math.min(this.firstDirty,y);
+    this.lastDirty=Math.max(this.lastDirty,y);
+    this.expiry=Math.min(this.expiry,now+chromaAge);
+  }
+  fresh(now) { return now >= this.last && now-this.last < chromaAge; }
+  // Each measured row is a neighbor for up to eight additional Y rows.
+  // Expand it once per update. Keep the two axes independent of contrast,
+  // saturation and output luma. A 30-row NTSC chroma plane uses 75 KiB here.
+  expand(y,steady) {
+    const mode=steady?2:1;
+    if (this.ready[y]===mode) return this.expanded[y];
+    const row=this.expanded[y]??=new Float64Array(320);
+    const base=y*40,{blue,red,values}=this;
+    for(let x=0;x<160;x++) {
+      const l=base+tapLeft[x],r=base+tapRight[x],u=tapMix[x];
+      if (steady) {
+        row[x]=blue[l]*(1-u)+blue[r]*u;
+        row[160+x]=red[l]*(1-u)+red[r]*u;
+      } else {
+        const p=values[l],q=values[r];
+        row[x]=(p>>4)*(1-u)+(q>>4)*u;
+        row[160+x]=(p&15)*(1-u)+(q&15)*u;
+      }
+    }
+    this.ready[y]=mode;
+    return row;
+  }
+  // A sample may affect the four rows above and below. Expiration changes
+  // the same band even if another part of the picture still has color.
+  takeBand(now) {
+    let first=this.firstDirty,last=this.lastDirty;
+    this.firstDirty=Infinity;
+    this.lastDirty=-1;
+    if (now>=this.expiry) {
+      this.expiry=Infinity;
+      for (let y=0; y<this.at.length; y++) {
+        const t=this.at[y];
+        if (t===-Infinity) continue;
+        if (t+chromaAge>now) this.expiry=Math.min(this.expiry,t+chromaAge);
+        else {
+          this.at[y]=-Infinity;
+          first=Math.min(first,y);
+          last=Math.max(last,y);
+        }
+      }
+    }
+    return last<0?null:{top:Math.max(0,first-4),bottom:Math.min(this.at.length,last+5)};
+  }
+  // Samples are centred on groups of four pixels. Only interpolate close
+  // measured lines. Missing or expired colour falls back to the received Y.
+  apply(output,valid,now,saturation,steady=false,topY=0,bottomY=this.at.length,source=null) {
+    if (!this.fresh(now) || !saturation) return;
+    const scale = saturation * 255 / 16;
+    const {at} = this;
+    const minTime = now - chromaAge;
+    for (let y=topY;y<bottomY;y++) {
+      if (!valid[y]) continue;
+      let above=y, below=y;
+      while (above>=0 && y-above<=4 && at[above]<=minTime) above--;
+      while (below<at.length && below-y<=4 && at[below]<=minTime) below++;
+      const top=above>=0 && y-above<=4, bottom=below<at.length && below-y<=4;
+      if (!top && !bottom) continue;
+      if (!top) above=below;
+      if (!bottom) below=above;
+      const f = above===below ? 0 : (y-above)/(below-above);
+      const a=this.expand(above,steady),b=above===below?a:this.expand(below,steady);
+      let i=y*160*4;
+      for (let x=0;x<160;x++,i+=4) {
+        // Judge the original sample, before a contrast curve can push
+        // saturated blue or yellow into the display's shadow/highlight range.
+        const level=output[i], gain=colorGain[source?source[i]:level];
+        if (!gain) continue;
+        const cb=(a[x]+(b[x]-a[x])*f-8)*scale*gain;
+        const cr=(a[160+x]+(b[160+x]-a[160+x])*f-8)*scale*gain;
+        output[i]=level+1.402*cr;
+        output[i+1]=level-.344136*cb-.714136*cr;
+        output[i+2]=level+1.772*cb;
+      }
+    }
+  }
+}
+
+const sizes = {fast:'160x144/120',normal:'240x216/180',sharp:'320x288/240'};
+
+// The C5 reports a new format even when changing auto to the same fixed size.
+// P is relative. Never repeat it on a timeout. p returns to a known auto state.
+class Profiles {
+  constructor(send) {
+    this.send=send;
+    this.version=null;
+    this.reset();
+  }
+  reset() {
+    this.early=null;
+    this.mode=this.pending=null;
+    this.auto=this.test=this.failed=false;
+  }
+  get supported() { return this.version>=10 && this.mode!==null; }
+  identify(version,now) {
+    if (this.version===version) return;
+    // Already-streaming receivers can send the format before the first
+    // STATUS. Only the first identification in this session can use it.
+    const early=this.early;
+    this.reset();
+    this.version=version;
+    if (version>=10 && early) this.observe(early,now);
+  }
+  observe(text,now) {
+    if (this.version!==null && this.version<10) return;
+    const row=text.match(/^USBVIDEO on (\d+x\d+\/\d+) (?:4|8)bit mode=(fast|normal|sharp) auto=([01]) test=([01])\s*$/);
+    const rate=text.match(/^USBVIDEO_RATE mode=(fast|normal|sharp) auto=([01]) test=([01]) rows=\d+\b/);
+    if (/^USBVIDEO on \d+x/.test(text)) this.early=null;
+    if (row && row[1]!==sizes[row[2]]) return;
+    const info=row?.slice(2) || rate?.slice(1);
+    if (!info) return;
+    if (this.version===null) {this.early=text; return;}
+    const [mode,automatic,test]=info;
+    this.mode=mode;
+    this.auto=automatic==='1';
+    this.test=test==='1';
+    if (!this.pending) {this.failed=false; return;}
+    const {goal,expected,previous}=this.pending;
+    const actual=this.auto?'auto':mode;
+    if (this.test || (actual!==expected && actual!==previous)) {
+      this.pending=null;
+      this.failed=true;
+      return;
+    }
+    if (actual!==expected) return; // A late report for the previous size.
+    this.pending=null;
+    if (actual!==goal) this.request(goal,now);
+  }
+  request(goal,now) {
+    if (!this.supported || this.test || this.failed || this.pending ||
+        !['fast','normal','auto'].includes(goal)) return false;
+    const previous=this.auto?'auto':this.mode;
+    if (goal===previous) return false;
+    const expected=goal==='auto'?'auto':previous==='auto'?'fast':
+      previous==='fast'&&goal==='normal'?'normal':'auto';
+    this.pending={goal,expected,previous,since:now,queried:false};
+    this.send(expected==='auto'?'p':'P');
+    return true;
+  }
+  tick(now) {
+    const op=this.pending;
+    if (!op) return;
+    if (now-op.since>=4000) {this.pending=null; this.failed=true;}
+    else if (now-op.since>=1500 && !op.queried) {op.queried=true; this.send('T');}
+  }
 }
 
 // Only the USB video extension responds to T with USBVIDEO. A shared VID/PID,
@@ -132,7 +388,8 @@ export class Receiver {
     this.queried = -Infinity;
     this.attempts = 0;
     this.phase = 'identify';
-    this.tuner = new Tuner(send);
+    this.tuner = new Tuner(send, {tryVideo:true});
+    this.profiles = new Profiles(send);
     this.epoch = 0;
     this.owned = false;
     this.confirmed = false;
@@ -142,10 +399,15 @@ export class Receiver {
     this.closed = false;
   }
   get channel() { return caption(this.tuner.current); }
+  chooseProfile(goal,now) {
+    return !this.closed && this.confirmed && !this.tuner.busy && !this.tuner.trial &&
+      this.profiles.request(goal,now);
+  }
   row(now) {
     if (this.closed || this.tuner.busy) return;
     this.epoch = this.tuner.epoch;
     this.tuner.enable(true);
+    this.tuner.picture();
     this.lastRow = now;
     this.known = this.observed = this.confirmed = true;
     this.phase = 'video';
@@ -156,15 +418,28 @@ export class Receiver {
       this.known = true;
     }
     if (!this.known) return;
+    // The @ key has a different meaning or is unsupported on other builds.
+    // Only explicit C5VRX firmware fields enable named channel commands.
+    const advertised = text.match(/^C5VRX5 version=(\S+)/)?.[1] ||
+      text.match(/^STATUS channel=[RABEFL][1-8] freq=\d{4}\b.*\bfw=(\S+)/)?.[1];
+    if (advertised) {
+      const revision = advertised.match(/^\d+\.\d+\.\d+-usbvideo(\d+)(?:\+[a-z0-9.-]+)?$/i);
+      this.tuner.named = !!revision && Number(revision[1]) >= 3;
+      const version=revision ? Number(revision[1]) : 0;
+      this.profiles.identify(version,now);
+    }
     this.tuner.line(text,now);
+    if (text.startsWith('USBVIDEO')) this.profiles.observe(text,now);
     if (/^USBVIDEO on\b/.test(text)) {
       this.confirmed = true;
     } else if (/^USBVIDEO refused\b/.test(text)) {
+      this.profiles.reset();
       this.tuner.enable(false);
       this.phase = 'refused';
       this.confirmed = false;
       return;
     } else if (/^USBVIDEO off\b/.test(text)) {
+      this.profiles.reset();
       this.confirmed = false;
       // "off frames=..." can be transient during a mode change. Only use
       // the explicit depth response, and never toggle twice on a lost ACK.
@@ -183,6 +458,7 @@ export class Receiver {
       return;
     }
     if (this.tuner.ready !== this.confirmed) this.tuner.enable(this.confirmed);
+    this.profiles.tick(now);
     this.tuner.tick(now);
     if (this.epoch !== this.tuner.epoch) {
       this.lastRow = -Infinity;
@@ -201,6 +477,7 @@ export class Receiver {
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.profiles.reset();
     this.tuner.enable(false);
     if (this.owned && this.confirmed) this.send('V');
   }

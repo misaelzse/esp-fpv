@@ -25,6 +25,7 @@ function set(el, str) {
   if (el.textContent !== str) el.textContent = str;
 }
 const updateMonitor = setupMonitor();
+$('settings').addEventListener('click',render); // refresh arrival counts immediately on open
 const objects = setupObjects();
 const panels = setupRadio(render);
 const look = setupLook(() => current?.pic);
@@ -33,6 +34,7 @@ const capture = new Capture(canvas, render, () => report('capture'));
 
 const messages = {
   tuning: ['La C5 no confirmó el cambio. Revisá el canal y volvé a elegirlo.', 'The C5 did not confirm the change. Check the channel and select it again.'],
+  profile: ['La C5 no confirmó el tamaño. Esperá el próximo informe o reconectá el USB.', 'The C5 did not confirm the size. Wait for a new status report or reconnect USB.'],
   scan: ['La C5 no confirmó el final de la búsqueda. Comprobá la sintonía.', 'The C5 did not confirm the end of the scan. Check the receiver channel.'],
   failed: ['No se pudo abrir la C5. Cerrá la otra app que usa el puerto y volvé a elegirlo.', 'Could not open the C5. Close any other app using the port, then select it again.'],
   identity: ['El dispositivo seleccionado no es un puerto USB Serial/JTAG de Espressif.', 'The selected device is not an Espressif USB Serial/JTAG port.'],
@@ -50,14 +52,25 @@ function report(code) {
   render();
 }
 
-function labels(phase) {
+function labels(phase, tuner) {
+  if (tuner?.trial) return [tr('Buscando…', 'Searching…'), ''];
+  if (phase === 'noSignal') {
+    if (tuner.exhausted) return [
+      tr('No encuentro el dron', 'No drone found'),
+      tr('¿Está prendido?', 'Is it powered on?'),
+    ];
+    if (tuner.current && performance.now() < tuner.carrierUntil) return [
+      tr('Señal sin imagen', 'Signal without video'),
+      tr('La C5 recibe señal. Podés buscar otro canal.', 'The C5 has a signal. Try another channel.'),
+    ];
+  }
   switch (phase) {
     case 'identify': return [tr('Identificando la placa', 'Identifying the board'), tr('Esperando el mensaje de C5VRX. Todavía no se enviaron órdenes.', 'Waiting for the C5VRX greeting. No commands sent yet.')];
     case 'unknown': return [tr('Sin identificar', 'Not identified'), tr('No se detectó C5VRX. Comprobá el puerto y el firmware. No se envió ninguna orden.', 'C5VRX not detected. Check the port and firmware. No commands sent.')];
     case 'waiting': return [tr('C5VRX detectado', 'C5VRX detected'), tr('Comprobando la salida de video USB.', 'Checking USB video output.')];
     case 'noVideo': return [tr('Sin video USB', 'No USB video'), tr('Comprobá que la C5 tenga la versión de C5VRX con la extensión de video USB.', 'Check that the C5 runs C5VRX with the USB video extension.')];
     case 'refused': return [tr('Video no disponible', 'Video unavailable'), tr('La placa rechazó el inicio del video. Comprobá el modo de la C5 y volvé a conectarla.', 'The board refused video streaming. Check the C5 mode and reconnect.')];
-    case 'noSignal': return [tr('Esperando imagen', 'Waiting for video'), tr('Elegí un canal o tocá Buscar para recorrer las seis bandas.', 'Choose a channel or tap Scan to search all six bands.')];
+    case 'noSignal': return [tr('Esperando imagen', 'Waiting for video'), tr('Encendé el dron y buscá la imagen.', 'Turn on the drone and search for video.')];
     case 'video': return [tr('Recibiendo video', 'Receiving video'), ''];
     case 'file': return [tr('Archivo local', 'Local file'), tr('Leyendo datos guardados en este equipo.', 'Reading data from this device.')];
     case 'ended': return [tr('Fin del archivo', 'End of file'), ''];
@@ -68,18 +81,59 @@ function labels(phase) {
   }
 }
 
+function chooseProfile(goal) {
+  const s=current;
+  if (!s?.rx || capture.recording || !s.drawn || s.rx.phase!=='video') return;
+  s.rx.chooseProfile(goal,performance.now());
+  render();
+}
+$('fastVideo').onclick=()=>chooseProfile('fast');
+$('detailVideo').onclick=()=>chooseProfile('normal');
+$('autoVideo').onchange=()=>chooseProfile($('autoVideo').checked?'auto':
+  current?.rx?.profiles.mode==='normal'?'normal':'fast');
+
+function updateProfile(rx, visible) {
+  const p=rx?.profiles;
+  const available=!!(p?.supported && rx.confirmed && visible && !p.test);
+  $('quality').hidden=$('autoLabel').hidden=$('autoOption').hidden=!available;
+  if (!available) return;
+  const blocked=!!(capture.recording || p.pending || p.failed || rx.tuner.busy || rx.tuner.trial);
+  $('autoVideo').checked=p.auto;
+  $('autoVideo').disabled=blocked;
+  for (const [id,mode] of [['fastVideo','fast'],['detailVideo','normal']]) {
+    const selected=p.mode===mode;
+    $(id).setAttribute('aria-pressed',String(selected));
+    $(id).disabled=blocked || (!p.auto && selected);
+  }
+  set($('qualityHint'), p.pending ? tr('Cambiando tamaño…','Changing size…') :
+    capture.recording ? tr('Tamaño fijo al grabar','Size locked while recording') :
+    p.mode==='sharp' ? tr('320 px · En gris','320 px · Grayscale') :
+    tr('Detalle en gris','Detail in grayscale'));
+}
+
 function render() {
   const s = current;
   const live = s?.kind === 'live';
   const tuner = s?.tuner;
   if (tuner && s.epoch !== tuner.epoch) clearPicture(s);
   const phase = pending || (tuner?.scan ? 'scanning' : tuner?.target ? 'tuning' : s?.rx?.phase || s?.kind || 'idle');
-  const [title, help] = phase === 'scanning' ? [
+  const seeking = live && !!(tuner?.scan || tuner?.trial);
+  const [title, help] = seeking ? [tr('Buscando…','Searching…'),''] : phase === 'scanning' ? [
     tr('Buscando video','Scanning for video'),
     tr('48 canales en 6 bandas','48 channels across 6 bands')+' · '+Math.floor((performance.now()-tuner.scan.since)/1000)+' s',
-  ] : phase === 'tuning' ? [
+  ] : phase === 'tuning' && !tuner.trial ? [
     tr('Sintonizando ','Tuning to ')+tuner.target.id,caption(tuner.target),
-  ] : labels(phase);
+  ] : labels(phase, tuner);
+  $('stopSearch').hidden = !tuner?.trial;
+  const progress = $('searchProgress');
+  progress.hidden = !seeking;
+  if (seeking) {
+    progress.ariaLabel = title;
+    const t = tuner.trial;
+    const value = t ? 80 + 19 * (t.index + (tuner.target ? 0 : .5)) / t.order.length : tuner.scan.progress;
+    if (value) progress.value = value;
+    else progress.removeAttribute('value');
+  }
   const pic = s?.pic;
   const visible = !!s?.drawn && !tuner?.busy && (!live || phase === 'video');
   if (document.body.dataset.state !== phase) document.body.dataset.state = phase;
@@ -87,20 +141,38 @@ function render() {
   canvas.hidden = !visible;
   set($('screenTitle'), title);
   set($('help'), help);
-  set($('state'), phase === 'idle' ? tr('Desconectado', 'Disconnected') : title);
-  const source = live ? 'USB' : s?.kind === 'sample' ? tr('Simulación', 'Simulation') : s ? tr('Archivo', 'File') : tr('Sin conexión', 'Offline');
+  const checking = tuner?.trial?.order[tuner.trial.index];
+  const found = live && visible && !!tuner.confirmedRoute;
+  set($('state'), phase === 'idle' ? tr('Desconectado', 'Disconnected') :
+    checking ? tr('Probando ', 'Trying ') + checking.id :
+    found ? tr('Encontrado · ', 'Found · ') + tuner.current.id : title);
+  const testCard = !!s?.rx?.profiles.test;
+  const switching = !!s?.rx?.profiles.pending;
+  const source = live ? testCard ? tr('Prueba C5','C5 test') : 'USB' : s?.kind === 'sample' ? tr('Simulación', 'Simulation') : s ? tr('Archivo', 'File') : tr('Sin conexión', 'Offline');
   set($('source'), source);
-  set($('tuned'), caption(tuner?.current) || (tuner?.ready ? tr('Canales','Channels') : ''));
-  set($('rate'), visible && s.fps != null && phase !== 'ended' ? locale.fps(s.fps) : '');
+  $('lockTag').hidden = !found;
+  set($('tuned'), live ? (tuner?.current?.id || (tuner?.ready ? tr('Más','More') : ''))
+    : caption(tuner?.current) || (tuner?.ready ? tr('Canales','Channels') : ''));
+  set($('rate'), visible && s.fps != null && phase !== 'ended' ? (live ? '≈' : '') + locale.fps(s.fps) : '');
+  const rateTitle = live ? tr('Filas válidas por segundo divididas por la altura. Puede haber filas repetidas.',
+    'Valid rows per second divided by height. May include repeated rows.') : '';
+  if ($('rate').title!==rateTitle) $('rate').title=rateTitle;
   set($('standard'), pic?.width ? (pic.pal ? 'PAL' : 'NTSC') + ' · ' + (pic.four ? 4 : 8) + tr(' bits', '-bit') : 'PAL / NTSC');
   set($('videoMode'),pic?.width ? $('standard').textContent : '—');
   set($('dimensions'), pic?.width ? pic.width + ' × ' + pic.height : '—');
+  const showFresh=live && visible && !!pic?.height;
+  if ($('freshRows').hidden===showFresh)
+    $('freshRows').hidden=$('freshLabel').hidden=$('freshNote').hidden=!showFresh;
+  if (showFresh && $('drawer').open) {
+    const n=pic.recentRows(performance.now());
+    set($('freshRows'), n+' / '+pic.height);
+  } else if (!showFresh) set($('freshRows'),'—');
   set($('rows'), s ? String(s.decoder.good) : '—');
   set($('damaged'), s ? String(s.decoder.bad) : '—');
   $('photo').disabled = !visible;
   $('photo').ariaLabel = tr('Guardar foto PNG', 'Save PNG photo');
   $('record').hidden = !capture.supported;
-  $('record').disabled = !capture.recording && (!visible || phase === 'ended');
+  $('record').disabled = !capture.recording && (!visible || phase === 'ended' || switching);
   $('record').setAttribute('aria-pressed', String(!!capture.recording));
   const elapsed = Math.floor((performance.now() - capture.started) / 1000);
   const time = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
@@ -120,14 +192,15 @@ function render() {
     : transport.value === 'usb' ? tr('WebUSB requiere acceso a la interfaz de datos de la C5. En Android usá un cable OTG.', 'WebUSB needs access to the C5 data interface. Use an OTG cable on Android.')
     : tr('Elegí el puerto USB de la C5. Cerrá antes el monitor serie y otras apps que usen el puerto.', 'Select the C5 USB port. First close any serial monitor or app using the port.');
   set($('advice'), advice);
-  const warning = notice || tuner?.error;
+  const warning = notice || tuner?.error || (s?.rx?.profiles.failed ? 'profile' : '');
   $('notice').hidden = !warning;
   set($('notice'), warning ? tr(...messages[warning]) : '');
   if (phase === 'idle' && !serial && !usb) set($('help'), advice);
   updateMonitor(s?.file ? 'file' : s?.kind || 'idle', visible, locale.lang, !!pending, !!tuner?.ready);
   objects.update(visible, locale.lang, !s);
   $('objectExample').hidden = s?.kind !== 'sample' || s.objectExample || !!capture.recording || !!tuner?.busy;
-  panels.update(tuner,s?.kind === 'sample',locale.lang,!!capture.recording);
+  updateProfile(s?.rx,visible);
+  panels.update(testCard ? null : tuner,s?.kind === 'sample',locale.lang,!!capture.recording,switching);
   if (visible && s.preview) {
     const page = s.preview;
     s.preview = null;
@@ -137,9 +210,19 @@ function render() {
 }
 
 
+$('stopSearch').onclick = () => {
+  current?.tuner?.stopTrying();
+  render();
+};
+
 function draw(s) {
   s.paint = 0;
-  if (current !== s || !s.pic.changed) return;
+  if (current !== s) return;
+  if (!s.pic.changed) {
+    // A chroma packet may arrive in a later USB transfer than its Y row.
+    if (s.pic.chroma) look.draw(s.pic);
+    return;
+  }
   const p = s.pic;
   if (p.rgba !== s.buffer) {
     if (s.buffer) capture.stop();
@@ -148,7 +231,9 @@ function draw(s) {
     s.image = new ImageData(p.rgba, p.width, p.height);
     s.buffer = p.rgba;
   }
-  ctx.putImageData(s.image, 0, 0);
+  // All rows decoded since the last paint share one buffer. Upload the
+  // changed band now, including a partial field or a single early line.
+  ctx.putImageData(s.image, 0, 0, 0, s.firstY, p.width, s.lastY - s.firstY + 1);
   objects.frame();
   look.draw(p);
   p.changed = false;
@@ -176,6 +261,7 @@ function clearPicture(s) {
 function begin(kind) {
   notice = null;
   const s = current = {kind, file: kind === 'file', pic: new Picture(), last: performance.now(), frames: 0};
+  look.begin(kind);
   s.epoch = 0;
   if (kind === 'sample') {
     s.example = exampleTuner(performance.now());
@@ -184,19 +270,43 @@ function begin(kind) {
   s.decoder = new Stream(row => {
     if (s.tuner?.busy) return;
     if (s.tuner && s.epoch !== s.tuner.epoch) clearPicture(s);
-    s.rx?.row(performance.now());
-    s.pic.put(row);
+    s.rx?.row(s.receivedAt);
+    if (s.rx && (s.pic.width !== row.width || s.pic.height !== row.height ||
+        s.pic.pal !== row.pal || s.pic.four !== row.four)) {
+      s.last = s.receivedAt;
+      s.frames = 0;
+      s.fps = null;
+    }
+    s.pic.put(row,s.receivedAt);
     look.row(s.pic,row.y);
-    if (!s.paint) s.paint = requestAnimationFrame(() => draw(s));
-  }, text => s.rx?.line(text, performance.now()));
+    if (!s.paint) {
+      s.firstY = s.lastY = row.y;
+      s.paint = requestAnimationFrame(() => draw(s));
+    } else {
+      s.firstY = Math.min(s.firstY,row.y);
+      s.lastY = Math.max(s.lastY,row.y);
+    }
+  }, text => {
+    s.rx?.line(text, s.receivedAt);
+    // A device-side channel change can follow an old row in the same read.
+    if (s.tuner && s.epoch !== s.tuner.epoch) render();
+  }, color => {
+    if (current !== s || s.tuner?.busy || (s.tuner && s.tuner.epoch !== s.epoch)) return;
+    if (s.pic.putColor(color,s.receivedAt ?? performance.now()) && !s.paint)
+      s.paint = requestAnimationFrame(() => draw(s));
+  });
   s.tick = setInterval(() => {
     const now = performance.now();
     s.example?.tick(now);
     s.rx?.tick(now);
     if (s.drawn && s.rx && s.rx.phase !== 'video') clearPicture(s);
+    // The next animation callback already handles expiration. A timer here
+    // must not consume new rows ahead of the raw picture and its detector.
+    if (s.drawn && !s.paint && s.rx && s.pic.chroma) look.expire(s.pic,now);
     if (s.drawn && now - s.last >= 1000) {
-      s.fps = (s.pic.frames - s.frames) * 1000 / (now - s.last);
-      s.frames = s.pic.frames;
+      const count = s.rx ? s.pic.equivalents : s.pic.frames;
+      s.fps = (count - s.frames) * 1000 / (now - s.last);
+      s.frames = count;
       s.last = now;
     }
     render();
@@ -256,7 +366,7 @@ async function connect() {
   const s = begin('live');
   s.port = port;
   s.rx = new Receiver(command => {
-    port.send(command).catch(() => {
+    port.send(command, s.rx.tuner.named, s.rx.profiles.supported).catch(() => {
       if (current === s) stop('lost');
       else if (pending === 'closing') notice = 'closing';
     });
@@ -267,8 +377,12 @@ async function connect() {
     while (current === s) {
       const bytes = await port.read();
       if (current !== s) break;
-      if (bytes?.length) s.decoder.push(bytes);
-      else await new Promise(resolve => setTimeout(resolve, 12));
+      if (bytes?.length) {
+        // One arrival timestamp per read. Never await the display from the read loop.
+        s.receivedAt = performance.now();
+        s.decoder.push(bytes);
+      }
+      else await new Promise(resolve => setTimeout(resolve, 2));
     }
   } catch {
     if (current === s) stop('lost');

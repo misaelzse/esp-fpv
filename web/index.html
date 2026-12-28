@@ -122,6 +122,9 @@
                 <li data-en="Use a USB data cable. Select the C5VRX port in your browser.">Usá un cable USB de datos. Elegí la placa con C5VRX en el navegador.</li>
               </ol>
               <p id="help" hidden></p>
+              <progress id="searchProgress" max="100" hidden></progress>
+              <div id="searchSlot"></div>
+              <button id="stopSearch" type="button" hidden data-en="Stop trying">Detener intentos</button>
             </div>
             <div id="actions">
               <button class="action primary" id="connect"><svg aria-hidden="true"><use href="#plug"/></svg><span></span></button>
@@ -144,7 +147,7 @@
         </div>
         <div class="readout">
           <button class="channel" id="openChannel" aria-haspopup="dialog" aria-controls="radioDrawer" disabled>
-            <svg aria-hidden="true"><use href="#radio"/></svg><span id="tuned"></span><span id="standard"></span>
+            <svg aria-hidden="true"><use href="#radio"/></svg><span id="lockTag" hidden data-en="Found">Encontrado</span><span id="tuned"></span><span id="standard"></span>
           </button>
           <button id="signalButton" aria-haspopup="dialog" aria-controls="radioDrawer" hidden>
             <span class="signalBars" aria-hidden="true"></span><span class="level"><span id="strength">—</span><small hidden>/100</small></span>
@@ -169,6 +172,14 @@
           <button id="record" aria-pressed="false" disabled><i></i><span></span></button>
           <button id="imageButton" aria-controls="imageDrawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#imageIcon"/></svg></i><span data-en="Image">Imagen</span></button>
         </div>
+      </div>
+      <div id="quality" role="group" aria-labelledby="qualityTitle" aria-describedby="qualityHint" hidden>
+        <span class="sr" id="qualityTitle" data-en="USB picture size">Tamaño de imagen USB</span>
+        <div>
+          <button type="button" id="fastVideo" aria-pressed="false" data-en="Fast">Rápido</button>
+          <button type="button" id="detailVideo" aria-pressed="false" data-en="Detail">Detalle</button>
+        </div>
+        <span id="qualityHint" role="status"></span>
       </div>
       <div id="videoFooter">
         <button id="quickFit" aria-controls="viewfinder" aria-describedby="fitHelp">
@@ -209,8 +220,13 @@
         <dl>
           <dt data-en="Format">Formato</dt><dd id="videoMode">—</dd>
           <dt data-en="Resolution">Resolución</dt><dd id="dimensions">—</dd>
+          <dt id="freshLabel" hidden data-en="Rows in 100 ms">Filas en 100 ms</dt>
+          <dd id="freshRows" hidden>—</dd>
+          <dt id="autoLabel" hidden data-en="Automatic size">Tamaño automático</dt>
+          <dd id="autoOption" hidden><input id="autoVideo" type="checkbox" role="switch" aria-labelledby="autoLabel" autocomplete="off"></dd>
           <dt data-en="Valid rows">Filas válidas</dt><dd id="rows">—</dd><dt data-en="CRC errors">Errores de CRC</dt><dd id="damaged">—</dd>
         </dl>
+        <p id="freshNote" class="detail" hidden data-en="Distinct rows received over USB in the last 100 ms. Camera delay is unknown.">Filas distintas que llegaron por USB en los últimos 100 ms. La demora de la cámara se desconoce.</p>
         <p class="detail" data-en="Photos and clips stay on this device. Recording stops at 5 min or about 64 MiB.">Las fotos y los clips quedan en este equipo. Cada grabación dura hasta 5 min o unos 64 MiB.</p>
       </dialog>
       <dialog id="radioDrawer" aria-labelledby="radioTitle" aria-describedby="radioSource">
@@ -234,6 +250,7 @@
           <h3 data-en="Channel / MHz">Canal / MHz</h3>
           <div id="channelGrid"></div>
           <p id="tuneHint" class="radioDetail"></p>
+          <button class="action" id="newScan" data-en="Search again" hidden>Buscar de nuevo</button>
           <button class="action" id="lastScan" data-en="Last scan" hidden>Última búsqueda</button>
         </section>
         <section id="resultsView" hidden>
@@ -276,18 +293,30 @@
           <button id="objectExample" hidden data-en="Try detection on a photo">Probar detección con una foto</button>
         </div>
         <div class="palettes">
-          <button data-palette="gray" aria-pressed="true" data-en="Gray">Grises</button>
-          <button data-palette="color" aria-pressed="false" data-en="Color">Color</button>
+          <button data-palette="gray" aria-pressed="true" data-en="Original">Original</button>
+          <button data-palette="color" aria-pressed="false" data-en="Tint">Tinte</button>
           <button data-palette="night" aria-pressed="false" data-en="Night">Noche</button>
         </div>
         <p id="colorNote" class="radioDetail" hidden data-en="Colors represent brightness. They do not measure temperature.">El color representa el brillo. No mide temperatura.</p>
+        <section id="signalColors" hidden>
+          <div class="setting">
+            <label for="trueColor" data-en="Signal color">Color de la señal</label>
+            <input id="trueColor" type="checkbox" role="switch" autocomplete="off" disabled>
+          </div>
+          <p class="radioDetail" id="grayOnly" data-en="Receiving brightness only. Color needs a compatible firmware and a stable signal.">Llega solo el brillo. Para ver color se necesita firmware compatible y una señal estable.</p>
+          <div id="saturationLine" class="adjust" hidden>
+            <label for="saturation" data-en="Saturation">Saturación</label><output for="saturation" id="saturationValue">100%</output>
+            <input type="range" id="saturation" min="0" max="150" step="5" value="100">
+          </div>
+        </section>
         <div class="setting">
           <label for="autoContrast" data-en="Auto contrast">Contraste automático</label>
           <input id="autoContrast" type="checkbox" role="switch">
         </div>
         <div class="setting">
-          <label for="denoise" data-en="Reduce noise">Reducir ruido</label>
-          <input id="denoise" type="checkbox" role="switch">
+          <label for="denoise" data-en="Smooth">Suavizar</label>
+          <input id="denoise" type="checkbox" role="switch" aria-describedby="smoothHint" autocomplete="off">
+          <span id="smoothHint" class="sr" data-en="Reduce speckles and flicker, with gentle contrast correction.">Reduce puntos y parpadeos, con un ajuste suave del contraste.</span>
         </div>
         <div class="adjust">
           <label for="brightness" data-en="Brightness">Brillo</label><output for="brightness" id="brightnessValue">100%</output>

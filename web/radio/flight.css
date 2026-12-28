@@ -297,3 +297,17 @@ body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadg
   [data-picture] #flightPanel[data-driving] #flightHorizon {width:84px; padding-inline:4px}
   [data-picture] #flightPanel[open][data-driving] {--hud-size:min(28vw,33dvh)}
 }
+
+/* On the no-picture screen, the three tuning controls occupy the top row. */
+@media (max-width: 550px), (max-width: 720px) and (min-height: 540px) {
+  [data-radio]:not([data-picture]) #flightBadge {
+    top: auto;
+    bottom: calc(var(--safe-bottom) + 60px);
+  }
+}
+@media (max-width: 550px) and (max-height: 475px) {
+  [data-radio]:not([data-picture]) #flightBadge {
+    left: var(--safe-left); top: calc(var(--safe-top) + 50px); bottom: auto; transform: none;
+    max-width: calc(50vw - 92px);
+  }
+}

@@ -76,13 +76,43 @@ function finderTone(dialog, level) {
 
 export function setupRadio(render) {
   const dialog = $('radioDrawer');
-  let radio, band, view, language, demo, recording, previousResults, lastChannel;
+  let radio, band, view, language, demo, recording, previousResults, lastChannel, switching;
   const tr = (es,en) => language === 'en' ? en : es;
   const bars = meter($('signalButton').querySelector('.signalBars'),4);
   const scale = meter($('meter'),25);
   const stopTone = finderTone(dialog, () => radio?.reading(performance.now())?.value);
   const read = () => radio?.reading(performance.now());
-  const canOpen = () => radio?.ready && !radio.busy;
+  const canOpen = () => radio?.ready && !radio.busy && !switching;
+  const searchButton = $('scanButton');
+  const moreButton = $('channelButton');
+  const hasPicture = () => document.body.hasAttribute('data-picture');
+  const nextAvailable = () => !demo && hasPicture() && radio?.hasNext;
+  function paintSearch(active, enabled) {
+    const live = active && !demo;
+    const searching = !!(live && (radio.scan || radio.trial));
+    const center = live && !hasPicture();
+    const slot = $(center ? 'searchSlot' : 'leftRail');
+    if (searchButton.parentNode !== slot) {
+      if (center) slot.append(searchButton);
+      else moreButton.after(searchButton);
+    }
+    const label = nextAvailable() ? tr('Probar otro','Try next') :
+      live && (radio.exhausted || radio.confirmedRoute || radio.error) ? tr('Buscar de nuevo','Search again') :
+      live ? tr('Buscar mi dron','Find my drone') : tr('Buscar','Scan');
+    const text = searchButton.querySelector('span');
+    if (text.textContent !== label) text.textContent = label;
+    searchButton.title = recording ? tr('Pará la grabación antes de buscar.', 'Stop recording before searching.') : label;
+    searchButton.hidden = !active || searching;
+    searchButton.disabled = !enabled || recording || searching;
+    $('newScan').hidden = !live;
+    $('newScan').disabled = !enabled || recording;
+    const more = live ? tr('Más','More') : tr('Canales','Channels');
+    const caption = moreButton.querySelector('span');
+    if (caption.textContent !== more) caption.textContent = more;
+    moreButton.title = live ? tr('Más · Canales y favoritos','More · Channels and favorites') : more;
+    $('findButton').hidden = !active || live;
+    document.body.toggleAttribute('data-searching',searching);
+  }
 
   const tabs = [...bands].map(id => button(id, () => {
     band = id;
@@ -221,6 +251,7 @@ export function setupRadio(render) {
 
   function show(page) {
     if (!canOpen() || (page === 'results' && !radio.results)) return;
+    if (!demo) radio.stopTrying();
     if (view === 'finder' && view !== page) stopTone();
     view = page;
     dialog.dataset.view = page;
@@ -250,8 +281,15 @@ export function setupRadio(render) {
   $('openChannel').onclick = $('channelButton').onclick = $('allChannels').onclick = () => show('channels');
   $('findButton').onclick = $('signalButton').onclick = () => show('finder');
   $('lastScan').onclick = () => show('results');
-  $('scanButton').onclick = () => {
-    if (canOpen() && !recording && radio.search(performance.now())) render();
+  function search(next) {
+    if (!canOpen() || recording || radio.trial) return;
+    dismiss();
+    const now = performance.now();
+    if (next ? radio.tryNext(now) : radio.search(now)) render();
+  }
+  searchButton.onclick = () => search(nextAvailable());
+  $('newScan').onclick = () => {
+    if (!demo) search(false);
   };
   $('closeRadio').onclick = dismiss;
   dialog.oncancel = stopTone;
@@ -262,7 +300,8 @@ export function setupRadio(render) {
     if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dismiss();
   };
 
-  function update(tuner, sample, lang, capturing) {
+  function update(tuner, sample, lang, capturing, changingSize=false) {
+    switching=changingSize;
     if (radio !== tuner) {
       dismiss();
       previousResults = null;
@@ -276,10 +315,11 @@ export function setupRadio(render) {
     const active = !!radio?.ready;
     const enabled = !!canOpen();
     if (!enabled && dialog.open) dismiss();
-    for (const id of ['channelButton','scanButton','findButton','signalButton']) {
+    for (const id of ['channelButton','findButton','signalButton']) {
       $(id).hidden = !active;
-      $(id).disabled = !enabled || (id === 'scanButton' && recording);
+      $(id).disabled = !enabled;
     }
+    paintSearch(active,enabled);
     $('openChannel').disabled = !enabled;
     if (!active) return;
     const reading = read();
@@ -293,8 +333,6 @@ export function setupRadio(render) {
       $('closeRadio').title = tr('Cerrar panel','Close panel');
       $('closeRadio').setAttribute('aria-label',$('closeRadio').title);
       $('openChannel').title = tr('Elegir canal','Choose channel');
-      $('scanButton').title = recording ? tr('Pará la grabación antes de buscar.', 'Stop recording before scanning.')
-        : tr('Buscar en 48 canales y sintonizar la mejor señal', 'Scan 48 channels and tune to the best signal');
       if (dialog.open) setTitle();
       if (dialog.open && view === 'channels') paintGrid();
       if (dialog.open && view === 'results') paintResults();
@@ -302,7 +340,8 @@ export function setupRadio(render) {
     if (dialog.open) liveDetails();
     if (radio.results !== previousResults) {
       previousResults = radio.results;
-      if (previousResults && !document.querySelector('dialog[open]')) show('results');
+      // Keep live reception visible. Results remain available under Channels.
+      if (demo && previousResults && !document.querySelector('dialog[open]')) show('results');
     }
   }
   return {update, show};

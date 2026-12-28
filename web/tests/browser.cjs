@@ -452,6 +452,11 @@ async function run(which, url) {
     await mode('cancel'); await click('connect'); await phase('idle');
     assert.equal(await state('opened'),0);
     await mode('unknown'); await click('connect'); await phase('identify');
+    assert(await page.locator('.hud .readout').isHidden());
+    const originalSize=page.viewportSize();
+    for (const [width,height] of [[320,568],[568,320],[390,844]]) await fit(width,height);
+    await shot('identify');
+    await page.setViewportSize(originalSize);
     assert.equal(await page.locator('#sample').isEnabled(),false);
     await click('connect'); await phase('idle');
     assert.deepEqual(await state('commands'),[]);
@@ -460,7 +465,9 @@ async function run(which, url) {
     await page.waitForSelector('#picture:visible');
     assert.deepEqual(await state('commands'),['T','V']);
     assert.equal((await state('settings')).baudRate,115200);
-    assert.equal(await field('tuned'),'R5 · 5806 MHz');
+    assert.equal(await field('tuned'),'R5');
+    assert.equal(await page.locator('#channelButton span').textContent(),'Más');
+    assert(await page.locator('#findButton').isHidden());
     assert.equal(await field('source'),'USB');
     await require('./with-video.cjs')(page,shot,'c3');
     assert.deepEqual(await state('commands'),['T','V']);
@@ -469,7 +476,8 @@ async function run(which, url) {
     const opens = await state('opened');
     await page.click('#language [lang=en]');
     assert.equal(await field('state'),'Receiving video');
-    assert.equal(await field('tuned'),'R5 · 5806 MHz');
+    assert.equal(await field('tuned'),'R5');
+    assert.equal(await page.locator('#channelButton span').textContent(),'More');
     assert.equal(await page.locator('#connect').getAttribute('title'),'Disconnect');
     await page.click('#language [lang=es]');
     assert.equal(await field('state'),'Recibiendo video');
@@ -554,7 +562,7 @@ async function run(which, url) {
         await page.locator('#channelGrid button').nth(5).click();
       }
       else await page.locator('#favoriteList [data-channel=A6]').click();
-      await page.waitForFunction(()=>document.querySelector('#tuned').textContent==='A6 · 5765 MHz');
+      await page.waitForFunction(()=>document.querySelector('#tuned').textContent==='A6');
       if (transport === 'serial') {
         await page.waitForSelector('#strength[data-estimated]');
         assert.equal(await field('strength'),'17');
@@ -569,8 +577,17 @@ async function run(which, url) {
       await phase('noSignal');
       assert(await page.locator('#scanButton').isEnabled());
       await click('scanButton');
+      await page.waitForSelector('#stopSearch:visible');
+      assert(await page.locator('#radioDrawer').isHidden());
+      assert.equal(await field('screenTitle'),'Buscando…');
+      assert(await page.locator('#searchProgress').isVisible());
+      assert.equal(await field('tuned'),'R4');
+      assert(await page.locator('#tuned').isHidden());
+      assert.equal(await field('state'),'Probando R4');
+      await click('channelButton');
+      await page.waitForSelector('#stopSearch',{state:'hidden'});
+      await click('lastScan');
       await page.waitForSelector('#resultsView:visible');
-      assert.equal(await field('tuned'),'R4 · 5769 MHz');
       assert.equal(await page.locator('#results button').count(),2);
       await click('closeRadio');
       await page.evaluate(()=>testPort.resume());

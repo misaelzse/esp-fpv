@@ -684,7 +684,7 @@ input[role="switch"]:checked::before { margin-left: 20px; background: var(--on-c
   #screen:has(dialog[open]) .dock { visibility: hidden; }
 }
 
-#processed { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#processed { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: auto; }
 .palettes { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; margin-bottom: 10px; }
 .palettes button { min-height: 56px; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; }
 .palettes button::before { content: ""; width: 60%; height: 10px; border-radius: 3px; background: linear-gradient(90deg,#30343b,#fff); }
@@ -996,4 +996,101 @@ body:not([data-picture]) #detectionLayer, [data-quiet] #detectionLayer { display
 }
 @media (max-width:418px) and (max-height:375px) {
   [data-picture] .rail { top: calc(50% + 22px); gap: 7px; }
+}
+
+/* Reserve a touch target for ending the automatic channel checks. */
+#stopSearch {
+  min-height: 44px;
+  margin-top: 14px;
+  background: var(--button);
+  color: var(--control);
+  padding: 8px 18px;
+  font-size: 15px;
+  font-weight: 650;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+}
+[data-radio] #blank:has(#stopSearch:not([hidden])) #receiverState { display: none; }
+@media (max-width: 550px), (max-width: 720px) and (min-height: 540px) {
+  [data-radio]:not([data-picture]) #leftRail { top: calc(var(--safe-top) + 96px); }
+  body[data-radio]:not([data-picture]) #stage { padding-top: 178px; padding-bottom: 126px; }
+  [data-radio] h1 { font-size: clamp(20px, 5.8vw, 25px); margin-top: 6px; }
+}
+@media (max-height: 460px) {
+  [data-radio] #receiverState { display: none; }
+  [data-radio] h1 { font-size: 21px; margin-top: 2px; }
+  #stopSearch { margin-top: 6px; }
+}
+@media (min-width: 551px) and (max-height: 350px) {
+  [data-radio] #blank:has(#stopSearch:not([hidden])) { transform: translateY(14px); }
+}
+
+/* Before identification the tune/format readout only contains a placeholder.
+   Keep the USB and disconnect controls, leaving the device header free. */
+body[data-input="live"]:not([data-picture]) .readout,
+[data-searching] :is(#help,#receiverState) { display: none; }
+body[data-input="live"]:not([data-picture]) .hud { grid-template-columns: 1fr auto; }
+#searchSlot:empty,#searchSlot:has([hidden]) { display: none; }
+#searchSlot #scanButton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 54px; padding: 12px 24px; margin-top: 20px; border-radius: 16px;
+  font-size: 18px; font-weight: 680; color: var(--on-control); background: var(--control);
+}
+#searchSlot i { display: inline-flex; }
+#searchProgress { accent-color: var(--control); width: min(260px,90%); height: 12px; margin: 9px 0 0; }
+#lockTag { font-size: 13px; font-weight: 550; color: var(--control); }
+#newScan { margin-top: 16px; }
+body[data-input="live"][data-picture] #scanButton span {
+  white-space: normal; line-height: 1.14; max-width: 7em; text-align: center; text-wrap: balance;
+}
+@media (max-width:359px), (min-width:551px) and (max-width:815px) and (max-height:539px) {
+  #lockTag { display: none; }
+}
+@media (max-width:550px) {
+  body[data-input="live"][data-radio]:not([data-picture]) #stage { padding-top: 132px; padding-bottom: 104px; }
+  #searchSlot #scanButton { font-size: 16px; margin-top: 14px; min-height: 48px; }
+}
+@media (max-height:460px) {
+  #searchSlot #scanButton { margin-top: 10px; min-height: 44px; font-size: 16px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #searchProgress:indeterminate { appearance: none; border-radius: 9px; background: var(--button); }
+  #searchProgress:indeterminate::-webkit-progress-bar { background: var(--button); border-radius: 9px; }
+}
+
+/* USB frame size. Reserve the sides for picture controls and the radio. */
+#quality {
+  position: absolute; z-index: 2; left: 50%; transform: translateX(-50%);
+  bottom: var(--safe-bottom); display: grid; justify-items: center; gap: 3px;
+}
+#quality > div {
+  display: flex; padding: 3px; border-radius: 28px;
+  background: #07111aeb; border: 1px solid #ffffff35;
+}
+#quality button {
+  min-width: 86px; min-height: 44px; padding-inline: 13px; border-radius: 22px;
+  font-size: 14px; font-weight: 660;
+}
+#quality [aria-pressed="true"] { color: var(--on-control); background: var(--control); opacity: 1; }
+#qualityHint {
+  background: #070d14dc; color: #f7fafc; border-radius: 10px; padding: 2px 8px;
+  white-space: nowrap; font-size: 12px; font-weight: 570;
+}
+#autoOption { display: flex; justify-content: end; align-items: center; min-height: 44px; }
+#autoLabel { align-self: center; }
+[data-quiet] #quality, #screen:has(dialog[open]) #quality { visibility: hidden; }
+@media (max-width:550px), (max-width:720px) and (min-height:540px) {
+  #quality { top: calc(var(--safe-top) + 151px); bottom: auto; }
+}
+@media (max-width:720px) and (max-height:640px) {
+  #quality button { min-width: 75px; padding-inline: 10px; font-size: 13px; }
+}
+@media (max-width:550px) and (min-height:476px) and (max-height:730px) {
+  [data-picture] #screen:has(#quality:not([hidden])) #flightBadge {
+    left: var(--safe-left); transform: none; max-width: calc(100vw - 218px); top: calc(var(--safe-top) + 103px);
+  }
+  #quality { right: var(--safe-right); top: calc(var(--safe-top) + 100px); left: auto; transform: none; }
+}
+@media (max-height:475px) and (max-width:550px) {
+  #quality { top: auto; bottom: calc(var(--safe-bottom) + 46px); }
 }

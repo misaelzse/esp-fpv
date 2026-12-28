@@ -4,7 +4,7 @@
 
 ## Español
 
-**Para banco.** El video por la C5 llega en escala de grises y con retardo. No lo uses para volar. No hace falta una APK para este visor.
+**Para banco.** El video por la C5 tiene retardo. Con una señal compatible también puede llegar color. No lo uses para volar. No hace falta una APK para este visor.
 
 ### Abrir
 
@@ -32,21 +32,38 @@ Tocá **EN** o **ES** en la barra superior para cambiar de idioma sin interrumpi
 
 El visor abre en español la primera vez. Si el navegador permite guardar preferencias, recuerda tu elección en ese navegador. Los enlaces en [español](http://127.0.0.1:8785/?lang=es) e [inglés](http://127.0.0.1:8785/?lang=en) abren ese idioma para la visita. La preferencia sólo cambia si tocás uno de los dos idiomas en Ajustes.
 
-### Canales, Buscar y Localizar
+### Buscar la imagen del dron
 
 En la Mac podés [abrir el selector con la simulación](http://127.0.0.1:8785/?lang=es&demo=channels). En el paquete portátil, elegí **Probar sin placa** y tocá **Canales**. La simulación muestra una carta de ajuste y dos resultados de ejemplo. Funciona sin USB.
 
-Con una C5 identificada y el video USB habilitado, los tres botones aparecen aunque todavía no haya imagen. Con video se superponen al borde izquierdo de la imagen en ambas orientaciones. Si se ocultaron, tocá la imagen. Los archivos y la capturadora UVC sólo permiten ajustar la imagen. La capturadora recibe el canal que elijas en el receptor externo.
+1. Con la C5 conectada, tocá **Buscar mi dron**. El visor pausa el video y muestra el progreso del barrido. Esperá la imagen. La señal por sí sola no identifica a tu dron.
+2. Si la primera imagen se ve mal, **Probar otro** pasa al siguiente candidato disponible. Si se agotan los intentos, tocá **Buscar de nuevo**.
+3. **Más** abre los favoritos, las seis bandas y **Última búsqueda**. También podés tocar el nombre del canal con la imagen visible. La C5 puede conservar la sintonía al reiniciarse. La capturadora UVC usa el canal de su receptor externo.
+4. Las barras de señal abren **Localizar mi dron**. El valor va de 0 a 100. **≈** marca una estimación basada en la ganancia y **—** indica que faltan datos recientes. El tono opcional cambia de ritmo y altura según la intensidad. No mide distancia ni dirección.
 
-1. **Canales** también se abre tocando la frecuencia de arriba. Elegí una de las bandas R, A, B, E, F o L para ver sus ocho canales. Mirar otra banda deja la C5 en el canal actual. Al tocar un canal, el receptor avanza por pasos y confirma cada cambio. La C5 puede guardar la sintonía al reiniciarse.
-2. **Buscar** inicia un barrido de los 48 canales y pausa la imagen. El firmware sintoniza la mejor señal de video que confirma. Si no la encuentra, conserva el canal de partida. Tocá un resultado para sintonizarlo o volvé a **Canales → Última búsqueda**. El indicador de calidad corresponde al barrido y la señal no identifica al emisor.
-3. **Localizar** también se abre desde las barras de señal. Usalo con tu emisor encendido y sintonizado. Un valor más alto en la escala de 0 a 100 indica mayor señal. El símbolo **≈** identifica una estimación a partir de la ganancia del receptor. Sin datos recientes aparece **—**. Si activás **Tono de señal**, los pulsos suben de tono y se aceleran con la intensidad. El tono se silencia sin datos recientes, al cerrar el panel o al ocultar la pestaña. Este indicador no mide dirección ni distancia.
+### Velocidad y color
+
+| Control | Qué cambia |
+| --- | --- |
+| **Rápido** | 160 × 120 en NTSC o 160 × 144 en PAL. Es el punto de partida para ver movimiento. En usbvideo14, el color de la señal requiere NTSC, 4 bits y una referencia de color estable. |
+| **Detalle** | 240 × 180 en NTSC o 240 × 216 en PAL. Envía más píxeles en gris y puede bajar la fluidez. |
+| **Ajustes → Tamaño automático** | Devuelve a la placa la elección del tamaño. El visor necesita una versión compatible y su informe de formato para mostrar estos controles. |
+| **Imagen → Color de la señal** | Permite ver los tonos recibidos y ajustar la saturación. La imagen vuelve a gris si se pierden los datos de color. |
+| **Imagen → Suavizar** | Reduce el ruido y el parpadeo. Se activa al comenzar la recepción en vivo. Podés apagarlo para comparar. |
+
+El tamaño afecta a la sesión USB. El cambio requiere que la C5 confirme cada paso. La cámara y la placa pueden entregar partes del cuadro en momentos distintos. El valor **≈ fps** expresa cuántas filas de brillo llegan por segundo divididas por la altura. Una pantalla con 30 cuadros equivalentes por segundo puede seguir teniendo filas antiguas.
+
+**Foto**, **Grabar** y la detección usan el brillo original de la C5, en gris y sin filtros. La capturadora conserva el color de su propia fuente. Terminá de grabar antes de cambiar de resolución.
+
+En **Ajustes → Datos de video**, **Filas en 100 ms** cuenta las posiciones distintas actualizadas por USB durante los últimos 100 ms. Por ejemplo, 120 / 120 indica que todas las filas recibieron datos recientes, aunque pertenezcan a cuadros diferentes. Si baja mientras el contador de filas válidas sigue subiendo, parte de la imagen queda atrasada. El cálculo se actualiza cuatro veces por segundo mientras el panel está abierto. La demora anterior a la recepción USB queda fuera de esa medición.
+
+El color se calcula a partir de muestras independientes de brillo y color. Se respetan los píxeles blancos y negros del texto superpuesto antes de aplicar contraste. Con **Suavizar** activo, los cambios de brillo y los bordes de color anchos entran enseguida. Un cambio aislado de color con brillo constante puede necesitar una segunda muestra. Las zonas que pierden color vuelven a gris al caducar las muestras, incluso si otra parte de la imagen sigue recibiendo color.
 
 Terminá la grabación antes de cambiar de canal o buscar. Si se pierde una confirmación, el visor pide el estado y cancela el cambio si la C5 sigue sin contestar. Una búsqueda sin respuesta termina en el visor al cabo de 30 segundos. La **×** del visor cierra la entrada USB, pero la placa puede seguir un barrido ya iniciado.
 
 ### Favoritos
 
-Abrí **Canales** y tocá la estrella para guardar el canal que figura arriba. Aunque estés mirando otra banda, la estrella guarda la última sintonía confirmada. Para quitarlo, volvé a tocar la estrella cuando esté sintonizado. Guardar o quitar un canal deja la sintonía intacta. Para cambiarla, tocá una tarjeta de **Favoritos**. Si hay muchas, deslizá la fila.
+Abrí **Más** en vivo o **Canales** en la simulación y tocá la estrella para guardar el canal que figura arriba. Aunque estés mirando otra banda, la estrella guarda la última sintonía confirmada. Para quitarlo, volvé a tocar la estrella cuando esté sintonizado. Guardar o quitar un canal deja la sintonía intacta. Para cambiarla, tocá una tarjeta de **Favoritos**. Si hay muchas, deslizá la fila.
 
 La lista usa el nombre completo del canal. R7 y F8 siguen siendo dos opciones, aunque ambos usan 5880 MHz. Podés prepararla en **Probar sin placa**. La simulación y la C5 comparten la lista en el mismo visor y navegador. Si el navegador bloquea el almacenamiento local, la lista se conserva sólo hasta cerrar o recargar la página.
 
@@ -66,7 +83,7 @@ Los controles usan ámbar. Con la paleta inicial, el punto cian indica que llega
 
 - Cuando hay espacio en las bandas negras, los controles se ubican ahí para dejar la imagen despejada. Al llenar la pantalla vuelven a los laterales del video.
 - Tocá el centro para ocultar o mostrar los controles y los recuadros. Esc vuelve a mostrarlos. La fuente y el aviso de uso en banco quedan visibles.
-- Con la C5 o la simulación, tocá **Llenar** abajo a la derecha y **Ver todo** para volver al cuadro completo. En **Imagen** también podés activar **Llenar** y **Guías**. **Guías** divide la imagen en tercios. **Llenar** recorta los bordes para ocupar la pantalla sin estirar la imagen. **Imagen** permite cambiar el brillo y el contraste, y pasar a escala de grises en la capturadora. Para video de la C5 podés elegir **Grises**, **Color** o **Noche**, usar contraste automático y reducir ruido. **Color** representa brillo y no mide temperatura. **Restablecer vista** deshace los ajustes de imagen, las guías y el recorte. Se conserva la imagen original en fotos y grabaciones.
+- Con la C5 o la simulación, tocá **Llenar** abajo a la derecha y **Ver todo** para volver al cuadro completo. En **Imagen** también podés activar **Llenar** y **Guías**. **Guías** divide la imagen en tercios. **Llenar** recorta los bordes para ocupar la pantalla sin estirar la imagen. **Imagen** permite cambiar el brillo y el contraste, y pasar a escala de grises en la capturadora. Para video de la C5 podés elegir **Original**, **Tinte** o **Noche**, usar contraste automático y reducir ruido. **Tinte** representa el brillo con una paleta artificial. No mide temperatura. **Restablecer vista** deshace los ajustes de imagen, las guías y el recorte. Se conserva la imagen original en fotos y grabaciones.
 - **Foto**, **Grabar** e **Imagen** flotan sobre el borde derecho del video en ambas orientaciones. Con poco espacio se muestran los iconos solos. El icono de las cuatro esquinas abre la pantalla completa si el navegador lo admite. La **×** de arriba a la izquierda cierra la entrada actual y permite elegir otra.
 
 ### Elegir la fuente
@@ -90,7 +107,7 @@ Al conectar, el visor conserva el canal y la profundidad de píxel de la C5. **F
 
 ## English
 
-Use the viewer on a bench. C5 USB video is delayed and monochrome. Do not use it to fly.
+Use the viewer on a bench. C5 USB video has latency. Compatible receivers can also send color. Do not use it to fly.
 
 Open the portable `index.html` in desktop Chrome. Keep `capturadora.html` beside it. If the browser restricts devices for local files, run `node web/server.mjs` from the source tree and [open the local viewer in English](http://127.0.0.1:8785/?lang=en). The server only serves static files on IPv4 loopback. It never opens USB or receives video. The page and camera use browser APIs and require a secure context.
 
@@ -114,19 +131,36 @@ Open **Viewer settings → Language** and choose **English** or **Español**. Th
 
 The first visit defaults to Spanish. The viewer remembers your choice in this browser when local storage is available. Direct links in [English](http://127.0.0.1:8785/?lang=en) and [Spanish](http://127.0.0.1:8785/?lang=es) set the language for that visit. Only the buttons in Settings change your saved preference.
 
-### Channels, Scan and Find
+### Find the drone picture
 
-[Open the simulated channel selector](http://127.0.0.1:8785/?lang=en&demo=channels) or choose **Try without a board → Channels**. The example uses a test card and two simulated results without opening USB. With a confirmed C5 USB video session, these controls remain available while waiting for video. During playback they float on the left edge of the picture in either orientation. They are unavailable for recordings and UVC capture cards. Use the external receiver to tune a UVC source.
+1. Connect the C5 and tap **Find my drone**. The viewer pauses the picture and shows progress while the receiver searches. Wait for video. Signal strength alone cannot identify a transmitter.
+2. If the picture looks wrong, **Try next** switches to the next candidate when available. Use **Search again** after the last attempt.
+3. **More** opens favorites, six bands and **Last scan**. With a picture, tapping the channel name also works. The C5 can remember a manual channel change across restarts. A UVC capture card uses its external receiver.
+4. Tap the signal bars to open **Find my drone** with the optional signal tone. The level runs from 0 to 100. **≈** marks a gain estimate and **—** marks missing data. The tone indicates signal strength. It cannot measure direction or range.
 
-1. **Channels** opens from the channel readout as well. Browse the R, A, B, E, F and L bands without changing the receiver. Each has eight channels. Tap a frequency to tune. The C5 can remember changes across restarts.
-2. **Scan** pauses video while the C5 checks the 48 channels. The receiver tunes to the best confirmed signal or keeps the previous channel if none is confirmed. Select an entry to tune, or reopen **Channels → Last scan** later. Quality scores describe the last scan. They cannot identify the transmitter.
-3. **Find** also opens from the signal bars. Tune to your own video transmitter. The optional **Signal tone** rises in pitch and speeds up as the signal gets stronger. It stops when measurements expire, the panel closes or the tab becomes hidden. It provides no bearing or distance.
+[Open the simulated channel selector](http://127.0.0.1:8785/?lang=en&demo=channels) or use **Try without a board → Channels**. The local example displays two simulated results without opening USB.
+
+### Speed and color
+
+| Control | Effect |
+| --- | --- |
+| **Fast** | 160 × 120 NTSC or 160 × 144 PAL. Start here for motion. On usbvideo14, signal color needs NTSC, 4-bit output and a stable color burst. |
+| **Detail** | 240 × 180 NTSC or 240 × 216 PAL. More pixels in gray, potentially slower. |
+| **Settings → Automatic size** | Return size selection to the receiver. A compatible version and a format report enable the size controls. |
+| **Image → Signal color** | Display received colors and adjust saturation. Missing chroma falls back to gray. |
+| **Image → Smooth** | Reduce line noise and color flicker. Enabled when live reception starts. Toggle to compare. |
+
+Size selection affects the USB session. The receiver confirms each step. The **≈ fps** figure divides incoming luma rows per second by picture height. Rows may repeat or come from different fields. **Photo**, **Record** and detection use the original unfiltered grayscale picture from the C5. A capture card retains its own source colors. Stop recording before changing resolution.
+
+Open **Settings → Video details** to check **Rows in 100 ms**. This counts distinct row positions refreshed over USB in the last 100 ms. A reading of 120 / 120 means all rows received data recently, even if the updates belong to different fields. A falling value alongside rising valid row counts indicates stale parts of the picture. The panel samples four times per second while open. Delay before USB reception is outside this measurement.
+
+The display combines separate luma and chroma samples. Black and white overlay pixels are protected using their original brightness before contrast adjustments. With smoothing enabled, moving luma edges and wide color changes take effect immediately. An isolated color change at constant brightness may need a second sample. Regions with expired chroma revert to gray even while other regions still receive color.
 
 Stop recording before tuning or scanning. If an acknowledgement is missing, the viewer requests status and stops stepping if the C5 stays silent. It stops waiting for scan results after 30 seconds. Closing USB does not cancel a scan running on the board.
 
 ### Favorites
 
-Open **Channels** and tap the star to save the confirmed channel shown at the top. Browsing a different band leaves the selection unchanged. Tap the star again on that channel to remove it. Only tapping a channel card tunes the receiver. Swipe the favorites row for more entries.
+Open **More** in live view or **Channels** in the example and tap the star to save the confirmed channel shown at the top. Browsing a different band leaves the selection unchanged. Tap the star again on that channel to remove it. Only tapping a channel card tunes the receiver. Swipe the favorites row for more entries.
 
 R7 and F8 remain separate entries even though both use 5880 MHz. You can prepare the list with **Try without a board**. The simulation and the C5 share the list in the same viewer and browser. When storage is blocked, the list lasts until you close or reload the page.
 
@@ -140,7 +174,7 @@ Detection runs locally on demand. The viewer samples up to four original frames 
 
 ### Display and capture
 
-Tap the center to hide or show controls and detection boxes, or press Esc to bring them back. The source and bench warning stay visible. With a C5 or the simulation, choose **Fill** at the bottom right, then **Fit** to see the whole picture again. The **Image** menu also includes **Grid** and **Fill**. **Grid** shows thirds. **Fill** crops the edges to fit the screen without stretching. **Image** adjusts brightness, contrast and, on a capture card, grayscale. C5 pictures also support **Gray**, **Color**, **Night**, automatic contrast and noise reduction. The color scale represents brightness only. **Reset display** clears these changes, the grid and the crop. Photos and recordings keep the original picture.
+Tap the center to hide or show controls and detection boxes, or press Esc to bring them back. The source and bench warning stay visible. With a C5 or the simulation, choose **Fill** at the bottom right, then **Fit** to see the whole picture again. The **Image** menu also includes **Grid** and **Fill**. **Grid** shows thirds. **Fill** crops the edges to fit the screen without stretching. **Image** adjusts brightness, contrast and, on a capture card, grayscale. C5 pictures also support **Original**, **Tint**, **Night**, automatic contrast and noise reduction. **Tint** maps brightness to artificial colors. **Reset display** clears these changes, the grid and the crop. Photos and recordings keep the original picture.
 
 **Photo**, **Record** and **Image** float on the right edge of the picture in both orientations. Compact displays use icons only. The four-corner icon enters fullscreen on supported browsers. Use the **×** at the top left to close the current source before choosing another.
 
@@ -168,9 +202,13 @@ Browser interfaces are documented in [Web Serial](https://developer.chrome.com/d
 
 The C5 page filters native Espressif USB Serial/JTAG devices by 303a:1001 and waits for a known C5VRX greeting or valid row. It asks for status with `T`. Only a positive `USBVIDEO off depth=…` response after a status request permits one `V` to start. On an orderly disconnect it requests stop only for a stream that this page started and the receiver confirmed. Opening the viewer leaves the tuning unchanged. It preserves bit depth, firmware and modem control lines. Unplugging a cable or closing a tab may prevent a final stop command.
 
-The [channel table](https://github.com/Twotoz/C5VRX/blob/e8f1469c53659db68589fdc4f10cc14ff97ebf9f/main/rf.c) and [receiver controls](https://github.com/Twotoz/C5VRX/blob/e8f1469c53659db68589fdc4f10cc14ff97ebf9f/main/control.c) define the tuning protocol. After the USB video extension is confirmed, the viewer sends lowercase `b` for the next band or `c` for the next channel only on a user selection. Each step needs a matching channel and frequency before the next. After two seconds without confirmation it asks for status with `T` and stops after five seconds. **Scan** sends one lowercase `s`. The results group peaks less than 10 MHz apart, reject offsets beyond 3 MHz and show quality on a 0–100 scale. **Find** uses recent `signal` reports. A fallback estimate from gain is labelled separately. The finder does not request microphone access.
+The [channel table](https://github.com/Twotoz/C5VRX/blob/e8f1469c53659db68589fdc4f10cc14ff97ebf9f/main/rf.c) and [receiver controls](https://github.com/Twotoz/C5VRX/blob/e8f1469c53659db68589fdc4f10cc14ff97ebf9f/main/control.c) define the tuning protocol. After a user requests a scan, the page sends one lowercase `s`. The C5 selects a finalist. The viewer waits for CRC-checked image data for up to two seconds per choice, tries at most three additional frequencies and stops on a picture. The advanced list groups peaks less than 10 MHz apart. Actual trial tuning removes only exact frequency duplicates. Candidate validation includes the channel name, frequency, video confidence and offset. Repeated standard reports and steady scores improve ranking.
 
-The receiver sends 4- or 8-bit grayscale pixels with a CRC for each row. The viewer shows the current channel only if the device reports it. Its frame rate measures complete frames received per second. Incomplete frames can still update the visible rows. For C5 video the display uses 4:3 and the capture retains the original pixel dimensions. UVC video keeps its native aspect ratio.
+On local usbvideo3+ revisions the viewer can send a named channel such as `@R3`. Other receivers use acknowledged `b` and `c` steps. A missing acknowledgement triggers one `T` query. The receiver must advertise usbvideo10+ plus a compatible size report to enable explicit `P` and `p` changes. The page never blindly repeats a relative step, starts the board's test pattern or sends a stream-depth change. Profile controls are unavailable during recording.
+
+The rolling decoder accepts CRC-checked 4- or 8-bit luma and paints changed rows on the next browser animation callback. Each row starts with C5 56 in hex, flags, sequence, then little-endian y, width and height. An optional color row follows a matching 4-bit Y row at width 160 with flags 5 (NTSC) or 7 (PAL). Its 40-byte payload packs Cb in the high nibble and Cr in the low nibble at one sample per four pixels. Both components use (code − 8) / 16. CRC-16/CCITT-FALSE covers flags through payload and is stored low byte first. A color packet never confirms video or increases the picture rate. Interpolation needs a valid Y row and a measured color line within four rows and 350 ms. Change of source, geometry or channel clears that history.
+
+Web Serial prefers a BYOB reader with a 16 KiB buffer. WebUSB keeps up to twelve ordered 1 KiB transfers in flight. C5 video displays at 4:3 and capture retains the source pixel dimensions. UVC video keeps its native aspect ratio.
 
 ### Reproduce the checks
 
@@ -186,6 +224,8 @@ For browser tests, install Playwright 1.66.1 with Chromium and WebKit. Run these
 
 ```sh
 node --test web/tests/*.test.mjs
+node web/tests/smooth.cjs
+node web/tests/continuous.cjs both both 3 fast
 for test in browser camera locale favorites objects flight; do
   node "web/tests/$test.cjs"
   PORTABLE=1 node "web/tests/$test.cjs"
