@@ -29,12 +29,13 @@ for (const steady of [false,true]) test('old chroma stays with a stationary edge
     for (let y=40;y<=44;y++) row(y,t,4,y===42?4:8);
     const original=pic.rgba.slice();
     look.paint(pic,out,true,t,1);
-    for (const y of [40,41,43,44]) {
+    // Neither measured line still supports the old color on the left.
+    // The dark, stationary horizontal stripe on the right stays colored.
+    for (const y of [40,41,42,43,44]) {
       const [r,g,b]=pixel(48,y);
       assert.equal(r,g);assert.equal(g,b);
       assert(pixel(112,y)[0]-pixel(112,y)[1]>100);
     }
-    assert(pixel(48,42)[0]-pixel(48,42)[1]>100);
     assert.deepEqual(pic.rgba,original);
   }
   row(40,460,4,8,true);
@@ -43,6 +44,38 @@ for (const steady of [false,true]) test('old chroma stays with a stationary edge
   look.paint(pic,out,true,810,1);
   const [r,g,b]=pixel(48,40);
   assert.equal(r,g);assert.equal(g,b);
+});
+
+for (const steady of [false,true]) test('stale cell cannot leave a border on untouched neighbors, smooth='+steady,()=>{
+  const pic=new Picture(),look=new PictureLook();
+  look.steady=steady;
+  const out=new Uint8ClampedArray(160*120*4);
+  const tint=(x,y)=>Math.abs(out[4*(160*y+x)]-out[4*(160*y+x)+2]);
+  const info={seq:0,width:160,height:120,four:true,pal:false};
+  const gray=new Uint8Array(80).fill(0x44);
+  for(let y=36;y<=44;y++) {
+    const pixels=y===40?gray.slice().fill(0x88,10,28):gray;
+    pic.put({...info,y,pixels},0);
+    look.row(pic,y);
+    if (y%4===0) {
+      const c=new Uint8Array(40).fill(0x88);
+      if(y===40) c.fill(0x4e,5,14);
+      c[22]=0xb6;
+      assert(pic.putColor({...info,y,pixels:c},0));
+    }
+  }
+  look.paint(pic,out,false,0,1);
+  const border=[[18,40],[19,40],[56,40],[57,40],[44,37],[44,43]];
+  for(const [x,y] of border) assert(tint(x,y)>0);
+  // Only the measured Y line changes. Rows 37 and 43 need repainting too.
+  for (const time of [35,70,105]) {
+    const occupied=time===70;
+    pic.put({...info,y:40,pixels:occupied?gray.slice().fill(0x88,10,28):gray},time);
+    look.row(pic,40);
+    look.paint(pic,out,true,time,1);
+    for(const [x,y] of border) assert.equal(tint(x,y)>0,occupied,`${x},${y} at ${time}`);
+    assert(tint(90,40)>40);
+  }
 });
 
 function packet(f,y=4,seq=0,w=160,h=(f&2)?144:120) {

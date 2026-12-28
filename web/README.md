@@ -62,7 +62,7 @@ En **Ajustes → Datos de video**, **Filas en 100 ms** cuenta las posiciones dis
 
 El color se calcula a partir de muestras independientes de brillo y color. **Suavizar** usa los píxeles vecinos y el tiempo desde la última actualización de la fila para seguir los bordes en movimiento. Conserva el blanco y negro del texto superpuesto.
 
-Si se mueve un objeto y llega primero el brillo, el visor atenúa el color viejo donde cambió la imagen. El área puede verse gris hasta que vuelva a llegar color. Si dos objetos tienen el mismo brillo, el visor puede conservar el tono anterior hasta recibir otra muestra o hasta que caduque a los 350 ms. Las fotos, la grabación y el detector siguen leyendo la señal original en escala de grises.
+Si se mueve un objeto y llega primero el brillo, el visor atenúa el color viejo antes de repartirlo entre píxeles y filas vecinas. Esto reduce la estela en los bordes. El área puede verse gris hasta que vuelva a llegar color. Si dos objetos tienen el mismo brillo, el visor puede conservar el tono anterior hasta recibir otra muestra o hasta que caduque a los 350 ms. Las fotos, la grabación y el detector siguen leyendo la señal original en escala de grises.
 
 Terminá la grabación antes de cambiar de canal o buscar. Si se pierde una confirmación, el visor pide el estado y cancela el cambio si la C5 sigue sin contestar. Una búsqueda sin respuesta termina en el visor al cabo de 30 segundos. La **×** del visor cierra la entrada USB, pero la placa puede seguir un barrido ya iniciado.
 
@@ -166,7 +166,7 @@ Open **Settings → Video details** to check **Rows in 100 ms**. This counts dis
 
 The display combines separate brightness and color samples. **Smooth** uses neighboring pixels and the time since the last row update to follow moving edges. It preserves black and white overlay text.
 
-When a moving object changes brightness before the next color packet arrives, the viewer fades old color in the affected area. The area can look gray until color returns. If two objects share the same brightness, the old tint can remain until the next sample or the 350 ms timeout. Photos, recording and detection still use the original grayscale image.
+When a moving object changes brightness before the next color packet arrives, the viewer fades old color before blending it into nearby pixels and rows. This reduces trails along moving edges. The area can look gray until color returns. If two objects share the same brightness, the old tint can remain until the next sample or the 350 ms timeout. Photos, recording and detection still use the original grayscale image.
 
 Stop recording before tuning or scanning. If an acknowledgement is missing, the viewer requests status and stops stepping if the C5 stays silent. It stops waiting for scan results after 30 seconds. Closing USB does not cancel a scan running on the board.
 

@@ -170,7 +170,7 @@ export class Picture {
       this.pendingRows++;
     }
     this.lastAt=receivedAt;
-    this.chroma?.remember(y,this.arrival[y],this.rgba);
+    this.chroma?.remember(y,this.arrival[y],this.rgba,receivedAt);
     this.arrival[y]=receivedAt??-Infinity;
     this.awaitColor = y;
     if (this.seq !== seq) {
@@ -212,6 +212,10 @@ const pairWindow=15;
 function cellY(rgba,i) {
   return (rgba[i]+rgba[i+4]+rgba[i+8]+rgba[i+12]+2)>>2;
 }
+function colorTrust(rgba,i,previous) {
+  const delta=Math.abs(cellY(rgba,i)-previous);
+  return Math.min(1,Math.max(0,(48-delta)/24));
+}
 // OSD outlines and thin white strokes share a chroma sample with up to
 // three background pixels. Fade only the last quantization step at each end.
 const colorGain=Float32Array.from({length:256},(_,y)=>Math.min(1,y/17,(255-y)/17));
@@ -235,6 +239,8 @@ export class ChromaPlane {
     this.at = new Float64Array(height).fill(-Infinity);
     this.period = new Float32Array(height);
     this.expanded = new Array(height);
+    this.tmpBlue = new Float64Array(40);
+    this.tmpRed = new Float64Array(40);
     this.ready = new Uint8Array(height);
     this.values = new Uint8Array(height*40);
     this.luma = new Uint8Array(height*40);
@@ -248,10 +254,17 @@ export class ChromaPlane {
     this.lastDirty=-1;
     this.expiry=Infinity;
   }
+  invalidate(y) {
+    this.ready[y]=0;
+    this.firstDirty=Math.min(this.firstDirty,y);
+    this.lastDirty=Math.max(this.lastDirty,y);
+  }
   // A chroma line also shades nearby Y-only rows. Before replacing one,
   // keep its own co-timed brightness. A different line across a horizontal
   // edge would be a poor motion reference. Do not rebase on repeated Y.
-  remember(y,when,rgba) {
+  remember(y,when,rgba,next) {
+    const age=next-this.at[y];
+    if (age>pairWindow && age<chromaAge) this.invalidate(y);
     const t=this.near[y];
     if (this.at[y]===t || this.referenceAt[y]===t || Math.abs(when-t)>pairWindow) return;
     this.referenceAt[y]=t;
@@ -288,25 +301,36 @@ export class ChromaPlane {
       luma[i]=level;
     }
     this.values.set(data,40*y); // The stream's receive slab can be reused now.
-    this.ready[y]=0;
+    this.invalidate(y);
     this.last = this.at[y] = now;
     this.near.fill(now,Math.max(0,y-4),y+5);
-    this.firstDirty=Math.min(this.firstDirty,y);
-    this.lastDirty=Math.max(this.lastDirty,y);
     this.expiry=Math.min(this.expiry,now+chromaAge);
   }
   fresh(now) { return now >= this.last && now-this.last < chromaAge; }
   // Each measured row is a neighbor for up to eight additional Y rows.
   // Expand it once per update. Keep the two axes independent of contrast,
   // saturation and output luma. A 30-row NTSC chroma plane uses 75 KiB here.
-  expand(y,steady) {
-    const mode=steady?2:1;
+  expand(y,steady,source) {
+    const delayed=source && this.arrival && this.arrival[y]>this.at[y]+pairWindow;
+    const mode=(steady?2:1)+(delayed?2:0);
     if (this.ready[y]===mode) return this.expanded[y];
     const row=this.expanded[y]??=new Float64Array(320);
-    const base=y*40,{blue,red,values}=this;
+    let base=y*40, {blue,red,values}=this;
+    if (delayed) {
+      // A moving cell must stop tinting both its horizontal and vertical
+      // neighbors. Weigh its contribution before either interpolation.
+      for (let x=0;x<40;x++) {
+        const i=base+x, trust=colorTrust(source,16*i,this.luma[i]);
+        this.tmpBlue[x]=8+((steady?blue[i]:values[i]>>4)-8)*trust;
+        this.tmpRed[x]=8+((steady?red[i]:values[i]&15)-8)*trust;
+      }
+      blue=this.tmpBlue;
+      red=this.tmpRed;
+      base=0;
+    }
     for(let x=0;x<160;x++) {
       const l=base+tapLeft[x],r=base+tapRight[x],u=tapMix[x];
-      if (steady) {
+      if (steady || delayed) {
         row[x]=blue[l]*(1-u)+blue[r]*u;
         row[160+x]=red[l]*(1-u)+red[r]*u;
       } else {
@@ -356,18 +380,17 @@ export class ChromaPlane {
       if (!top) above=below;
       if (!bottom) below=above;
       const f = above===below ? 0 : (y-above)/(below-above);
-      const a=this.expand(above,steady),b=above===below?a:this.expand(below,steady);
+      const a=this.expand(above,steady,source),b=above===below?a:this.expand(below,steady,source);
       const stamp=Math.max(at[above],at[below]);
-      const baseline=source && arrival && arrival[y]>stamp+pairWindow ?
-        (above===y ? this.luma : this.referenceAt[y]===stamp ? this.reference : null) : null;
+      const baseline=above!==y && source && arrival && arrival[y]>stamp+pairWindow &&
+        this.referenceAt[y]===stamp ? this.reference : null;
       // Judge the original sample before contrast affects the display.
       // Four pixels share each motion weight, just as on the wire.
       const original=source||output;
       let i=y*160*4, factor=scale;
       for (let x=0;x<160;x++,i+=4) {
         if (baseline && (x&3)===0) {
-          const delta=Math.abs(cellY(source,i)-baseline[i>>4]);
-          factor=scale*Math.min(1,Math.max(0,(48-delta)/24));
+          factor=scale*colorTrust(source,i,baseline[i>>4]);
         }
         const level=output[i], gain=colorGain[original[i]]*factor;
         if (!gain) continue;
