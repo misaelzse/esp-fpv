@@ -2,7 +2,17 @@
 
 Analog 5.8 GHz FPV video in the browser, received by a single ESP32-C5.
 
-**Work in progress** · [English](#english) · [Español](#español)
+![Status: work in progress](https://img.shields.io/badge/status-work_in_progress-ffb84d)
+![Board: ESP32-C5](https://img.shields.io/badge/board-ESP32--C5-17252f)
+![Band: 5.8 GHz](https://img.shields.io/badge/band-5.8_GHz-17252f)
+![Browser: Chrome and Edge](https://img.shields.io/badge/browser-Chrome_%7C_Edge-17252f)
+
+[English](#english) · [Español](#español)
+
+> [!WARNING]
+> **USE AT YOUR OWN RISK.** Experimental software for bench use, provided as is and without warranty of any kind. **Do not fly with this video.** Secure the drone and remove the propellers. You are responsible for your equipment, for the safety of people around you and for the radio rules of your country. The authors accept no liability for damage, injury or loss.
+>
+> **USALO BAJO TU PROPIO RIESGO.** Software experimental para uso en banco, entregado tal como está y sin garantía de ningún tipo. **No vueles con este video.** Sujetá el dron y sacale las hélices. Sos responsable de tu equipo, de la seguridad de las personas a tu alrededor y de cumplir las normas de radio de tu país. Los autores no responden por daños, lesiones ni pérdidas.
 
 [![Analog video of a drone in the browser, received by an ESP32-C5](docs/media/demo.webp)](docs/media/demo.mp4)
 
@@ -59,7 +69,7 @@ Measured on a XIAO ESP32-C5 with a Mac, 4 bits per pixel.
 
 ### Safety
 
-For bench use, with the drone secured and the propellers removed. Do not fly with this video. See the [Betaflight safety guide](https://betaflight.com/docs/wiki/guides/current/Safety).
+Use it at your own risk, on the bench, with the drone secured and the propellers removed. See the [Betaflight safety guide](https://betaflight.com/docs/wiki/guides/current/Safety).
 
 ### Build and test
 
@@ -127,7 +137,7 @@ Medido en una XIAO ESP32-C5 con una Mac, 4 bits por píxel.
 
 ### Seguridad
 
-Para uso en banco, con el dron sujeto y sin hélices. No vueles con este video. Consultá la [guía de seguridad de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
+Usalo bajo tu propio riesgo, en el banco, con el dron sujeto y sin hélices. Consultá la [guía de seguridad de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
 
 ### Compilar y probar
 
