@@ -52,7 +52,9 @@ En la Mac podés [abrir el selector con la simulación](http://127.0.0.1:8785/?l
 | **Imagen → Color de la señal** | Permite ver los tonos recibidos y ajustar la saturación. La imagen vuelve a gris si se pierden los datos de color. |
 | **Imagen → Suavizar** | Reduce el ruido y el parpadeo. Se activa al comenzar la recepción en vivo. Podés apagarlo para comparar. |
 
-El tamaño afecta a la sesión USB. El cambio requiere que la C5 confirme cada paso. La cámara y la placa pueden entregar partes del cuadro en momentos distintos. El valor **≈ fps** expresa cuántas filas de brillo llegan por segundo divididas por la altura. Una pantalla con 30 cuadros equivalentes por segundo puede seguir teniendo filas antiguas.
+El tamaño afecta a la sesión USB. La C5 confirma cada paso. **≈ fps** cuenta las filas nuevas que el visor dibuja por segundo y divide esa cantidad por la altura de la imagen. **Ajustes → Datos de video** muestra por separado la entrada USB y el visor. Si llega la misma fila varias veces antes de dibujar, solo se ve la última. Las filas pueden pertenecer a cuadros distintos. La tasa mide lo que se entrega al lienzo del navegador.
+
+**Parcial** aparece si en 350 ms se renovó menos de la mitad de la imagen. Para evitar parpadeos, desaparece al recuperar el 65 %. **Pausa** indica que pasaron al menos 400 ms sin recibir filas. El visor conserva la imagen y, al llegar a 1,5 s sin datos, pasa a sin señal. Los avisos se revisan cada 250 ms. Cuando vuelve la imagen, el visor los actualiza en el primer redibujado.
 
 **Foto**, **Grabar** y la detección usan el brillo original de la C5, en gris y sin filtros. La capturadora conserva el color de su propia fuente. Terminá de grabar antes de cambiar de resolución.
 
@@ -154,7 +156,11 @@ The first visit defaults to Spanish. The viewer remembers your choice in this br
 | **Image → Signal color** | Display received colors and adjust saturation. Missing chroma falls back to gray. |
 | **Image → Smooth** | Reduce line noise and color flicker. Enabled when live reception starts. Toggle to compare. |
 
-Size selection affects the USB session. The receiver confirms each step. The **≈ fps** figure divides incoming luma rows per second by picture height. Rows may repeat or come from different fields. **Photo**, **Record** and detection use the original unfiltered grayscale picture from the C5. A capture card retains its own source colors. Stop recording before changing resolution.
+Size selection affects the USB session. The receiver confirms each step. **≈ fps** divides newly drawn rows per second by picture height. **Settings → Video details** lists USB input and viewer rates separately. When the same row arrives several times before a redraw, only the last update is drawn. Rows can belong to different fields. The rate measures the data uploaded to the browser canvas.
+
+**Partial** means fewer than half the rows were refreshed in 350 ms. It clears at 65% coverage to prevent flicker. **Paused** signals at least 400 ms without new rows. The viewer retains the last picture until the signal times out at 1.5 s. Warnings are checked every 250 ms and updated on the first redraw when data returns.
+
+**Photo**, **Record** and detection use the original unfiltered grayscale picture from the C5. A capture card retains its own source colors. Stop recording before changing resolution.
 
 Open **Settings → Video details** to check **Rows in 100 ms**. This counts distinct row positions refreshed over USB in the last 100 ms. A reading of 120 / 120 means all rows received data recently, even if the updates belong to different fields. A falling value alongside rising valid row counts indicates stale parts of the picture. The panel samples four times per second while open. Delay before USB reception is outside this measurement.
 

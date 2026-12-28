@@ -220,6 +220,45 @@ async function run(engine){
     await tick(300);
     assert.equal(await el('freshRows').innerText(),'0 / 120');
     await click('closeDrawer');
+    // All the bytes in one burst share one animation callback. The USB
+    // rate includes repeated y positions. The HUD counts uploaded rows.
+    const burst=bars(crc16,1,false);
+    for(let i=0;i<10;i++) {
+      await send(Buffer.concat([burst,burst]));
+      await tick(96);
+    }
+    await click('settings');
+    const rate=async id=>Number((await el(id).textContent()).replace(',','.').match(/[\d.]+/)[0]);
+    assert(await rate('usbRate')>await rate('drawRate'));
+    assert.equal(await rate('drawRate'),await rate('rate'));
+    await shot('usb-vs-drawn');
+    await click('closeDrawer');
+    const small=burst.subarray(0,24*92);
+    for(let i=0;i<6;i++) {
+      await send(small);
+      await tick(96);
+    }
+    assert.equal(await el('rate').textContent(),'Parcial');
+    assert(await el('rate').isVisible());
+    assert.equal(await raw(),gray);
+    await shot('partial');
+    await click('quickLanguage');
+    assert.equal(await el('rate').textContent(),'Partial');
+    await click('quickLanguage');
+    await tick(540);
+    assert.equal(await el('rate').textContent(),'Pausa');
+    assert.equal(await raw(),gray);
+    await shot('paused');
+    await click('picture');
+    assert(await el('refreshStatus').isVisible());
+    assert.equal(await el('refreshStatus').textContent(),'Pausa');
+    await shot('paused-hidden-controls');
+    await click('picture');
+    await send(burst);
+    assert(!await page.locator('body').evaluate(e=>e.hasAttribute('data-stale')));
+    await tick(252);
+    assert((await el('rate').textContent()).includes('≈'));
+    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','s']);
     await send(bars(crc16,1,true));
     assert.equal(await raw(),gray);
     const center=await el('processed').evaluate(c=>{

@@ -143,7 +143,7 @@
       <div class="hud">
         <div class="sourceInfo">
           <div id="stopSlot"></div>
-          <div class="status"><i></i><span id="source"></span></div>
+          <div class="status"><i></i><span id="source"></span><span id="refreshStatus" role="status"></span></div>
         </div>
         <div class="readout">
           <button class="channel" id="openChannel" aria-haspopup="dialog" aria-controls="radioDrawer" disabled>
@@ -230,11 +230,13 @@
         <dl>
           <dt data-en="Format">Formato</dt><dd id="videoMode">—</dd>
           <dt data-en="Resolution">Resolución</dt><dd id="dimensions">—</dd>
+          <dt id="usbLabel" hidden data-en="USB input">Entrada USB</dt><dd id="usbRate" hidden>—</dd>
+          <dt id="drawLabel" hidden data-en="Viewer">Visor</dt><dd id="drawRate" hidden>—</dd>
           <dt id="freshLabel" hidden data-en="Rows in 100 ms">Filas en 100 ms</dt>
           <dd id="freshRows" hidden>—</dd>
           <dt data-en="Valid rows">Filas válidas</dt><dd id="rows">—</dd><dt data-en="CRC errors">Errores de CRC</dt><dd id="damaged">—</dd>
         </dl>
-        <p id="freshNote" class="detail" hidden data-en="Distinct rows received over USB in the last 100 ms. Camera delay is unknown.">Filas distintas que llegaron por USB en los últimos 100 ms. La demora de la cámara se desconoce.</p>
+        <p id="freshNote" class="detail" hidden data-en="Rates are row counts divided by picture height. Only the last update of each row reaches a redraw. The 100 ms count shows distinct rows received over USB. Camera delay is unknown.">Las tasas dividen las filas por la altura. En cada redibujado se ve solo la última versión de cada fila. En 100 ms se cuentan las filas distintas recibidas por USB. Se desconoce la demora de la cámara.</p>
         <p class="detail" data-en="Photos and clips stay on this device. Recording stops at 5 min or about 64 MiB.">Las fotos y los clips quedan en este equipo. Cada grabación dura hasta 5 min o unos 64 MiB.</p>
       </dialog>
       <dialog id="radioDrawer" aria-labelledby="radioTitle" aria-describedby="radioSource">

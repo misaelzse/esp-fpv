@@ -285,6 +285,10 @@ body:not([data-picture]):not([data-radio]) :is(#leftRail,#videoFooter),[data-pic
 .status { font-size: 14px; text-transform: uppercase; letter-spacing: .065em; }
 .status i { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--warning); }
 [data-picture]:is([data-input="live"],[data-input="camera"]) .status i { background: var(--signal); }
+[data-picture][data-stale][data-input="live"] .status i { background: var(--warning); }
+[data-stale] .fps, [data-stale] #refreshStatus { color: var(--warning); }
+#refreshStatus, [data-quiet][data-stale] #source { display: none; }
+[data-quiet][data-stale] #refreshStatus { display: inline; }
 #stopSlot button { background: none; color: inherit; min-height: 44px; border-radius: 50%; padding: 0; }
 #stopSlot svg { width: 26px; height: 26px; }
 .channel { font-size: 18px; }

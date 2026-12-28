@@ -200,6 +200,12 @@ async function instrument(){
   const rxTick=Receiver.prototype.tick;
   Receiver.prototype.tick=function(t){log.lastTick=now();return rxTick.call(this,t)};
   const accept=Picture.prototype.put;
+  const uploaded=Picture.prototype.uploaded;
+  Picture.prototype.uploaded=function(){
+    const before=this.drawnRows;
+    uploaded.call(this);
+    if(log.test)log.test.reportedDrawn+=this.drawnRows-before;
+  };
   const acceptColor=Picture.prototype.putColor;
   Picture.prototype.putColor=function(...args){
     const ok=acceptColor.apply(this,args);
@@ -415,7 +421,7 @@ async function instrument(){
     log.bulk=bulk;
     const s=log.test={w,h,smooth,accepted:0,receivedColor:0,good:0,bad:0,invalid:0,sent:0,lastPainted:0,
       rawTimes:[],overTimes:[],firstRowWait:[],latestRowWait:[],pairDelay:[],transport:[],perPaint:[],
-      rowWait:[],visibleWait:[],replaced:0,
+      rowWait:[],visibleWait:[],replaced:0,reportedDrawn:0,
       decodeMs:0,filterPaintMs:0,rawUploadMs:0,displayUploadMs:0,reads:0,bytes:0,
       emitted:new Float64Array(rows),rawY:0,displayY:0,stale:0,duplicates:0,maxDecodeMs:0,maxBacklog:0};
     const fragments=[1,29,777,411,8191,2049,38,16384,415,11,861,1509,8,4097,452,259,117];
@@ -481,6 +487,7 @@ async function instrument(){
     every(s.good===rows&&s.accepted===rows&&s.bad===0&&s.invalid===0&&s.bytes===payload.length,'Row loss');
     every(s.receivedColor===(color?rows/4:0),'Lost or out-of-order color packet');
     every(s.rowWait.length===rows&&s.visibleWait.length+s.replaced===rows,'Row accounting');
+    every(s.reportedDrawn===s.visibleWait.length,'HUD row estimate differs from observed canvas uploads');
     if(bulk)every(j*64===payload.length&&!result.usb.short&&result.usb.full*result.usb.requestSize===payload.length,
       'Short packet or incomplete bulk stream');
     every(s.stale===0&&!s.duplicates&&paints>1,'Stale or stalled animation');

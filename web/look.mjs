@@ -189,15 +189,21 @@ export class PictureLook {
     // Contrast is independent of the smoothing switch and of USB vs replay.
     const values=this.levels||this.source, stride=this.levels?1:4;
     const threshold=this.levels?136*16:136;
+    // A narrow strip of live video cannot set the gain for a frozen
+    // picture. Keep the last curve until at least half the rows return.
+    const timed=this.liveInput && Number.isFinite(pic.lastAt) && pic.arrival;
+    const cutoff=pic.lastAt-350;
+    if (timed && pic.recentRows(pic.lastAt,350)<this.height/2) return;
     count.fill(0);
     let total=0;
     for(let y=0; y<this.height; y++) {
-      if (!this.valid[y]) continue;
+      if (!this.valid[y] || (timed && timed[y]<=cutoff)) continue;
       const start=y*pic.width;
       for(let i=start; i<start+pic.width; i+=step) {
         if (omitOverlay) {
           const j=i*stride,v=values[j],l=i>start?values[j-stride]:v,r=i+1<start+w?values[j+stride]:v;
-          const u=this.valid[y-1]?values[j-w*stride]:v,d=this.valid[y+1]?values[j+w*stride]:v;
+          const u=this.valid[y-1]&&(!timed||timed[y-1]>cutoff)?values[j-w*stride]:v;
+          const d=this.valid[y+1]&&(!timed||timed[y+1]>cutoff)?values[j+w*stride]:v;
           if (Math.max(v,l,r,u,d)-Math.min(v,l,r,u,d)>threshold) continue;
         }
         count[this.levels ? this.levels[i]>>4 : this.source[i*4]]++;

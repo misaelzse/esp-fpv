@@ -7,6 +7,42 @@ import {open} from '../usb.mjs';
 const text = new TextEncoder();
 const bytes = s => text.encode(s);
 const sample = await readFile(new URL('../sample.stream', import.meta.url));
+
+test('only the last update to each row counts at upload, even across a sequence rollover',()=>{
+  const p=new Picture();
+  const put=(y,seq,height=4)=>p.put({seq,y,width:4,height,four:true,pal:false,pixels:[0x55,0x89]},50);
+  put(1,255);put(1,0);put(3,0);
+  assert.equal(p.equivalents,.75);
+  assert.equal(p.drawnEquivalents,0);
+  p.uploaded();
+  p.uploaded();
+  assert.equal(p.drawnEquivalents,.5);
+  put(1,0);p.uploaded();
+  assert.equal(p.drawnEquivalents,.75);
+  put(2,1,8);
+  assert.equal(p.drawnEquivalents,0);
+  assert.equal(p.equivalents,.125);
+});
+
+test('paused, partial and healthy states use fresh distinct rows with hysteresis',()=>{
+  const p=new Picture();
+  const write=(n,time)=>{for(let y=0;y<n;y++)p.put({y,seq:0,width:2,height:120,four:true,pal:false,pixels:[0x11]},time)};
+  assert.equal(p.refreshState(0),'');
+  write(120,0);
+  assert.equal(p.refreshState(399),'');
+  assert.equal(p.refreshState(400),'paused');
+  write(24,500);
+  assert.equal(p.refreshState(500),'partial');
+  write(62,620);
+  assert.equal(p.refreshState(620),'partial');
+  write(81,670);
+  assert.equal(p.refreshState(670),'');
+  write(60,1021);
+  assert.equal(p.refreshState(1021),'');
+  assert.equal(p.refreshState(1421),'paused');
+  write(120,1450);
+  assert.equal(p.refreshState(1450),'');
+});
 function packet({seq = 5, y = 1, w = 4, h = 2, flags = 0, pixels = [11, 4, 12, 99]} = {}) {
   const b = Buffer.from([0xc5, 0x56, flags, seq, y, y>>8, w, w>>8, h, h>>8, ...pixels, 0, 0]);
   b.writeUInt16LE(crc16(b, 2, b.length-2), b.length-2);

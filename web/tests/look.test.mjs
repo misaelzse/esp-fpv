@@ -1,6 +1,26 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PictureLook} from '../look.mjs';
+import {Picture} from '../stream.mjs';
+
+test('stale rows cannot set exposure and a narrow active strip keeps the last gain',()=>{
+  const p=new Picture(),look=new PictureLook();
+  look.auto=true;
+  const refresh=(seq,count,level,time)=>{
+    for(let y=0;y<count;y++) {
+      p.put({width:32,height:120,four:true,pal:false,seq,y,pixels:new Uint8Array(16).fill(level*17)},time);
+      look.row(p,y);
+    }
+    look.paint(p,new Uint8ClampedArray(p.rgba.length));
+  };
+  refresh(1,120,4,0);
+  assert.equal(look.low,68);
+  refresh(2,24,8,500);
+  assert.equal(look.low,68);
+  refresh(3,84,8,900);
+  assert(Math.abs(look.low-74.8)<.01);
+  assert.equal(look.high,look.low);
+});
 
 function picture(...gray) {
   return {width:gray.length,seq:1,rgba:Uint8ClampedArray.from(gray.flatMap(v=>[v,v,v,255]))};

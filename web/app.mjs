@@ -158,18 +158,29 @@ function render() {
   $('lockTag').hidden = !found;
   set($('tuned'), live ? (tuner?.current?.id || (tuner?.ready ? tr('Más','More') : ''))
     : caption(tuner?.current) || (tuner?.ready ? tr('Canales','Channels') : ''));
-  set($('rate'), visible && s.fps != null && phase !== 'ended' ? (live ? '≈' : '') + locale.fps(s.fps) : '');
-  const rateTitle = live ? tr('Filas válidas por segundo divididas por la altura. Puede haber filas repetidas.',
-    'Valid rows per second divided by height. May include repeated rows.') : '';
+  const showFresh=live && visible && !!pic?.height;
+  const now=performance.now();
+  const health=showFresh ? pic.refreshState(now) : '';
+  if (s) s.health=health;
+  const status=health==='paused' ? tr('Pausa','Paused') : health ? tr('Parcial','Partial') : '';
+  const estimate=visible && s.fps!=null && phase!=='ended' ? (live?'≈':'')+locale.fps(s.fps) : '';
+  set($('rate'),status||estimate);
+  set($('refreshStatus'),status);
+  document.body.toggleAttribute('data-stale',!!health);
+  const rateTitle = health==='paused' ? tr('Sin filas nuevas durante 400 ms o más.','No new rows for at least 400 ms.') :
+    health ? tr('Solo se renueva parte de la imagen.','Only part of the picture is updating.') :
+    live ? tr('Filas nuevas dibujadas por segundo divididas por la altura.',
+    'New rows drawn per second divided by picture height.') : '';
   if ($('rate').title!==rateTitle) $('rate').title=rateTitle;
   set($('standard'), pic?.width ? (pic.pal ? 'PAL' : 'NTSC') + ' · ' + (pic.four ? 4 : 8) + tr(' bits', '-bit') : 'PAL / NTSC');
   set($('videoMode'),pic?.width ? $('standard').textContent : '—');
   set($('dimensions'), pic?.width ? pic.width + ' × ' + pic.height : '—');
-  const showFresh=live && visible && !!pic?.height;
   if ($('freshRows').hidden===showFresh)
-    $('freshRows').hidden=$('freshLabel').hidden=$('freshNote').hidden=!showFresh;
+    for (const id of ['freshRows','freshLabel','freshNote','usbRate','usbLabel','drawRate','drawLabel']) $(id).hidden=!showFresh;
   if (showFresh && $('drawer').open) {
-    const n=pic.recentRows(performance.now());
+    const n=pic.recentRows(now);
+    set($('usbRate'),s.usbFps==null?'—':'≈'+locale.fps(s.usbFps));
+    set($('drawRate'),estimate||'—');
     set($('freshRows'), n+' / '+pic.height);
   } else if (!showFresh) set($('freshRows'),'—');
   set($('rows'), s ? String(s.decoder.good) : '—');
@@ -239,10 +250,11 @@ function draw(s) {
   // All rows decoded since the last paint share one buffer. Upload the
   // changed band now, including a partial field or a single early line.
   ctx.putImageData(s.image, 0, 0, 0, s.firstY, p.width, s.lastY - s.firstY + 1);
+  p.uploaded();
   objects.frame();
   look.draw(p);
   p.changed = false;
-  if (!s.drawn) {
+  if (!s.drawn || (s.health && p.refreshState(performance.now())!==s.health)) {
     s.drawn = true;
     render();
   }
@@ -255,8 +267,8 @@ function clearPicture(s) {
   s.drawn = false;
   s.pic = new Picture();
   s.buffer = s.image = null;
-  s.frames = 0;
-  s.fps = null;
+  s.frames = s.usbFrames = 0;
+  s.fps = s.usbFps = null;
   s.last = performance.now();
   capture.stop();
   look.draw(null);
@@ -279,8 +291,8 @@ function begin(kind) {
     if (s.rx && (s.pic.width !== row.width || s.pic.height !== row.height ||
         s.pic.pal !== row.pal || s.pic.four !== row.four)) {
       s.last = s.receivedAt;
-      s.frames = 0;
-      s.fps = null;
+      s.frames = s.usbFrames = 0;
+      s.fps = s.usbFps = null;
     }
     s.pic.put(row,s.receivedAt);
     look.row(s.pic,row.y);
@@ -309,7 +321,11 @@ function begin(kind) {
     // must not consume new rows ahead of the raw picture and its detector.
     if (s.drawn && !s.paint && s.rx && s.pic.chroma) look.expire(s.pic,now);
     if (s.drawn && now - s.last >= 1000) {
-      const count = s.rx ? s.pic.equivalents : s.pic.frames;
+      const count = s.rx ? s.pic.drawnEquivalents : s.pic.frames;
+      if (s.rx) {
+        s.usbFps=(s.pic.equivalents-s.usbFrames)*1000/(now-s.last);
+        s.usbFrames=s.pic.equivalents;
+      }
       s.fps = (count - s.frames) * 1000 / (now - s.last);
       s.frames = count;
       s.last = now;

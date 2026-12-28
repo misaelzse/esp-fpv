@@ -124,12 +124,30 @@ export class Picture {
   // A continuously refreshed field may never include every row with the
   // same sequence number. This is throughput, not a count of distinct images.
   get equivalents() { return this.height ? this.totalRows / this.height : 0; }
+  get drawnEquivalents() { return this.height ? this.drawnRows / this.height : 0; }
+  // Multiple visits to y before a single canvas upload only show the last
+  // received line. Old rows inside a dirty rectangle also don't count.
+  uploaded() {
+    if (!this.pendingRows) return;
+    this.drawnRows+=this.pendingRows;
+    this.pendingRows=0;
+    this.pending.fill(0);
+  }
   // Count positions, not packets. One very busy line cannot make a stale
   // image look healthy. Age starts when JS receives the end of the row.
-  recentRows(now) {
+  recentRows(now,span=100) {
     let n=0;
-    if (this.arrival) for (const t of this.arrival) if (t<=now && now-t<100) n++;
+    if (this.arrival) for (const t of this.arrival) if (t<=now && now-t<span) n++;
     return n;
+  }
+  refreshState(now) {
+    if (!Number.isFinite(this.lastAt)) return '';
+    if (now-this.lastAt>=400) return 'paused';
+    if (now-this.firstAt<450) return '';
+    // Avoid a flashing warning when coverage hovers around half a picture.
+    const refreshed=this.recentRows(now,350);
+    this.partial=refreshed<this.height*(this.partial ? .65 : .5);
+    return this.partial?'partial':'';
   }
   put({seq, width, height, y, four, pal, pixels}, receivedAt) {
     if (width !== this.width || height !== this.height || pal !== this.pal || this.four !== four) {
@@ -139,10 +157,19 @@ export class Picture {
       this.words.fill(gray8[0]);
       this.seen = new Uint8Array(height);
       this.arrival = new Float64Array(height).fill(-Infinity);
+      this.pending = new Uint8Array(height);
+      this.drawnRows=this.pendingRows=0;
+      this.firstAt=receivedAt;
+      this.partial=false;
       this.chroma = null;
       this.totalRows = 0;
     }
     ++this.totalRows;
+    if (!this.pending[y]) {
+      this.pending[y]=1;
+      this.pendingRows++;
+    }
+    this.lastAt=receivedAt;
     this.chroma?.remember(y,this.arrival[y],this.rgba);
     this.arrival[y]=receivedAt??-Infinity;
     this.awaitColor = y;
