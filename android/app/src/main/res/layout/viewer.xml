@@ -100,12 +100,20 @@
                 </LinearLayout>
             </org.espdroid.app.ui.StatusStrip>
 
-            <Button android:id="@+id/drive" style="@style/Key" android:layout_width="wrap_content"
-                android:layout_height="48dp" android:layout_gravity="top|center_horizontal"
-                android:layout_marginTop="124dp" android:background="@drawable/control_pill"
+            <LinearLayout android:id="@+id/radio_actions" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_gravity="top|center_horizontal"
+                android:gravity="center" android:orientation="horizontal" android:layout_marginTop="124dp">
+                <Button android:id="@+id/monitor_badge" style="@style/Key" android:layout_width="wrap_content"
+                    android:layout_height="48dp" android:layout_marginHorizontal="4dp" android:maxWidth="180dp"
+                    android:minHeight="48dp" android:maxLines="2" android:paddingHorizontal="10dp"
+                    android:background="@drawable/control_pill" android:textSize="13sp"
+                    android:visibility="gone" android:text="@string/radio_c6" />
+                <Button android:id="@+id/drive" style="@style/Key" android:layout_width="wrap_content"
+                android:layout_height="48dp" android:background="@drawable/control_pill"
                 android:drawableStart="@drawable/ic_control" android:drawablePadding="9dp"
                 android:minHeight="48dp" android:paddingHorizontal="18dp" android:text="@string/control"
                 android:visibility="gone" />
+            </LinearLayout>
         </FrameLayout>
 
         <TextView android:id="@+id/caution" style="@style/HudText"
@@ -126,6 +134,7 @@
             android:paddingVertical="6dp" android:fontFamily="monospace" android:visibility="gone" />
     </org.espdroid.app.ui.ViewerOverlay>
 
+    <include layout="@layout/monitor" />
     <include layout="@layout/control" />
     <include layout="@layout/welcome" />
     <include layout="@layout/picker" />

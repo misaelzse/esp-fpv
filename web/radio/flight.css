@@ -1,0 +1,303 @@
+/* Keep the radio reachable on the start screen and over live video. */
+#flightOpen,#flightBadge {
+  background:var(--button); font-weight:650; font-size:14px; gap:7px;
+  min-height:44px; border-radius:24px; padding:0 14px; white-space:nowrap;
+}
+#flightOpen svg,#flightBadge svg {color:var(--control); width:21px; height:21px}
+#flightOpen {max-width:55%; flex:none}
+#flightOpen span {overflow:hidden; text-overflow:ellipsis}
+.identity .descriptor {display:none}
+.identity .band {white-space:nowrap}
+#flightBadge {
+  position:absolute; top:calc(var(--safe-top) + 52px); left:50%; transform:translateX(-50%);
+  pointer-events:auto; z-index:3; border:1px solid #fff2; background:#091018ca;
+  max-width:calc(100% - 124px); overflow:hidden; text-overflow:ellipsis;
+}
+body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadge {display:none}
+#flightPanel {
+  --subtle:#0d151f;
+  --line:#8193a339;
+  margin:auto; background:var(--background); color:var(--ink);
+  width:min(454px,calc(100vw - var(--safe-left) - var(--safe-right)));
+  max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom)); padding:18px 20px 20px;
+  border:1px solid var(--line); box-shadow:0 18px 60px #0006;
+  font-variant-numeric:tabular-nums; scrollbar-width:thin; scrollbar-color:var(--edge) transparent;
+}
+#flightPanel::backdrop {background:#02060bb8}
+[data-picture] #flightPanel::backdrop {background:#02060b44}
+[data-picture] #flightPanel {margin-right:var(--safe-right); background:#091018f5}
+.flightTop,#flightActions,#flightSafety,#flightActivity > div {display:flex; gap:10px; align-items:center}
+.flightTop {margin:-7px -8px 9px 0}
+.flightTop h2 {font-size:20px; letter-spacing:-.4px}
+.flightTop span {margin-left:auto; color:var(--muted); font-size:13px}
+#flightClose {margin-left:0}
+#flightRoles {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
+  background:#02070c; border:1px solid #ffffff0d; border-radius:16px; padding:4px;
+}
+#flightRoles button {
+  min-height:60px; font-size:15px; font-weight:650; gap:1px; flex-direction:column;
+  color:var(--soft); letter-spacing:-.2px;
+}
+#flightRoles small {font-weight:500; font-size:12px; color:var(--muted)}
+#flightRoles [aria-pressed="true"] {color:var(--control); background:#222931; box-shadow:inset 0 0 0 1px #ffc45a66}
+#flightRoles [aria-pressed="true"] small {color:inherit}
+#flightFeedback {padding:17px 0}
+#flightState {font-size:18px; font-weight:650; line-height:1.22; text-wrap:balance}
+#flightHelp {font-size:14px; line-height:1.38; color:var(--soft); margin-top:5px; text-wrap:pretty}
+#flightActions {margin-top:4px; gap:8px}
+#flightActions button {min-height:50px; font-size:15px; padding:6px 8px}
+#flightPanel[data-driving] #flightStop {background:#ff685b; color:#240806}
+#flightSafety {
+  background:var(--subtle); border:1px solid var(--line); border-radius:14px; padding:14px 12px;
+  margin-bottom:13px; cursor:pointer; font-size:14px; color:var(--soft);
+}
+#flightSafety input {accent-color:var(--control); width:20px; height:20px; margin:0; flex:none}
+#flightPair {display:grid; gap:9px; margin-bottom:12px; color:var(--soft); font-size:14px}
+#flightSecret {border:1px solid var(--edge); background:var(--subtle); border-radius:11px; min-height:46px; padding:0 12px; width:100%}
+#flightSave {background:var(--control); color:var(--on-control); min-height:48px; font-weight:650}
+#flightData {display:grid; gap:14px; margin-bottom:15px}
+#flightReceiver,#flightReadings {min-width:0}
+#flightPhoto {width:100%; aspect-ratio:1.73; position:relative; overflow:hidden; border-radius:14px; background:white}
+#flightPhoto img {position:absolute; width:110%; height:auto; left:-5%; top:-49.4%; user-select:none}
+#flightPhoto i {
+  position:absolute; width:5%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%;
+  border:2px solid white; background:#fcad30; box-shadow:0 0 0 5px #e69a294a; pointer-events:none;
+}
+#flightSwitches,#flightChannels,#flightMeters {display:grid; gap:7px; grid-template-columns:repeat(4,minmax(0,1fr))}
+#flightSwitches {margin-bottom:9px; text-align:center}
+#flightSwitches div {background:#17212c; border-radius:12px; padding:6px 0; font-size:14px}
+#flightSwitches i {color:var(--control); font-style:normal}
+#flightSwitches small {display:block; font-size:12px; color:var(--soft)}
+#flightChannels {grid-template-columns:1fr 1fr; margin-top:12px; gap:9px 20px}
+#flightChannels > div {display:grid; grid-template-columns:1fr auto; font-size:13px; color:var(--soft); align-items:center}
+#flightChannels output {font-size:12px; color:var(--ink)}
+#flightChannels i {grid-column:1/-1; position:relative; display:block; margin-top:4px; height:5px; border-radius:6px; overflow:hidden; background:var(--button)}
+#flightChannels i b {display:block; height:100%; background:var(--control); border-radius:5px}
+#flightChannels i:after {content:""; position:absolute; width:1px; inset:0 auto 0 50%; background:#fff9}
+#flightPanel[data-listening]:not([data-watching]) :is(#flightSwitches,#flightChannels) {display:none}
+#flightPanel[data-listening]:not([data-watching]) #flightPhoto {max-width:315px; margin-inline:auto}
+#flightMeters {grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; background:#151f29; padding:10px 4px; border-radius:14px}
+#flightMeters small,#flightMeters span {color:var(--soft); display:block; font-size:12px}
+#flightMeters b {display:block; font-size:18px; font-weight:650; margin:2px 0; color:var(--control)}
+#flightMeters span:empty {display:none}
+#flightActivity {margin-top:12px}
+#flightActivity div {font-size:12px; color:var(--soft)}
+#flightActivity small {margin-left:auto; color:var(--muted); font-size:12px}
+#flightActivity span:before {display:inline-block; content:""; width:7px; height:7px; margin-right:5px; background:#ffc45a; border-radius:10px}
+#flightActivity span+span:before {background:#91cafe}
+#flightHistory {display:block; width:100%; height:38px; margin-top:5px}
+#flightCount {color:var(--soft); font-size:12px; text-align:center; margin-top:8px}
+#flightDrive {display:flex; gap:10px; align-items:center; justify-content:space-evenly; padding-bottom:16px; user-select:none}
+.flightStick {min-width:0; display:flex; flex-direction:column; align-items:center; gap:5px; flex:1; font-size:13px; text-align:center}
+.flightStick button {
+  touch-action:none; position:relative; width:100%; max-width:183px; aspect-ratio:1;
+  border-radius:50%; border:1px solid #adc0d166; background:
+  linear-gradient(90deg,transparent 49.7%,#adc0d155 49.9% 50.1%,transparent 50.3%),
+  linear-gradient(0deg,transparent 49.7%,#adc0d155 49.9% 50.1%,transparent 50.3%),
+  radial-gradient(circle,#12202a 45%,#22313d 46%,#10202b 49%,#1c2e3e 100%);
+}
+.flightStick i {width:22%; aspect-ratio:1; position:absolute; transform:translate(-50%,-50%); border-radius:50%; background:var(--control); box-shadow:0 0 0 5px #ffc45a26; pointer-events:none}
+.flightStick output {color:var(--soft); font-size:12px}
+.flightStick span {font-weight:550}
+#flightHorizon {min-height:47px; background:var(--button); padding:0 9px; font-size:14px; font-weight:600}
+#flightHorizon[aria-pressed=true] {color:var(--control); box-shadow:inset 0 0 0 1px var(--control)}
+#flightPanel[data-driving] {width:min(582px,calc(100vw - var(--safe-left) - var(--safe-right)))}
+@media (hover:hover) {
+  #flightOpen:hover,#flightBadge:hover,#flightRoles button:enabled:hover {box-shadow:inset 0 0 0 1px var(--control)}
+}
+@media (max-width:800px),(max-height:539px) {
+  .identity .band {display:none}
+  #flightOpen {margin-left:auto}
+}
+@media (min-width:701px) {
+  #flightPanel[data-watching] {width:min(762px,calc(100vw - var(--safe-left) - var(--safe-right)))}
+  #flightPanel[data-watching] #flightData {grid-template-columns:1.2fr 1fr; gap:20px}
+  #flightPanel[data-watching] #flightReadings {align-self:center}
+  #flightPanel[data-watching] #flightHistory {height:74px}
+}
+@media (max-width:550px) {
+  #flightPanel {padding:15px; border-radius:19px}
+  #flightPanel[data-watching] #flightPhoto {max-width:320px; margin:auto}
+  #flightRoles button {font-size:14px; min-height:53px}
+  #flightRoles small {font-size:11px}
+  #flightState {font-size:16px}
+  #flightHelp {font-size:13px}
+  #flightFeedback {padding:13px 0}
+  #flightChannels {gap:7px 13px}
+  #flightDrive {flex-wrap:wrap; gap:7px 13px}
+  #flightHorizon {order:3; width:100%; min-height:42px}
+  #flightBadge {top:calc(var(--safe-top) + 95px); min-height:40px; font-size:12px; max-width:calc(100% - 30px)}
+  #flightOpen {font-size:13px; padding:0 10px; min-height:40px; gap:5px}
+  #flightPanel[data-driving] .flightTop span {display:none}
+}
+@media (max-width:370px) {
+  #flightOpen {max-width:43%; font-size:12px}
+  #flightPanel {padding:11px}
+  #flightMeters b {font-size:16px}
+  #flightSwitches small,#flightChannels > div {font-size:11px}
+  #flightRoles button {font-size:13px}
+  #flightRoles small {font-size:10px}
+  #flightActions button {font-size:13px}
+  #flightChannels output {font-size:11px}
+}
+@media (max-height:745px) and (max-width:700px) {
+  #flightPanel[data-watching] #flightPhoto {max-width:215px; margin:auto}
+  #flightPanel[data-watching] #flightHelp {display:none}
+  #flightPanel[data-watching] #flightHistory {height:26px}
+  #flightPanel[data-watching] #flightData {gap:9px; margin-bottom:8px}
+}
+@media (max-height:539px) and (min-width:551px) {
+  #flightPanel {padding:10px 14px; border-radius:17px}
+  #flightPanel .flightTop {margin:-5px -6px 5px 0}
+  #flightPanel .flightTop h2 {font-size:16px}
+  #flightPanel .flightTop span {font-size:12px}
+  #flightRoles button {min-height:44px; font-size:13px}
+  #flightFeedback {padding:7px 0}
+  #flightState {font-size:15px}
+  #flightHelp {font-size:12px; margin-top:3px}
+  #flightPanel[data-listening]:not([data-watching]) #flightPhoto {max-width:160px}
+  #flightPanel[data-watching] {width:min(714px,calc(100vw - 32px))}
+  #flightPanel[data-watching] #flightData {grid-template-columns:1fr 1fr; gap:14px}
+  #flightPanel[data-watching] .flightTop {margin-bottom:0}
+  #flightPanel[data-watching] :is(#flightRoles,#flightHelp) {display:none}
+  #flightPanel[data-watching] #flightPhoto {max-width:min(220px,43dvh); margin:auto}
+  #flightSwitches div {font-size:12px; padding:3px}
+  #flightSwitches small {font-size:10px}
+  #flightSwitches {margin-bottom:6px}
+  #flightChannels {margin-top:6px; gap:4px 10px}
+  #flightChannels > div,#flightChannels output {font-size:11px}
+  #flightActions button {min-height:44px}
+  #flightData {margin-bottom:6px}
+  #flightActivity {margin-top:7px}
+  #flightHistory,#flightPanel[data-watching] #flightHistory {height:37px}
+  #flightPanel[data-driving] {width:min(660px,calc(100vw - 32px)); display:grid; grid-template-columns:1fr 1.15fr; column-gap:16px; align-items:center}
+  #flightPanel[data-driving] .flightTop {grid-column:1/-1}
+  #flightPanel[data-driving] #flightDrive {grid-area:2/2/5/3; padding:0; gap:8px; flex-wrap:wrap}
+  #flightPanel[data-driving] #flightHorizon {order:3; min-height:42px; width:100%}
+  .flightStick button {max-width:min(146px,34dvh)}
+  .flightStick span,.flightStick output {font-size:11px}
+  #flightPanel[data-driving] #flightMeters b {font-size:15px}
+  #flightBadge {min-height:36px; top:calc(var(--safe-top) + 50px); font-size:12px}
+}
+@media (min-width:551px) and (max-width:720px) and (min-height:540px) {
+  #flightBadge {top:calc(var(--safe-top) + 95px)}
+}
+@media (max-width:700px) and (max-height:675px) {
+  #flightPanel[data-watching] #flightRoles {display:none}
+  #flightPanel[data-watching] #flightFeedback {padding:0 0 9px}
+  #flightPanel[data-watching] .flightTop {margin-bottom:0}
+}
+@media (max-width:700px) and (max-height:590px) {
+  #flightPanel[data-watching] #flightPhoto {max-width:178px}
+  #flightPanel[data-watching] #flightActivity {display:none}
+}
+@media (min-width:551px) and (max-width:700px) and (max-height:540px) {
+  #flightPanel[data-watching] #flightActivity {display:block}
+}
+@media (min-width:551px) and (max-height:375px) {
+  #flightPanel[data-watching] {display:grid; grid-template-columns:1fr 1fr; column-gap:14px}
+  #flightPanel[data-watching] .flightTop {grid-column:1/-1}
+  #flightPanel[data-watching] #flightData {display:contents}
+  #flightPanel[data-watching] #flightFeedback {grid-area:2/2; padding:1px 0 5px}
+  #flightPanel[data-watching] #flightReceiver {grid-area:2/1/5/2; align-self:center}
+  #flightPanel[data-watching] #flightReadings {grid-area:3/2}
+  #flightPanel[data-watching] #flightActions {grid-area:4/2}
+  #flightPanel[data-watching] #flightMeters {padding:6px 3px}
+  #flightPanel[data-watching] #flightMeters b {font-size:15px}
+  #flightPanel[data-watching] #flightHistory {height:28px}
+  #flightPanel[data-watching] #flightCount {margin-top:3px}
+  #flightPanel[data-watching] #flightPhoto {max-width:170px}
+}
+@media (max-width:400px) {
+  #flightPanel[data-watching] .flightTop span {display:none}
+  #flightPanel .flightTop h2 {font-size:18px}
+}
+#flightPanel:not([open]) {display:none}
+
+/* Live control keeps the centre of the video clear. The underlying viewer
+   remains inert while the modal controller owns keyboard and touch input. */
+[data-picture] #screen:has(#flightPanel[open][data-driving]) > :is(.hud,#videoControls,#flightBadge) {visibility:hidden}
+[data-picture] #flightPanel[open][data-driving] {
+  --hud-bg:#071017d9;
+  --hud-size:clamp(104px,min(22vw,36dvh),190px);
+  position:fixed; inset:0; margin:0; width:100%; height:100dvh;
+  max-width:none; max-height:none; padding:0; display:block; border:0; border-radius:0;
+  background:transparent; box-shadow:none; overflow:hidden; text-shadow:0 1px 3px #000b;
+}
+[data-picture] #flightPanel[open][data-driving]::backdrop {background:transparent}
+[data-picture] #flightPanel[data-driving] .flightTop {
+  position:absolute; left:var(--safe-left); top:var(--safe-top); margin:0;
+  min-height:44px; padding:0 14px; border-radius:22px; background:var(--hud-bg);
+}
+[data-picture] #flightPanel[data-driving] :is(.flightTop span,#flightClose,#flightHelp,#flightCount) {display:none}
+[data-picture] #flightPanel[data-driving] .flightTop h2 {font-size:15px; color:var(--control); letter-spacing:0}
+[data-picture] #flightPanel[data-driving] #flightFeedback {
+  position:absolute; left:50%; transform:translateX(-50%); top:var(--safe-top);
+  width:min(304px,50vw); min-height:37px; padding:10px 7px 4px;
+  background:var(--hud-bg); border-radius:16px 16px 0 0; text-align:center;
+}
+[data-picture] #flightPanel[data-driving] #flightState {font-size:15px}
+[data-picture] #flightPanel[data-driving] #flightData {
+  display:block; position:absolute; top:calc(var(--safe-top) + 36px);
+  left:50%; transform:translateX(-50%); width:min(304px,50vw);
+  border-radius:0 0 16px 16px; background:var(--hud-bg);
+}
+[data-picture] #flightPanel[data-driving] #flightMeters {background:none; padding:1px 3px 6px; gap:0}
+[data-picture] #flightPanel[data-driving] #flightMeters b {font-size:15px; margin:1px 0}
+[data-picture] #flightPanel[data-driving] #flightMeters small {font-size:11px}
+[data-picture] #flightPanel[data-driving] #flightActions {
+  position:absolute; top:var(--safe-top); right:var(--safe-right); margin:0;
+}
+[data-picture] #flightPanel[data-driving] #flightStop {
+  min-height:44px; padding:0 19px; box-shadow:0 2px 6px #0003; gap:8px; border-radius:22px;
+}
+[data-picture] #flightPanel[data-driving] #flightStop::before {content:""; width:11px; height:11px; background:currentColor; border-radius:2px}
+[data-picture] #flightPanel[data-driving] #flightDrive {display:contents}
+[data-picture] #flightPanel[data-driving] .flightStick {
+  position:absolute; bottom:calc(var(--safe-bottom) + 4px); width:var(--hud-size); gap:3px;
+  text-shadow:0 1px 4px #000,0 0 10px #000; font-weight:600;
+}
+[data-picture] #flightPanel[data-driving] .flightStick:first-child {left:max(var(--safe-left),4vw)}
+[data-picture] #flightPanel[data-driving] .flightStick:last-child {right:max(var(--safe-right),4vw)}
+[data-picture] #flightPanel[data-driving] .flightStick button {
+  margin-bottom:6px; width:100%; max-width:none; border-color:#e5edf699;
+  background:
+    linear-gradient(90deg,transparent 49.6%,#e1edf780 49.9% 50.1%,transparent 50.4%),
+    linear-gradient(0deg,transparent 49.6%,#e1edf780 49.9% 50.1%,transparent 50.4%),
+    radial-gradient(circle,#06101959 42%,#f0f8ff55 43%,#0916205c 45%,#09131ec9);
+  box-shadow:0 1px 10px #0005;
+}
+[data-picture] #flightPanel[data-driving] .flightStick output {background:var(--hud-bg); border-radius:12px; padding:2px 9px; color:white}
+[data-picture] #flightPanel[data-driving] .flightStick span {background:var(--hud-bg); border-radius:12px; padding:2px 7px}
+[data-picture] #flightPanel[data-driving] #flightHorizon {
+  position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--safe-bottom) + 46px);
+  min-height:44px; background:var(--hud-bg); width:108px; border:1px solid #ffffff59; border-radius:22px;
+}
+@media (max-width:795px) {
+  [data-picture] #flightPanel[data-driving] .flightTop h2 {font-size:0}
+  [data-picture] #flightPanel[data-driving] .flightTop h2::before {content:attr(data-board); font-size:14px}
+}
+@media (max-width:550px) and (min-height:441px) {
+  [data-picture] #flightPanel[open][data-driving] {--hud-size:clamp(103px,min(39vw,26dvh),182px)}
+  [data-picture] #flightPanel[data-driving] #flightFeedback {top:calc(var(--safe-top) + 54px); width:min(94vw,304px)}
+  [data-picture] #flightPanel[data-driving] #flightData {top:calc(var(--safe-top) + 90px); width:min(94vw,304px)}
+  [data-picture] #flightPanel[data-driving] .flightStick {bottom:calc(var(--safe-bottom) + 102px)}
+  [data-picture] #flightPanel[data-driving] #flightHorizon {bottom:calc(var(--safe-bottom) + 42px)}
+}
+@media (max-height:440px) {
+  [data-picture] #flightPanel[data-driving] #flightState {font-size:13px}
+  [data-picture] #flightPanel[data-driving] #flightFeedback {min-height:30px; padding:7px 5px 2px}
+  [data-picture] #flightPanel[data-driving] #flightData {top:calc(var(--safe-top) + 29px)}
+  [data-picture] #flightPanel[data-driving] #flightStop {padding:0 13px}
+}
+@media (max-height:440px) and (max-width:460px) {
+  [data-picture] #flightPanel[data-driving] .flightTop {display:none}
+  [data-picture] #flightPanel[data-driving] :is(#flightFeedback,#flightData) {
+    left:var(--safe-left); transform:none; width:calc(100vw - 118px - var(--safe-left) - var(--safe-right));
+  }
+  [data-picture] #flightPanel[data-driving] #flightState {font-size:11px}
+  [data-picture] #flightPanel[data-driving] #flightMeters small {display:none}
+  [data-picture] #flightPanel[data-driving] #flightHorizon {width:78px}
+  [data-picture] #flightPanel[open][data-driving] {--hud-size:min(28vw,33dvh)}
+}

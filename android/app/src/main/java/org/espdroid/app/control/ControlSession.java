@@ -33,6 +33,7 @@ public final class ControlSession implements Runnable {
 
     private final Link link;
     private final Listener listener;
+    private final boolean disarmedOnly;
     private final LongSupplier clock;
     private final DroneReports reports = new DroneReports();
     private final StreamReader reader = new StreamReader(new StreamReader.Output() {
@@ -64,6 +65,11 @@ public final class ControlSession implements Runnable {
 
     /** The clock gives milliseconds. */
     public ControlSession(Link link, Listener listener, LongSupplier clock) {
+        this(link, listener, clock, link.serialBridge());
+    }
+
+    ControlSession(Link link, Listener listener, LongSupplier clock, boolean experimental) {
+        disarmedOnly = experimental || link.serialBridge();
         this.link = link;
         this.listener = listener;
         this.clock = clock;
@@ -87,7 +93,7 @@ public final class ControlSession implements Runnable {
 
     /** From any thread, with every press and release of ARM. */
     public void press(boolean down) {
-        pressed = down;
+        pressed = down && !disarmedOnly;
     }
 
     /** From any thread. */
@@ -96,8 +102,11 @@ public final class ControlSession implements Runnable {
     }
 
     @Override public void run() {
-        boolean cut = false;
         try {
+            if (stopped) {
+                end(ControlEnd.STOPPED);
+                return;
+            }
             link.write("\nBENCH65\n".getBytes(StandardCharsets.US_ASCII));
             long started = clock.getAsLong();
             show(new ControlState(ControlState.Phase.CONNECTING, DroneReading.NONE, ArmBlock.NO_LINK, Arm.OFF, false));
@@ -137,6 +146,11 @@ public final class ControlSession implements Runnable {
 
     private void hear(String line) {
         long now = clock.getAsLong();
+        if (ready && disarmedOnly && (line.equals("BF !FS!") ||
+                line.startsWith("BL ") && !line.endsWith(" 1"))) {
+            end(ControlEnd.CONNECTION_LOST);
+            return;
+        }
         if (!ready) {
             if (line.equals("BENCH65 READY 2")) {
                 ready = true;
@@ -212,7 +226,7 @@ public final class ControlSession implements Runnable {
             spend(block);
         }
         /* The board accepts movement only with a live link and outside of an attempt to arm. */
-        boolean free = reply != null && reply.linked() && !reply.holding() && !sent.arm() && !resting(now)
+        boolean free = canControl(now) && !reply.holding() && !sent.arm() && !resting(now)
                 && !pressed && !refused();
         return free ? ControlFrame.of(sticks, horizon) : ControlFrame.REST;
     }
@@ -255,8 +269,12 @@ public final class ControlSession implements Runnable {
         };
     }
 
+    private boolean canControl(long now) {
+        return reply != null && reply.linked() && (!disarmedOnly || reports.hasFreshReturn(now));
+    }
+
     private ControlState state(long now) {
-        boolean linked = reply != null && reply.linked();
+        boolean linked = canControl(now);
         Arm arm = !linked || !reply.holding() ? Arm.OFF : reply.arming() ? Arm.ON : Arm.HOLDING;
         return new ControlState(linked ? ControlState.Phase.CONTROLLING : ControlState.Phase.SEARCHING,
                 reports.read(now), armBlock(now), arm, sent.horizon());

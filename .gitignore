@@ -1,3 +1,7 @@
 /reference/
 /build/
 .DS_Store
+
+**/build/
+**/__pycache__/
+*.pyc

@@ -92,8 +92,12 @@ public final class ViewerOverlay extends FrameLayout {
         if (margin > 126 * density && getHeight() > 325 * density && margin >= warning.getWidth() + inset) {
             warning.offsetLeftAndRight((margin - warning.getWidth()) / 2 - warning.getLeft());
         }
-        View drive = findViewById(R.id.drive);
-        if (getWidth() > getHeight()) drive.offsetTopAndBottom(getHeight() - inset - drive.getHeight() - drive.getTop());
+        View drive = findViewById(R.id.radio_actions);
+        if (getWidth() > getHeight()) {
+            int reserve = warning.getBottom() > getHeight() - inset * 2 && warning.getLeft() < drive.getRight()
+                    && warning.getRight() > drive.getLeft() ? warning.getHeight() + inset : 0;
+            drive.offsetTopAndBottom(getHeight() - inset - reserve - drive.getHeight() - drive.getTop());
+        }
         View clock = findViewById(R.id.record_clock);
         if (clock.getVisibility() == VISIBLE && getWidth() > getHeight()) {
             int rightInset = Math.max(inset, (margin - clock.getWidth()) / 2);

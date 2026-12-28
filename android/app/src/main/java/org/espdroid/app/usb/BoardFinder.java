@@ -27,7 +27,7 @@ public final class BoardFinder {
         void failed(Problem problem);
     }
 
-    private static final int MOST_BOARDS = 2;
+    private static final int MOST_BOARDS = 4;
 
     private final Context context;
     private final Listener listener;
@@ -68,6 +68,8 @@ public final class BoardFinder {
             return;
         }
         List<UsbDevice> boards = unused();
+        // A plain serial adapter is only probed on an explicit connection request.
+        if (!ask) boards.removeIf(BoardPort::bridge);
         if (boards.isEmpty() || boards.size() > MOST_BOARDS) {
             listener.failed(boards.isEmpty() ? Problem.NO_BOARD : Problem.TOO_MANY_BOARDS);
             return;

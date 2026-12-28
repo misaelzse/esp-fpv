@@ -46,8 +46,11 @@ public final class ControlSessionTest implements ControlSession.Listener {
         plan.put(time, action);
     }
 
-    private void run(Link board) {
+    private void run(Link board) { run(board, false); }
+
+    private void run(Link board, boolean bridge) {
         session = new ControlSession(new Link() {
+            @Override public boolean serialBridge() { return bridge; }
             @Override public int read(byte[] buffer) throws IOException {
                 return board.read(buffer);
             }
@@ -62,6 +65,17 @@ public final class ControlSessionTest implements ControlSession.Listener {
             }
         }, this, () -> now);
         session.run();
+    }
+
+    @Test public void esp8266AlwaysSendsDisarmedFrames() {
+        at(6000, () -> session.press(true));
+        at(8200, () -> session.press(false));
+        at(9800, () -> session.stop());
+        run(new DemoControl(() -> now, this::pass), true);
+        assertEquals(ControlEnd.STOPPED, end);
+        assertTrue(states.stream().anyMatch(s -> s.phase()==Phase.CONTROLLING));
+        assertEquals(0, armed());
+        for (String line : sent) if (line.startsWith("B2 ")) assertTrue(line.endsWith(" 0"));
     }
 
     private void runDemo() {

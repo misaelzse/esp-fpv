@@ -17,6 +17,14 @@ final class HeardLink implements Link {
         this.link = link;
     }
 
+    @Override public boolean serialBridge() { return link.serialBridge(); }
+
+    /** Discard the probe responses for text protocols, including any ERR command from probing. */
+    void discard() {
+        again = new byte[0];
+        heard.reset();
+    }
+
     /** The next reads start from the beginning. */
     void rewind() {
         again = heard.toByteArray();

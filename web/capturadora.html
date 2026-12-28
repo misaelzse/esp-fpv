@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#091018">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>esp-fpv · Capturadora USB</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="radio/flight.css">
+  <script src="camera.mjs" type="module"></script>
+</head>
+<body class="uvc">
+  <svg aria-hidden="true" class="symbols" viewBox="0 0 24 24">
+    <defs>
+      <symbol id="plug" viewBox="0 0 24 24"><path d="M12 21V3l-3 3m3-3 3 3M12 17l-6-6V8m6 6 6-6V6"/><circle cx="6" cy="7" r="1.25"/><path d="M17 4h2v2h-2z"/><circle cx="12" cy="20" r="1.75"/></symbol>
+      <symbol id="camera" viewBox="0 0 24 24"><path d="M5 6h2l2-3h6l2 3h2q3 0 3 3v9q0 3-3 3H5q-3 0-3-3V9q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+      <symbol id="video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></symbol>
+      <symbol id="wide" viewBox="0 0 24 24"><path d="M4 10V4h6M4 14v6h6M14 4h6v6m0 4v6h-6"/></symbol>
+      <symbol id="warn" viewBox="0 0 24 24"><path d="M10 4 2 18q-1 3 2 3h16q3 0 2-3L14 4q-2-3-4 0ZM12 9v4m0 4v.1"/></symbol>
+      <symbol id="file" viewBox="0 0 24 24"><path d="M3 19V6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2ZM3 10h18"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 4q0-1 1 0l13 8L7 20q-1 1-1 0Z"/></symbol>
+      <symbol id="radio" viewBox="0 0 24 24">
+        <path d="M4.6 17.6a10 10 0 0 1 0-13.2m14.8 0a10 10 0 0 1 0 13.2M7.9 14.8a5.6 5.6 0 0 1 0-7.6m8.2 0a5.6 5.6 0 0 1 0 7.6M12 11v10"/>
+        <circle cx="12" cy="11" r="2.3" fill="currentColor" stroke="none"/>
+      </symbol>
+      <symbol id="gear" viewBox="0 0 24 24">
+        <path d="M2 5h5m5 0h10M2 12h11m5 0h4M2 19h3m5 0h12"/>
+        <circle cx="9.5" cy="5" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><circle cx="7.5" cy="19" r="2.5"/>
+      </symbol>
+      <symbol id="imageIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
+      <symbol id="guides" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="2"/><path d="M9 4v16M15 4v16M3 9.2h18M3 14.8h18"/></symbol>
+      <symbol id="crop" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m8 9-3 3 3 3m8-6 3 3-3 3"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    </defs>
+  </svg>
+  <main id="monitor" aria-label="Monitor de video">
+    <section id="screen" aria-label="Visor">
+      <video id="inputVideo" autoplay muted playsinline hidden></video>
+      <div id="viewfinder">
+        <canvas id="picture" width="320" height="240" hidden></canvas>
+        <div id="gridLines" aria-hidden="true"></div>
+      </div>
+      <div id="detectionLayer" aria-hidden="true"></div>
+      <div id="stage">
+        <div class="welcome">
+          <div class="art" aria-hidden="true">
+            <svg class="receiverArt" viewBox="0 0 312 258" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <g stroke="#1A2A39" stroke-width=".9"><circle cx="156" cy="129" r="119"/><circle cx="156" cy="129" r="98"/><circle cx="156" cy="129" r="75"/></g>
+              <path stroke="#536572" stroke-width="1.3" d="M55 129h6m-3 -3v6m193 -3h6m-3 -3v6M153 31h6m-3 -3v6M153 227h6m-3 -3v6"/>
+              <rect x="135" y="43" width="42" height="42" rx="3" fill="#96A9B7" stroke="#C6D1DA"/>
+              <path d="M136 46h40v7h-40" fill="#C0D1DC"/>
+              <path stroke="#1D2831" stroke-width="5" stroke-linecap="butt" d="M143 60h8m10 0h8"/>
+              <rect x="105" y="77" width="104" height="132" rx="17" fill="#050A0F"/>
+              <rect x="104" y="73" width="104" height="132" rx="17" fill="#354957"/>
+              <rect x="104" y="71" width="104" height="130" rx="17" fill="#1A2936" stroke="#677D8B" stroke-width="1.5"/>
+              <path stroke="#455B6D" d="M118 77h75M108 97v76m96-76v76M108 163h96"/>
+              <circle cx="156" cy="116" r="25" fill="#101924" stroke="#385164"/>
+              <g stroke="#FFC45A" stroke-width="2.4"><rect x="141" y="107" width="19" height="17" rx="3"/><path d="m160 113 9-5v15l-9-5Z"/></g>
+              <path d="M145 140h22" stroke="#678091" stroke-width="1.8"/>
+              <circle cx="156" cy="151" r="7" fill="#FFC45A" opacity=".15"/><circle cx="156" cy="151" r="2.5" fill="#FFC45A"/>
+              <path d="M130 172h52v9l-6 6h-40l-6-6Z" fill="#050B12" stroke="#A1B0BB" stroke-width="2.3"/>
+              <path stroke="#E3B876" stroke-width="2" d="M137 179h38"/><path stroke="#516775" d="M114 168v14m84-14v14"/>
+            </svg>
+          </div>
+          <div class="setup">
+            <div class="identity">
+              <div class="brand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</div>
+              <span class="band" data-en="Video · USB UVC">Video · USB UVC</span>
+              <div id="preferences"><button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button></div>
+            </div>
+            <div id="blank">
+              <h1 id="screenTitle"></h1>
+              <ol id="steps">
+                <li data-en="Connect the capture card to the receiver’s video output.">Conectá la capturadora a la salida de video del receptor.</li>
+                <li data-en="Plug it into USB and select it by name in the camera list.">Enchufala por USB y elegila por nombre en la lista de cámaras.</li>
+              </ol>
+              <p id="help" hidden></p>
+            </div>
+            <div id="actions">
+              <label class="sr" id="inputLabel" for="cameraInput" hidden data-en="Select a camera">Seleccioná una cámara</label>
+              <select id="cameraInput" hidden></select>
+              <button class="action primary" id="startCamera" hidden><svg aria-hidden="true"><use href="#play"/></svg><span></span></button>
+              <button class="action primary" id="listInputs"><svg aria-hidden="true"><use href="#camera"/></svg><span></span></button>
+              <p id="privacy" data-en="Your default camera may turn on briefly to list inputs. The microphone stays off.">La cámara predeterminada puede encenderse un instante al buscar entradas. El micrófono queda apagado.</p>
+              <div class="alternatives"><nav id="switcher" aria-label="Fuente de video"><a id="back" href="index.html"><svg aria-hidden="true"><use href="#plug"/></svg><span>ESP32-C5</span></a></nav></div>
+            </div>
+            <div id="noticeSlot"><p role="alert" id="notice" hidden></p></div>
+            <div id="warningSlot"><span id="warning"><svg aria-hidden="true"><use href="#warn"/></svg><span data-en="Slow video · Do not fly">Imagen lenta · No volar</span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="hud">
+        <div class="sourceInfo">
+          <div id="stopSlot"></div>
+          <div class="status"><i></i><span id="source"></span></div>
+        </div>
+        <div class="channel"><svg aria-hidden="true"><use href="#radio"/></svg><span id="tuned"></span><span id="standard"></span></div>
+        <div class="metrics">
+          <div class="fps"><svg aria-hidden="true"><use href="#pulse"/></svg><span id="rate"></span></div>
+          <button id="fullscreen" class="icon" hidden><svg aria-hidden="true"><use href="#wide"/></svg></button>
+        </div>
+      </div>
+      <div id="videoControls">
+        <div id="leftRail" class="rail">
+          <button id="gridButton" aria-pressed="false"><i><svg aria-hidden="true"><use href="#guides"/></svg></i><span data-en="Grid">Guías</span></button>
+          <button id="fitButton" aria-pressed="false"><i><svg aria-hidden="true"><use href="#crop"/></svg></i><span data-en="Fill">Llenar</span></button>
+        </div>
+        <div class="rail dock">
+          <button id="photo" disabled><i><svg aria-hidden="true"><use href="#camera"/></svg></i><span data-en="Photo">Foto</span></button>
+          <button id="record" aria-pressed="false" disabled><i></i><span></span></button>
+          <button id="imageButton" aria-controls="imageDrawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#imageIcon"/></svg></i><span data-en="Image">Imagen</span></button>
+        </div>
+      </div>
+      <div id="videoFooter"></div>
+      <div class="sr" id="state" role="status"></div>
+      <dialog id="drawer" aria-labelledby="optionsTitle">
+        <div class="dialogHeader"><h2 id="optionsTitle" data-en="Viewer settings">Ajustes del visor</h2>
+          <button class="icon" id="closeDrawer" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div class="setting">
+          <b id="languageLabel" data-en="Language">Idioma</b>
+          <div id="language" role="group" aria-labelledby="languageLabel">
+            <button lang="es" aria-pressed="true">Español</button>
+            <button lang="en" aria-pressed="false">English</button>
+          </div>
+        </div>
+        <div class="setting">
+          <label for="colors" data-en="Colors">Colores</label>
+          <select id="colors">
+            <option value="mixed" data-en="Amber · green signal">Ámbar · señal verde</option>
+            <option value="amber" data-en="Amber">Ámbar</option>
+            <option value="green" data-en="Green">Verde</option>
+          </select>
+        </div>
+        <div class="connection">
+          <h3 data-en="Camera input">Entrada de cámara</h3>
+          <p id="advice" data-en="Your system must recognize the capture card as a camera.">El sistema debe reconocer la capturadora como cámara.</p>
+        </div>
+        <h3 data-en="Video details">Datos de video</h3>
+        <dl>
+          <dt data-en="Source">Entrada</dt><dd id="deviceName">—</dd>
+          <dt data-en="Resolution">Resolución</dt><dd id="dimensions">—</dd>
+          <dt data-en="Frames received">Cuadros recibidos</dt><dd id="frames">—</dd>
+        </dl>
+        <p class="detail" data-en="Photos and clips stay on this device. Recording stops at 5 min or about 64 MiB.">Las fotos y los clips quedan en este equipo. Cada grabación dura hasta 5 min o unos 64 MiB.</p>
+      </dialog>
+      <dialog id="imageDrawer" aria-labelledby="imageTitle">
+        <div class="dialogHeader">
+          <h2 id="imageTitle" data-en="Image settings">Ajustes de imagen</h2>
+          <button class="icon" id="closeImage" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div class="objectSettings">
+          <div class="setting">
+            <label for="detectObjects"><span data-en="Detect objects">Detectar objetos</span>
+              <small data-en="COCO-SSD · On this device">COCO-SSD · En este equipo</small>
+            </label>
+            <input type="checkbox" id="detectObjects" role="switch" aria-controls="detectorOptions" aria-describedby="detectionStatus" autocomplete="off">
+          </div>
+          <div id="detectorOptions" hidden>
+            <div class="adjust">
+              <label for="confidence" data-en="Minimum confidence">Confianza mínima</label><output for="confidence" id="confidenceValue"></output>
+              <input type="range" id="confidence" min="30" max="95" step="5" value="50">
+            </div>
+          </div>
+          <p id="detectionStatus" class="radioDetail" hidden></p>
+        </div>
+        <div class="adjust">
+          <label for="brightness" data-en="Brightness">Brillo</label><output for="brightness" id="brightnessValue">100%</output>
+          <input id="brightness" type="range" min="50" max="160" value="100">
+        </div>
+        <div class="adjust">
+          <label for="contrast" data-en="Contrast">Contraste</label><output for="contrast" id="contrastValue">100%</output>
+          <input id="contrast" type="range" min="50" max="180" value="100">
+        </div>
+        <div class="setting">
+          <label for="monochrome" data-en="Grayscale">Escala de grises</label>
+          <input type="checkbox" id="monochrome">
+        </div>
+        <button id="resetImage" class="action" data-en="Reset display">Restablecer vista</button>
+        <p class="detail" data-en="These changes only affect the display. Photos and clips keep the original picture.">Los ajustes sólo afectan la pantalla. Las fotos y los clips conservan la imagen original.</p>
+      </dialog>
+    </section>
+  </main>
+  <noscript>Este visor necesita JavaScript. JavaScript is required.</noscript>
+</body>
+</html>

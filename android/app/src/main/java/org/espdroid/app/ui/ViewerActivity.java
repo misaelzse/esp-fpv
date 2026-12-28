@@ -20,6 +20,8 @@ import org.espdroid.app.R;
 import org.espdroid.app.boards.Boards;
 import org.espdroid.app.demo.DemoControl;
 import org.espdroid.app.demo.DemoReceiver;
+import org.espdroid.app.demo.DemoMonitor;
+import org.espdroid.app.monitor.MonitorSession;
 import org.espdroid.app.receiver.Channel;
 import org.espdroid.app.receiver.Link;
 import org.espdroid.app.receiver.ReceiverKey;
@@ -41,6 +43,8 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
     private OverlayControls overlay;
     private CaptureControls capture;
     private ControlDeck control;
+    private MonitorPanel monitor;
+    private boolean trying;
     private boolean simulation;
     private final Runnable hideNotice = () -> notice.setVisibility(View.GONE);
 
@@ -56,6 +60,11 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         picker.setup(this::tune, this::closePicker);
         overlay = new OverlayControls(screen);
         control = new ControlDeck(findViewById(R.id.control), this::leaveControl);
+        monitor = new MonitorPanel(findViewById(R.id.monitor_panel), findViewById(R.id.monitor_badge), this::monitorEnded);
+        findViewById(R.id.monitor_badge).setOnClickListener(v -> openMonitor());
+        findViewById(R.id.monitor_return).setOnClickListener(v -> closeMonitor());
+        findViewById(R.id.monitor_tx).setOnClickListener(v -> openControl());
+        findViewById(R.id.monitor_disconnect).setOnClickListener(v -> monitorEnded(MonitorSession.Phase.CLOSED));
         finder = new BoardFinder(this, this);
         findViewById(R.id.connect).setOnClickListener(v -> finder.find(true));
         findViewById(R.id.demo).setOnClickListener(v -> chooseDemo());
@@ -117,13 +126,17 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
 
     private void back() {
         if (picker.getVisibility() == View.VISIBLE) closePicker();
+        else if (monitor.showing()) {
+            if (session != null) closeMonitor();
+            else end(0);
+        }
         else if (control.isOpen()) leaveControl();
         else if (working()) end(0);
         else finish();
     }
 
     private boolean working() {
-        return session != null || control.ready();
+        return session != null || control.ready() || monitor.ready();
     }
 
     @Override public void identifying() {
@@ -136,11 +149,22 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
     /** A board that arrives while another one works joins it, unless that one does the same. */
     @Override public void opened(Boards boards) {
         restoreConnect();
-        Boards extra = new Boards(session == null ? null : boards.video(), control.ready() ? boards.control() : null);
-        extra.close();
-        if (boards.control() != null && extra.control() == null) control.connect(boards.control());
-        if (boards.video() != null && extra.video() == null) begin(boards.video());
-        else if (session == null) begin(null);
+        boolean demo = boards.video() instanceof DemoReceiver || boards.control() instanceof DemoControl
+                || boards.monitor() instanceof DemoMonitor;
+        if (working() && demo != trying) {
+            boards.close();
+            return;
+        }
+        trying = demo;
+        if (boards.control() != null) control.connect(boards.control(), false);
+        if (boards.tx8266() != null) control.connect(boards.tx8266(), true);
+        if (boards.monitor() != null) monitor.connect(boards.monitor());
+        if (boards.video() != null) {
+            if (session == null) {
+                closeMonitor();
+                begin(boards.video());
+            } else boards.video().close();
+        } else if (session == null && !control.isOpen()) begin(null);
         findViewById(R.id.drive).setVisibility(control.ready() ? View.VISIBLE : View.GONE);
     }
 
@@ -155,14 +179,50 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
     }
 
     private void chooseDemo() {
-        String[] choices = {getString(R.string.demo_video), getString(R.string.demo_control), getString(R.string.demo_both)};
-        new AlertDialog.Builder(this).setTitle(R.string.demo).setItems(choices, (dialog, chosen) -> opened(new Boards(
-                chosen == 1 ? null : new DemoReceiver(SystemClock::elapsedRealtime, SystemClock::sleep),
-                chosen == 0 ? null : new DemoControl(SystemClock::elapsedRealtime, SystemClock::sleep)))).show();
+        String[] choices = {getString(R.string.demo_video), getString(R.string.demo_control),
+                getString(R.string.demo_both), getString(R.string.radio_demo)};
+        new AlertDialog.Builder(this).setTitle(R.string.demo).setItems(choices, (dialog, chosen) -> {
+            if (chosen == 3) opened(new Boards(null, null, new DemoMonitor(), null));
+            else opened(new Boards(
+                    chosen == 1 ? null : new DemoReceiver(SystemClock::elapsedRealtime, SystemClock::sleep),
+                    chosen == 0 ? null : new DemoControl(SystemClock::elapsedRealtime, SystemClock::sleep)));
+        }).show();
+    }
+
+    private void openMonitor() {
+        if (!monitor.ready() || control.isOpen()) return;
+        closePicker();
+        screen.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        overlay.picking(true);
+        monitor.present(session != null, control.ready());
+    }
+
+    private void closeMonitor() {
+        if (!monitor.showing()) return;
+        monitor.hide();
+        screen.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        overlay.picking(false);
+    }
+
+    private void monitorEnded(MonitorSession.Phase reason) {
+        closeMonitor();
+        monitor.disconnect();
+        int message = switch (reason) {
+            case CLOSED -> 0;
+            case UNPAIRED -> R.string.radio_no_profile;
+            case FINISHED -> R.string.radio_end;
+            default -> R.string.radio_lost;
+        };
+        if (session == null && !control.ready()) end(message);
+        else {
+            if (session == null && !control.isOpen()) openControl();
+            if (message != 0) notifyResult(message);
+        }
     }
 
     private void openControl() {
         if (!control.ready()) return;
+        closeMonitor();
         closePicker();
         overlay.driving(true);
         findViewById(R.id.caution).setVisibility(View.GONE);
@@ -171,12 +231,13 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
 
     /** Back to the video, or to the start without it. */
     private void leaveControl() {
-        if (session == null) {
+        if (session == null && !monitor.ready()) {
             end(0);
             return;
         }
         control.close();
         overlay.driving(false);
+        if (session == null) openMonitor();
         findViewById(R.id.caution).setVisibility(View.VISIBLE);
     }
 
@@ -210,7 +271,8 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         welcome.setVisibility(View.GONE);
         bars(false);
         if (link == null) {
-            openControl();
+            if (monitor.ready()) openMonitor();
+            else openControl();
             return;
         }
         // An old reader can still deliver rows while closing, so sessions never share a picture.
@@ -231,6 +293,9 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
     private void end(int reason) {
         if (session != null) session.stop();
         if (capture != null) capture.close();
+        trying = false;
+        closeMonitor();
+        monitor.disconnect();
         control.disconnect();
         session = null;
         capture = null;
@@ -251,7 +316,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
     }
 
     private void openPicker(ViewerSheet.Page page) {
-        if (session == null || !canTune()) return;
+        if (session == null || !canTune() || monitor.showing() || control.isOpen()) return;
         overlay.picking(true);
         screen.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         picker.open(page, state, simulation);
@@ -387,7 +452,23 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
 
         @Override public void ended(IOException error) {
             runOnUiThread(() -> {
-                if (session == owner) end(error == null ? 0 : R.string.connection_lost);
+                if (session != owner) return;
+                if (!monitor.ready() || control.isOpen()) {
+                    end(error == null ? 0 : R.string.connection_lost);
+                    return;
+                }
+                // Losing video need not discard a separate passive receiver.
+                if (capture != null) capture.close();
+                capture = null;
+                session = null;
+                state = null;
+                view.show(null);
+                closePicker();
+                picker.end();
+                overlay.reset();
+                screen.setVisibility(View.GONE);
+                openMonitor();
+                if (error != null) notifyResult(R.string.connection_lost);
             });
         }
     }

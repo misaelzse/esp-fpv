@@ -1,0 +1,349 @@
+import {setupObjects} from './objects.mjs';
+import {setupLook} from './look.mjs';
+import {caption,exampleTuner} from './tuner.mjs';
+import {setupRadio} from './channel-ui.mjs';
+import {setupLanguage, setupMonitor} from './monitor.mjs';
+import {Picture, Receiver, Stream} from './stream.mjs';
+import {open} from './usb.mjs';
+import {Capture} from './capture.mjs';
+
+const $ = id => document.getElementById(id);
+const canvas = $('picture');
+const ctx = canvas.getContext('2d', {alpha: false});
+const transport = $('transport');
+const serial = Boolean(navigator.serial?.requestPort);
+const usb = Boolean(navigator.usb?.requestDevice);
+const onAndroid = /Android/i.test(navigator.userAgent);
+transport.options[0].disabled = !serial;
+transport.options[1].disabled = !usb;
+if (usb && (!serial || onAndroid)) transport.value = 'usb';
+
+let current = null, pending = false, notice = null;
+const locale = setupLanguage(['Video USB', 'USB video'], render);
+const {tr} = locale;
+function set(el, str) {
+  if (el.textContent !== str) el.textContent = str;
+}
+const updateMonitor = setupMonitor();
+const objects = setupObjects();
+const panels = setupRadio(render);
+const look = setupLook(() => current?.pic);
+const preview = new URLSearchParams(location.search).get('demo');
+const capture = new Capture(canvas, render, () => report('capture'));
+
+const messages = {
+  tuning: ['La C5 no confirmó el cambio. Revisá el canal y volvé a elegirlo.', 'The C5 did not confirm the change. Check the channel and select it again.'],
+  scan: ['La C5 no confirmó el final de la búsqueda. Comprobá la sintonía.', 'The C5 did not confirm the end of the scan. Check the receiver channel.'],
+  failed: ['No se pudo abrir la C5. Cerrá la otra app que usa el puerto y volvé a elegirlo.', 'Could not open the C5. Close any other app using the port, then select it again.'],
+  identity: ['El dispositivo seleccionado no es un puerto USB Serial/JTAG de Espressif.', 'The selected device is not an Espressif USB Serial/JTAG port.'],
+  noCDC: ['No se encontró una interfaz de datos USB compatible. Probá con Web Serial en la computadora.', 'No compatible USB data interface found. Try Web Serial on a computer.'],
+  lost: ['Se cortó el USB. Revisá el cable y volvé a conectar la C5.', 'USB disconnected. Check the cable and reconnect the C5.'],
+  closing: ['El puerto no confirmó el cierre. Desenchufá y volvé a conectar la C5.', 'The USB port may still be open. Unplug and reconnect the C5.'],
+  file: ['El archivo no contiene filas válidas de video C5VRX.', 'The file contains no valid C5VRX video rows.'],
+  size: ['Elegí un archivo de hasta 64 MiB.', 'Choose a file up to 64 MiB.'],
+  sample: ['No se pudo leer la muestra local. Abrí el visor desde su servidor local.', 'Could not read the sample. Open the viewer from its local server.'],
+  capture: ['No se pudo guardar la captura en este navegador.', 'Could not save the capture in this browser.'],
+  fullscreen: ['El navegador no permitió abrir la pantalla completa.', 'The browser blocked full screen mode.'],
+};
+function report(code) {
+  notice = code;
+  render();
+}
+
+function labels(phase) {
+  switch (phase) {
+    case 'identify': return [tr('Identificando la placa', 'Identifying the board'), tr('Esperando el mensaje de C5VRX. Todavía no se enviaron órdenes.', 'Waiting for the C5VRX greeting. No commands sent yet.')];
+    case 'unknown': return [tr('Sin identificar', 'Not identified'), tr('No se detectó C5VRX. Comprobá el puerto y el firmware. No se envió ninguna orden.', 'C5VRX not detected. Check the port and firmware. No commands sent.')];
+    case 'waiting': return [tr('C5VRX detectado', 'C5VRX detected'), tr('Comprobando la salida de video USB.', 'Checking USB video output.')];
+    case 'noVideo': return [tr('Sin video USB', 'No USB video'), tr('Comprobá que la C5 tenga la versión de C5VRX con la extensión de video USB.', 'Check that the C5 runs C5VRX with the USB video extension.')];
+    case 'refused': return [tr('Video no disponible', 'Video unavailable'), tr('La placa rechazó el inicio del video. Comprobá el modo de la C5 y volvé a conectarla.', 'The board refused video streaming. Check the C5 mode and reconnect.')];
+    case 'noSignal': return [tr('Esperando imagen', 'Waiting for video'), tr('Elegí un canal o tocá Buscar para recorrer las seis bandas.', 'Choose a channel or tap Scan to search all six bands.')];
+    case 'video': return [tr('Recibiendo video', 'Receiving video'), ''];
+    case 'file': return [tr('Archivo local', 'Local file'), tr('Leyendo datos guardados en este equipo.', 'Reading data from this device.')];
+    case 'ended': return [tr('Fin del archivo', 'End of file'), ''];
+    case 'sample': return [tr('Prueba sin placa', 'Test without a board'), tr('Leyendo la muestra del simulador.', 'Reading the simulator sample.')];
+    case 'pending': return [tr('Abriendo puerto', 'Opening port'), tr('Elegí el puerto de tu ESP32-C5.', 'Select your ESP32-C5 port.')];
+    case 'closing': return [tr('Cerrando puerto', 'Closing port'), ''];
+    default: return [tr('Conectá tu receptor', 'Connect your receiver'), tr('Conectá tu ESP32-C5 con el firmware de video C5VRX.', 'Connect your ESP32-C5 running C5VRX USB video firmware.')];
+  }
+}
+
+function render() {
+  const s = current;
+  const live = s?.kind === 'live';
+  const tuner = s?.tuner;
+  if (tuner && s.epoch !== tuner.epoch) clearPicture(s);
+  const phase = pending || (tuner?.scan ? 'scanning' : tuner?.target ? 'tuning' : s?.rx?.phase || s?.kind || 'idle');
+  const [title, help] = phase === 'scanning' ? [
+    tr('Buscando video','Scanning for video'),
+    tr('48 canales en 6 bandas','48 channels across 6 bands')+' · '+Math.floor((performance.now()-tuner.scan.since)/1000)+' s',
+  ] : phase === 'tuning' ? [
+    tr('Sintonizando ','Tuning to ')+tuner.target.id,caption(tuner.target),
+  ] : labels(phase);
+  const pic = s?.pic;
+  const visible = !!s?.drawn && !tuner?.busy && (!live || phase === 'video');
+  if (document.body.dataset.state !== phase) document.body.dataset.state = phase;
+  $('blank').hidden = visible;
+  canvas.hidden = !visible;
+  set($('screenTitle'), title);
+  set($('help'), help);
+  set($('state'), phase === 'idle' ? tr('Desconectado', 'Disconnected') : title);
+  const source = live ? 'USB' : s?.kind === 'sample' ? tr('Simulación', 'Simulation') : s ? tr('Archivo', 'File') : tr('Sin conexión', 'Offline');
+  set($('source'), source);
+  set($('tuned'), caption(tuner?.current) || (tuner?.ready ? tr('Canales','Channels') : ''));
+  set($('rate'), visible && s.fps != null && phase !== 'ended' ? locale.fps(s.fps) : '');
+  set($('standard'), pic?.width ? (pic.pal ? 'PAL' : 'NTSC') + ' · ' + (pic.four ? 4 : 8) + tr(' bits', '-bit') : 'PAL / NTSC');
+  set($('videoMode'),pic?.width ? $('standard').textContent : '—');
+  set($('dimensions'), pic?.width ? pic.width + ' × ' + pic.height : '—');
+  set($('rows'), s ? String(s.decoder.good) : '—');
+  set($('damaged'), s ? String(s.decoder.bad) : '—');
+  $('photo').disabled = !visible;
+  $('photo').ariaLabel = tr('Guardar foto PNG', 'Save PNG photo');
+  $('record').hidden = !capture.supported;
+  $('record').disabled = !capture.recording && (!visible || phase === 'ended');
+  $('record').setAttribute('aria-pressed', String(!!capture.recording));
+  const elapsed = Math.floor((performance.now() - capture.started) / 1000);
+  const time = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
+  set($('record').querySelector('span'), capture.recording ? tr('Parar ', 'Stop ') + time : tr('Grabar', 'Record'));
+  $('fullscreen').hidden = !document.fullscreenEnabled;
+  $('fullscreen').ariaLabel = document.fullscreenElement ? tr('Salir de pantalla completa', 'Exit fullscreen') : tr('Pantalla completa', 'Fullscreen');
+  transport.disabled = live || !!pending || !(serial && usb);
+  $('connect').disabled = !!pending || !(serial || usb);
+  set($('connect').querySelector('span'), live ? tr('Desconectar', 'Disconnect') : tr('Conectar por USB', 'Connect via USB'));
+  $('sample').disabled = $('openFile').disabled = !!pending || live;
+  $('cameraLink').hidden = !!pending || live || !!capture.recording;
+  set($('sample').querySelector('span'), s?.kind === 'sample' ? tr('Detener prueba', 'Stop test') : tr('Probar sin placa', 'Try without a board'));
+  set($('openFile').querySelector('span'), s?.file ? tr('Cerrar archivo', 'Close file') : tr('Abrir .stream', 'Open .stream'));
+  const advice = !window.isSecureContext ? tr('Usá HTTPS o localhost para activar USB.', 'Use HTTPS or localhost to enable USB.')
+    : !serial && !usb ? tr('Sin acceso USB en este navegador. Podés probar la muestra o abrir un archivo. Para la C5 usá Chrome de escritorio.', 'USB is unavailable in this browser. Try the sample or open a file. Use desktop Chrome for the C5.')
+    : live ? tr('Al desconectar se libera el puerto USB.', 'Disconnect to release the USB port.')
+    : transport.value === 'usb' ? tr('WebUSB requiere acceso a la interfaz de datos de la C5. En Android usá un cable OTG.', 'WebUSB needs access to the C5 data interface. Use an OTG cable on Android.')
+    : tr('Elegí el puerto USB de la C5. Cerrá antes el monitor serie y otras apps que usen el puerto.', 'Select the C5 USB port. First close any serial monitor or app using the port.');
+  set($('advice'), advice);
+  const warning = notice || tuner?.error;
+  $('notice').hidden = !warning;
+  set($('notice'), warning ? tr(...messages[warning]) : '');
+  if (phase === 'idle' && !serial && !usb) set($('help'), advice);
+  updateMonitor(s?.file ? 'file' : s?.kind || 'idle', visible, locale.lang, !!pending, !!tuner?.ready);
+  objects.update(visible, locale.lang, !s);
+  $('objectExample').hidden = s?.kind !== 'sample' || s.objectExample || !!capture.recording || !!tuner?.busy;
+  panels.update(tuner,s?.kind === 'sample',locale.lang,!!capture.recording);
+  if (visible && s.preview) {
+    const page = s.preview;
+    s.preview = null;
+    if (page === 'objects') objects.enable();
+    else panels.show(page);
+  }
+}
+
+
+function draw(s) {
+  s.paint = 0;
+  if (current !== s || !s.pic.changed) return;
+  const p = s.pic;
+  if (p.rgba !== s.buffer) {
+    if (s.buffer) capture.stop();
+    canvas.width = p.width;
+    canvas.height = p.height;
+    s.image = new ImageData(p.rgba, p.width, p.height);
+    s.buffer = p.rgba;
+  }
+  ctx.putImageData(s.image, 0, 0);
+  objects.frame();
+  look.draw(p);
+  p.changed = false;
+  if (!s.drawn) {
+    s.drawn = true;
+    render();
+  }
+}
+
+function clearPicture(s) {
+  if (s.paint) cancelAnimationFrame(s.paint);
+  s.paint = 0;
+  s.epoch = s.tuner?.epoch || 0;
+  s.drawn = false;
+  s.pic = new Picture();
+  s.buffer = s.image = null;
+  s.frames = 0;
+  s.fps = null;
+  s.last = performance.now();
+  capture.stop();
+  look.draw(null);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+function begin(kind) {
+  notice = null;
+  const s = current = {kind, file: kind === 'file', pic: new Picture(), last: performance.now(), frames: 0};
+  s.epoch = 0;
+  if (kind === 'sample') {
+    s.example = exampleTuner(performance.now());
+    s.tuner = s.example.tuner;
+  }
+  s.decoder = new Stream(row => {
+    if (s.tuner?.busy) return;
+    if (s.tuner && s.epoch !== s.tuner.epoch) clearPicture(s);
+    s.rx?.row(performance.now());
+    s.pic.put(row);
+    look.row(s.pic,row.y);
+    if (!s.paint) s.paint = requestAnimationFrame(() => draw(s));
+  }, text => s.rx?.line(text, performance.now()));
+  s.tick = setInterval(() => {
+    const now = performance.now();
+    s.example?.tick(now);
+    s.rx?.tick(now);
+    if (s.drawn && s.rx && s.rx.phase !== 'video') clearPicture(s);
+    if (s.drawn && now - s.last >= 1000) {
+      s.fps = (s.pic.frames - s.frames) * 1000 / (now - s.last);
+      s.frames = s.pic.frames;
+      s.last = now;
+    }
+    render();
+  }, 250);
+  render();
+  return s;
+}
+
+async function stop(reason = null) {
+  const s = current;
+  if (!s) return;
+  current = null;
+  clearInterval(s.tick);
+  clearTimeout(s.play);
+  if (s.paint) cancelAnimationFrame(s.paint);
+  capture.stop();
+  look.draw(null);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  notice = reason;
+  if (s.port) {
+    pending = 'closing';
+    render();
+    if (!reason) s.rx.close();
+    let timer;
+    try {
+      await Promise.race([s.port.close(), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('closing')), 3000);
+      })]);
+    } catch {
+      notice = reason || 'closing';
+    } finally {
+      clearTimeout(timer);
+      pending = false;
+    }
+  }
+  render();
+}
+
+async function connect() {
+  if (pending) return;
+  if (current?.port) return stop();
+  if (current) stop();
+  pending = 'pending';
+  notice = null;
+  render();
+  let port;
+  try {
+    // Keep the picker in this click, including when switching from the sample.
+    port = await open(transport.value);
+  } catch (error) {
+    pending = false;
+    const cancel = error.name === 'NotFoundError' || error.name === 'AbortError';
+    report(cancel ? null : ['identity', 'noCDC'].includes(error.message) ? error.message : 'failed');
+    return;
+  }
+  pending = false;
+  const s = begin('live');
+  s.port = port;
+  s.rx = new Receiver(command => {
+    port.send(command).catch(() => {
+      if (current === s) stop('lost');
+      else if (pending === 'closing') notice = 'closing';
+    });
+  }, performance.now());
+  s.tuner = s.rx.tuner;
+  render();
+  try {
+    while (current === s) {
+      const bytes = await port.read();
+      if (current !== s) break;
+      if (bytes?.length) s.decoder.push(bytes);
+      else await new Promise(resolve => setTimeout(resolve, 12));
+    }
+  } catch {
+    if (current === s) stop('lost');
+  }
+}
+
+async function playback(file, previewPage) {
+  if (pending || current?.port) return;
+  if (file?.size > 64 * 1024 * 1024) return report('size');
+  if (current) stop();
+  const s = begin(file ? 'file' : 'sample');
+  s.preview = previewPage;
+  s.objectExample = previewPage === 'objects';
+  try {
+    const embedded = !file && $(s.objectExample ? 'packedObjects' : 'packedSample');
+    let bytes;
+    if (embedded) {
+      bytes = Uint8Array.from(atob(embedded.content.textContent), c => c.charCodeAt(0));
+    } else {
+      const data = file || await fetch(s.objectExample ? './objects.stream' : './sample.stream');
+      if (!file && !data.ok) throw Error('sample');
+      bytes = new Uint8Array(await data.arrayBuffer());
+    }
+    if (current !== s) return;
+    if (!bytes.length) return stop(s.kind);
+    // This raw format has no playback clock. Pace the data, not the original RF.
+    let offset = 0;
+    const feed = () => {
+      if (current !== s) return;
+      s.decoder.push(bytes.subarray(offset, offset + 8192));
+      offset += 8192;
+      if (offset >= bytes.length) {
+        if (!s.decoder.good) return stop(s.kind);
+        if (file) {
+          s.kind = 'ended';
+          capture.stop();
+          clearInterval(s.tick);
+          render();
+          return;
+        }
+        s.decoder.boundary();
+        offset = 0;
+      }
+      s.play = setTimeout(feed, 25);
+    };
+    feed();
+  } catch {
+    if (current === s) stop(s.kind);
+  }
+}
+
+$('connect').onclick = connect;
+$('sample').onclick = () => current?.kind === 'sample' ? stop() : playback();
+$('objectExample').onclick = () => {
+  if (current?.kind === 'sample' && !capture.recording && !current.tuner?.busy) playback(null,'objects');
+};
+$('openFile').onclick = () => current?.file ? stop() : $('fileInput').click();
+$('fileInput').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (file) playback(file);
+};
+$('photo').onclick = () => capture.photo(current.kind === 'live' ? 'usb' : current.file ? 'file' : 'sample');
+$('record').onclick = () => {
+  if (capture.recording) capture.stop();
+  else capture.start(current.file ? 'file' : current.kind === 'live' ? 'usb' : 'sample');
+};
+$('fullscreen').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('screen').requestFullscreen();
+  } catch { report('fullscreen'); }
+};
+document.addEventListener('fullscreenchange', render);
+transport.onchange = render;
+window.addEventListener('pagehide', () => stop());
+render();
+if (['channels','finder','objects'].includes(preview)) playback(null, preview);

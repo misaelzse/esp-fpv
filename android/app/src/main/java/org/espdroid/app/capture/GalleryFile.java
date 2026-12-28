@@ -33,7 +33,7 @@ final class GalleryFile implements Closeable {
         }
     }
 
-    private static final String ALBUM = "esp-droid";
+    private static final String ALBUM = "esp-fpv";
 
     private final ContentResolver resolver;
     private final Uri entry;

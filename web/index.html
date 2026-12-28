@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#091018">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>esp-fpv · Video USB</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="radio/flight.css">
+  <script src="app.mjs" type="module"></script>
+</head>
+<body class="c5">
+  <svg aria-hidden="true" class="symbols" viewBox="0 0 24 24">
+    <defs>
+      <symbol id="plug" viewBox="0 0 24 24"><path d="M12 21V3l-3 3m3-3 3 3M12 17l-6-6V8m6 6 6-6V6"/><circle cx="6" cy="7" r="1.25"/><path d="M17 4h2v2h-2z"/><circle cx="12" cy="20" r="1.75"/></symbol>
+      <symbol id="camera" viewBox="0 0 24 24"><path d="M5 6h2l2-3h6l2 3h2q3 0 3 3v9q0 3-3 3H5q-3 0-3-3V9q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+      <symbol id="video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/></symbol>
+      <symbol id="wide" viewBox="0 0 24 24"><path d="M4 10V4h6M4 14v6h6M14 4h6v6m0 4v6h-6"/></symbol>
+      <symbol id="warn" viewBox="0 0 24 24"><path d="M10 4 2 18q-1 3 2 3h16q3 0 2-3L14 4q-2-3-4 0ZM12 9v4m0 4v.1"/></symbol>
+      <symbol id="file" viewBox="0 0 24 24"><path d="M3 19V6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2ZM3 10h18"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 4q0-1 1 0l13 8L7 20q-1 1-1 0Z"/></symbol>
+      <symbol id="radio" viewBox="0 0 24 24">
+        <path d="M4.6 17.6a10 10 0 0 1 0-13.2m14.8 0a10 10 0 0 1 0 13.2M7.9 14.8a5.6 5.6 0 0 1 0-7.6m8.2 0a5.6 5.6 0 0 1 0 7.6M12 11v10"/>
+        <circle cx="12" cy="11" r="2.3" fill="currentColor" stroke="none"/>
+      </symbol>
+      <symbol id="cog" viewBox="0 0 24 24">
+        <path d="m9.5 3 .4-1h4.2l.5 2.3 2.3 1.3 2.3-.6 2 3.5-1.7 1.7v3.6l1.7 1.7-2 3.5-2.3-.6-2.3 1.3-.5 2.3H9.9l-.5-2.3-2.3-1.3-2.3.6-2-3.5 1.7-1.7v-3.6L2.8 8.5l2-3.5 2.3.6 2.3-1.3Z"/>
+        <circle cx="12" cy="12" r="3.6"/>
+      </symbol>
+      <symbol id="gear" viewBox="0 0 24 24">
+        <path d="M2 5h5m5 0h10M2 12h11m5 0h4M2 19h3m5 0h12"/>
+        <circle cx="9.5" cy="5" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><circle cx="7.5" cy="19" r="2.5"/>
+      </symbol>
+      <symbol id="scanIcon" viewBox="0 0 24 24">
+        <path d="M11 2a10 10 0 1 0 11 11M11 7a5 5 0 1 0 6 6M12 12l8-8"/>
+        <circle cx="12" cy="12" r="2.3" stroke="none" fill="var(--control)"/>
+      </symbol>
+      <symbol id="findIcon" viewBox="0 0 24 24">
+        <path d="M12 11v10M9 6a5 5 0 0 0 0 8m6-8a5 5 0 0 1 0 8M6 3a9 9 0 0 0 0 14M18 3a9 9 0 0 1 0 14"/>
+        <circle cx="12" cy="10" r="2.4" stroke="none" fill="var(--control)"/>
+      </symbol>
+      <symbol id="imageIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h4l3-7 5 14 3-7h5"/></symbol>
+      <symbol id="guides" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="2"/><path d="M9 4v16M15 4v16M3 9.2h18M3 14.8h18"/></symbol>
+      <symbol id="crop" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m8 9-3 3 3 3m8-6 3 3-3 3"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    </defs>
+  </svg>
+  <main id="monitor" aria-label="Monitor de video">
+    <section id="screen" aria-label="Visor">
+      <div id="viewfinder">
+        <canvas id="picture" width="320" height="240" hidden></canvas>
+        <canvas id="processed" width="320" height="240" aria-hidden="true" hidden></canvas>
+        <div id="gridLines" aria-hidden="true"></div>
+      </div>
+      <div id="detectionLayer" aria-hidden="true"></div>
+      <div id="stage">
+        <div class="welcome">
+          <div class="art" aria-hidden="true">
+            <svg class="receiverArt" viewBox="0 0 312 258" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M79,132a75,75 0 1,1 150,0a75,75 0 1,1 -150,0Z" stroke="#1A2A39" stroke-width="0.9"/>
+              <path d="M56,132a98,98 0 1,1 196,0a98,98 0 1,1 -196,0Z" stroke="#1A2A39" stroke-width="0.9"/>
+              <path d="M35,132a119,119 0 1,1 238,0a119,119 0 1,1 -238,0Z" stroke="#1A2A39" stroke-width="0.9"/>
+              <path d="M249,132h6M252,129v6M151,230h6M154,227v6M53,132h6M56,129v6M151,34h6M154,31v6" stroke="#536572" stroke-width="1.3"/>
+              <path d="M198,49C216,50 219,59 226,65L246,83Q261,94 255,116L239,165Q235,178 213,178H194" stroke="#647889" stroke-width="8"/>
+              <path d="M198,49C216,50 219,59 226,65L246,83Q261,94 255,116L239,165Q235,178 213,178H194" stroke="#191F26" stroke-width="5"/>
+              <path d="M115,34h82q12,0 12,12v1q0,12 -12,12h-82q-12,0 -12,-12v-1q0,-12 12,-12Z" fill="#1B252F"/>
+              <path d="M115,34h82q12,0 12,12v1q0,12 -12,12h-82q-12,0 -12,-12v-1q0,-12 12,-12Z" stroke="#536876" stroke-width="1.5"/>
+              <path d="M117,40H194" stroke="#41515F" stroke-width="1.5"/>
+              <path d="M189,38V55M194,39V54" stroke="#818F99" stroke-width="1"/>
+              <path d="M114,86h86q9,0 9,9v108q0,9 -9,9h-86q-9,0 -9,-9v-108q0,-9 9,-9Z" fill="#050A0F"/>
+              <path d="M111,83h86q9,0 9,9v108q0,9 -9,9h-86q-9,0 -9,-9v-108q0,-9 9,-9Z" fill="#354957"/>
+              <path d="M111,81h86q9,0 9,9v107q0,9 -9,9h-86q-9,0 -9,-9v-107q0,-9 9,-9Z" fill="#1A2936"/>
+              <path d="M111,81h86q9,0 9,9v107q0,9 -9,9h-86q-9,0 -9,-9v-107q0,-9 9,-9Z" stroke="#677D8B" stroke-width="1.3"/>
+              <path d="M104,91h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM195,91h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM104,106h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM195,106h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM104,122h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM195,122h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM104,137h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM195,137h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM104,152h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM195,152h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM104,168h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM195,168h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM104,183h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2ZM195,183h9q2,0 2,2v6q0,2 -2,2h-9q-2,0 -2,-2v-6q0,-2 2,-2Z" fill="#E3B876"/>
+              <path d="M105.9,96a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM196.9,96a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM105.9,111a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM196.9,111a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM105.9,127a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM196.9,127a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM105.9,142a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM196.9,142a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM105.9,157a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM196.9,157a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM105.9,173a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM196.9,173a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM105.9,188a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0ZM196.9,188a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0Z" fill="#1C252D"/>
+              <path d="M120.7,104h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,110h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,123h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,129h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,135h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,141h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,147h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,157h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,163h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM120.7,169h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,104h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,110h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,123h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,129h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,135h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,141h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,147h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,157h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,163h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7ZM184.7,169h2.6q0.7,0 0.7,0.7v1.6q0,0.7 -0.7,0.7h-2.6q-0.7,0 -0.7,-0.7v-1.6q0,-0.7 0.7,-0.7Z" fill="#B8C6CC"/>
+              <path d="M133,93v27l-3,3v42l12,12v17M181,170h-7l-12,12v9M184,153v14l-19,19v11M125,174l14,14v7M178,115l5,-5v-9" stroke="#5B788C" stroke-width="1.2"/>
+              <path d="M129,108h50q3,0 3,3v53q0,3 -3,3h-50q-3,0 -3,-3v-53q0,-3 3,-3Z" fill="#8395A3"/>
+              <path d="M129,106h50q3,0 3,3v53q0,3 -3,3h-50q-3,0 -3,-3v-53q0,-3 3,-3Z" fill="#D9E4E9"/>
+              <path d="M127,111v-2q0,-2 2,-2h51v9l-53,42Z" fill="#EFF6F8"/>
+              <path d="M134,157H153M134,153H164M172,113H175V116" stroke="#81929C" stroke-width="1.8"/>
+              <path d="M141,133h-5v8h5M151,133h-5v4h5v4h-5" stroke="#405361" stroke-width="2"/>
+              <path d="M157,132Q164,136 157,141M161,128Q173,136 161,145M165,124Q182,136 165,149" stroke="#516678" stroke-width="1.7"/>
+              <path d="M138,76h32q3,0 3,3v18q0,3 -3,3h-32q-3,0 -3,-3v-18q0,-3 3,-3Z" fill="#AAB9C2"/>
+              <path d="M138,74h32q4,0 4,4v3q0,4 -4,4h-32q-4,0 -4,-4v-3q0,-4 4,-4Z" fill="#DDE7EA"/>
+              <path d="M139.5,77h29q2.5,0 2.5,2.5v0q0,2.5 -2.5,2.5h-29q-2.5,0 -2.5,-2.5v-0q0,-2.5 2.5,-2.5Z" fill="#222D36"/>
+              <path d="M144,80H164" stroke="#889AA3" stroke-width="1.4"/>
+              <path d="M148,171h11q2,0 2,2v10q0,2 -2,2h-11q-2,0 -2,-2v-10q0,-2 2,-2Z" fill="#0A151F"/>
+              <path d="M148,188h12q2,0 2,2v6q0,2 -2,2h-12q-2,0 -2,-2v-6q0,-2 2,-2Z" fill="#96ACBA"/>
+              <path d="M152,189h4q1,0 1,1v6q0,1 -1,1h-4q-1,0 -1,-1v-6q0,-1 1,-1Z" fill="#101924"/>
+              <path d="M176,172h12q2,0 2,2v12q0,2 -2,2h-12q-2,0 -2,-2v-12q0,-2 2,-2Z" fill="#CFA466"/>
+              <path d="M176,180a6,6 0 1,1 12,0a6,6 0 1,1 -12,0Z" fill="#FFE1A0"/>
+              <path d="M179,180a3,3 0 1,1 6,0a3,3 0 1,1 -6,0Z" fill="#372718"/>
+              <path d="M183,180H203" stroke="#D59E55" stroke-width="5"/>
+              <path d="M183,180H203" stroke="#FDE1A9" stroke-width="1.4"/>
+              <path d="M122.5,184h6q1.5,0 1.5,1.5v6q0,1.5 -1.5,1.5h-6q-1.5,0 -1.5,-1.5v-6q0,-1.5 1.5,-1.5Z" fill="#A4B8C6"/>
+              <path d="M122.5,188.5a3,3 0 1,1 6,0a3,3 0 1,1 -6,0Z" fill="#152731"/>
+              <path d="M114,90a10,10 0 1,1 20,0a10,10 0 1,1 -20,0Z" fill="#FFC45A" fill-opacity=".15"/>
+              <path d="M119,90a5,5 0 1,1 10,0a5,5 0 1,1 -10,0Z" fill="#FFC45A" fill-opacity=".25"/>
+              <path d="M121.5,90a2.5,2.5 0 1,1 5,0a2.5,2.5 0 1,1 -5,0Z" fill="#FFC45A"/>
+              <path d="M107,26Q154,2 201,26M122,13Q154,-3 186,13" stroke="#FFC45A" stroke-width="2.2"/>
+            </svg>
+          </div>
+          <div class="setup">
+            <div class="identity">
+              <div class="brand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</div>
+              <span class="band"><span class="descriptor" data-en="Analog FPV · ">FPV analógico · </span><span data-en="5.8 GHz">5,8 GHz</span></span>
+              <div id="preferences"><button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button></div>
+            </div>
+            <div id="blank">
+              <div id="receiverState" aria-hidden="true"><svg><use href="#radio"/></svg></div>
+              <h1 id="screenTitle"></h1>
+              <ol id="steps">
+                <li data-en="Attach the 5.8 GHz antenna to the ESP32&#8209;C5 before turning it on.">Conectá la antena de 5,8 GHz a la ESP32&#8209;C5 antes de encenderla.</li>
+                <li data-en="Use a USB data cable and select the C5VRX board in your browser.">Usá un cable USB de datos y elegí la placa con C5VRX en el navegador.</li>
+              </ol>
+              <p id="help" hidden></p>
+            </div>
+            <div id="actions">
+              <button class="action primary" id="connect"><svg aria-hidden="true"><use href="#plug"/></svg><span></span></button>
+              <button class="action" id="sample"><svg aria-hidden="true"><use href="#play"/></svg><span></span></button>
+              <div class="alternatives">
+                <button id="openFile"><svg aria-hidden="true"><use href="#file"/></svg><span></span></button>
+                <nav id="switcher" aria-label="Fuente de video"><a id="cameraLink" href="capturadora.html"><svg aria-hidden="true"><use href="#video"/></svg><span data-en="USB capture card">Capturadora USB</span></a></nav>
+              </div>
+              <input type="file" id="fileInput" accept=".stream,.bin" hidden>
+            </div>
+            <div id="noticeSlot"><p role="alert" id="notice" hidden></p></div>
+            <div id="warningSlot"><span id="warning"><svg aria-hidden="true"><use href="#warn"/></svg><span data-en="Slow video · Do not fly">Imagen lenta · No volar</span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="hud">
+        <div class="sourceInfo">
+          <div id="stopSlot"></div>
+          <div class="status"><i></i><span id="source"></span></div>
+        </div>
+        <button class="channel" id="openChannel" aria-haspopup="dialog" aria-controls="radioDrawer" disabled>
+          <svg aria-hidden="true"><use href="#radio"/></svg><span id="tuned"></span><span id="standard"></span>
+        </button>
+        <div class="metrics">
+          <button id="signalButton" aria-haspopup="dialog" aria-controls="radioDrawer" hidden>
+            <span class="signalBars" aria-hidden="true"></span><span id="strength">—</span>
+          </button>
+          <div class="fps"><svg aria-hidden="true"><use href="#pulse"/></svg><span id="rate"></span></div>
+          <div id="hudTools"></div>
+          <button id="fullscreen" class="icon" hidden><svg aria-hidden="true"><use href="#wide"/></svg></button>
+        </div>
+      </div>
+      <div id="videoControls">
+        <div id="leftRail" class="rail">
+          <button id="channelButton" aria-haspopup="dialog" aria-controls="radioDrawer" hidden><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Channels">Canales</span></button>
+          <button id="scanButton" hidden><i><svg aria-hidden="true"><use href="#scanIcon"/></svg></i><span data-en="Scan">Buscar</span></button>
+          <button id="findButton" aria-haspopup="dialog" aria-controls="radioDrawer" hidden><i><svg aria-hidden="true"><use href="#findIcon"/></svg></i><span data-en="Find">Localizar</span></button>
+          <button id="gridButton" aria-pressed="false"><i><svg aria-hidden="true"><use href="#guides"/></svg></i><span data-en="Grid">Guías</span></button>
+          <button id="fitButton" aria-pressed="false"><i><svg aria-hidden="true"><use href="#crop"/></svg></i><span data-en="Fill">Llenar</span></button>
+        </div>
+        <div class="rail dock">
+          <button id="photo" disabled><i><svg aria-hidden="true"><use href="#camera"/></svg></i><span data-en="Photo">Foto</span></button>
+          <button id="record" aria-pressed="false" disabled><i></i><span></span></button>
+          <button id="imageButton" aria-controls="imageDrawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#imageIcon"/></svg></i><span data-en="Image">Imagen</span></button>
+        </div>
+      </div>
+      <div id="videoFooter"></div>
+      <div class="sr" id="state" role="status"></div>
+      <dialog id="drawer" aria-labelledby="optionsTitle">
+        <div class="dialogHeader"><h2 id="optionsTitle" data-en="Viewer settings">Ajustes del visor</h2>
+          <button class="icon" id="closeDrawer" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div class="setting">
+          <b id="languageLabel" data-en="Language">Idioma</b>
+          <div id="language" role="group" aria-labelledby="languageLabel">
+            <button lang="es" aria-pressed="true">Español</button>
+            <button lang="en" aria-pressed="false">English</button>
+          </div>
+        </div>
+        <div class="setting">
+          <label for="colors" data-en="Colors">Colores</label>
+          <select id="colors">
+            <option value="mixed" data-en="Amber · green signal">Ámbar · señal verde</option>
+            <option value="amber" data-en="Amber">Ámbar</option>
+            <option value="green" data-en="Green">Verde</option>
+          </select>
+        </div>
+        <div class="connection">
+          <label for="transport" data-en="USB connection">Conexión USB</label>
+          <select id="transport">
+            <option value="serial">Web Serial</option><option value="usb">WebUSB</option>
+          </select>
+          <p id="advice"></p>
+        </div>
+        <h3 data-en="Video details">Datos de video</h3>
+        <dl>
+          <dt data-en="Format">Formato</dt><dd id="videoMode">—</dd>
+          <dt data-en="Resolution">Resolución</dt><dd id="dimensions">—</dd>
+          <dt data-en="Valid rows">Filas válidas</dt><dd id="rows">—</dd><dt data-en="CRC errors">Errores de CRC</dt><dd id="damaged">—</dd>
+        </dl>
+        <p class="detail" data-en="Photos and clips stay on this device. Recording stops at 5 min or about 64 MiB.">Las fotos y los clips quedan en este equipo. Cada grabación dura hasta 5 min o unos 64 MiB.</p>
+      </dialog>
+      <dialog id="radioDrawer" aria-labelledby="radioTitle" aria-describedby="radioSource">
+        <div class="dialogHeader">
+          <div><h2 id="radioTitle"></h2><p id="radioSource"></p></div>
+          <button class="icon" id="closeRadio" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <section id="channelsView">
+          <section class="savedChannels" aria-labelledby="favoritesTitle">
+            <div class="favoritesHeader">
+              <h3 id="favoritesTitle" data-en="Favorites">Favoritos</h3>
+              <button id="saveChannel">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9Z"/></svg>
+                <span></span>
+              </button>
+            </div>
+            <div id="favoriteList" role="group" aria-labelledby="favoritesTitle"></div>
+            <p class="radioDetail" id="noStorage" role="status" hidden data-en="Favorites will last only until you close or reload this page.">Los favoritos duran hasta que cierres o recargues la página.</p>
+          </section>
+          <div id="bands" role="group"></div>
+          <h3 data-en="Channel / MHz">Canal / MHz</h3>
+          <div id="channelGrid"></div>
+          <p id="tuneHint" class="radioDetail"></p>
+          <button class="action" id="lastScan" data-en="Last scan" hidden>Última búsqueda</button>
+        </section>
+        <section id="resultsView" hidden>
+          <p class="radioDetail" id="scanSummary"></p>
+          <div id="results"></div>
+          <button class="action" id="allChannels" data-en="All channels">Todos los canales</button>
+        </section>
+        <section id="finderView" hidden>
+          <div class="levelLabel" id="levelLabel"></div>
+          <div id="finderValue">—</div>
+          <div id="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-labelledby="levelLabel"></div>
+          <p class="radioDetail" data-en="Tune to your drone’s video transmitter. As the signal gets stronger, the beeps get higher and faster. The tone cannot tell you direction or distance.">Sintonizá el emisor de video de tu dron. Con más señal, el tono es más agudo y frecuente. No indica dirección ni distancia.</p>
+          <div class="setting">
+            <label for="beep" data-en="Signal tone">Tono de señal</label>
+            <input type="checkbox" id="beep" role="switch">
+          </div>
+          <p class="radioDetail" id="audioError" hidden data-en="The browser could not play the tone.">El navegador no pudo reproducir el tono.</p>
+        </section>
+      </dialog>
+      <dialog id="imageDrawer" aria-labelledby="imageTitle">
+        <div class="dialogHeader">
+          <h2 id="imageTitle" data-en="Image settings">Ajustes de imagen</h2>
+          <button class="icon" id="closeImage" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+        <div id="imageTools"></div>
+        <div class="objectSettings">
+          <div class="setting">
+            <label for="detectObjects"><span data-en="Detect objects">Detectar objetos</span>
+              <small data-en="COCO-SSD · On this device">COCO-SSD · En este equipo</small>
+            </label>
+            <input type="checkbox" id="detectObjects" role="switch" aria-controls="detectorOptions" aria-describedby="detectionStatus" autocomplete="off">
+          </div>
+          <div id="detectorOptions" hidden>
+            <div class="adjust">
+              <label for="confidence" data-en="Minimum confidence">Confianza mínima</label><output for="confidence" id="confidenceValue"></output>
+              <input type="range" id="confidence" min="30" max="95" step="5" value="50">
+            </div>
+          </div>
+          <p id="detectionStatus" class="radioDetail" hidden></p>
+          <button id="objectExample" hidden data-en="Try detection on a photo">Probar detección con una foto</button>
+        </div>
+        <div class="palettes">
+          <button data-palette="gray" aria-pressed="true" data-en="Gray">Grises</button>
+          <button data-palette="color" aria-pressed="false" data-en="Color">Color</button>
+          <button data-palette="night" aria-pressed="false" data-en="Night">Noche</button>
+        </div>
+        <p id="colorNote" class="radioDetail" hidden data-en="Colors represent brightness. They do not measure temperature.">El color representa el brillo. No mide temperatura.</p>
+        <div class="setting">
+          <label for="autoContrast" data-en="Auto contrast">Contraste automático</label>
+          <input id="autoContrast" type="checkbox" role="switch">
+        </div>
+        <div class="setting">
+          <label for="denoise" data-en="Reduce noise">Reducir ruido</label>
+          <input id="denoise" type="checkbox" role="switch">
+        </div>
+        <div class="adjust">
+          <label for="brightness" data-en="Brightness">Brillo</label><output for="brightness" id="brightnessValue">100%</output>
+          <input id="brightness" type="range" min="50" max="160" value="100">
+        </div>
+        <div class="adjust">
+          <label for="contrast" data-en="Contrast">Contraste</label><output for="contrast" id="contrastValue">100%</output>
+          <input id="contrast" type="range" min="50" max="180" value="100">
+        </div>
+        <div class="setting">
+          <label for="monochrome" data-en="Grayscale">Escala de grises</label>
+          <input type="checkbox" id="monochrome">
+        </div>
+        <button id="resetImage" class="action" data-en="Reset display">Restablecer vista</button>
+        <p class="detail" data-en="These changes only affect the display. Photos and clips keep the original picture.">Los ajustes sólo afectan la pantalla. Las fotos y los clips conservan la imagen original.</p>
+      </dialog>
+    </section>
+  </main>
+  <noscript>Este visor necesita JavaScript. JavaScript is required.</noscript>
+</body>
+</html>

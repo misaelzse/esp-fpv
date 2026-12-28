@@ -111,6 +111,11 @@ final class DroneReports {
     }
 
     /** The checks of the phone, apart from those of the board. Both have to agree. */
+    /** Require actual matching telemetry from this transmitter, never from the passive monitor. */
+    boolean hasFreshReturn(long now) {
+        return read(now).connected() && quality > 0 && now >= answerAt && now - answerAt < ANSWER_TO_ARM_MS;
+    }
+
     ArmBlock block(long now, boolean arming) {
         DroneReading drone = read(now);
         if (!drone.connected() || now - answerAt >= ANSWER_TO_ARM_MS) return ArmBlock.NO_LINK;

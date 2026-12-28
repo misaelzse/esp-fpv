@@ -36,8 +36,14 @@ final class BoardPort implements Link {
     private final UsbRequest[] reads = new UsbRequest[READS];
     private volatile boolean closed;
 
+    static boolean bridge(UsbDevice device) {
+        return device.getVendorId() == 0x1a86 && device.getProductId() == 0x7523;
+    }
+
+    @Override public boolean serialBridge() { return bridge(device); }
+
     static boolean accepts(UsbDevice device) {
-        return device.getVendorId() == VENDOR && device.getProductId() == PRODUCT;
+        return bridge(device) || (device.getVendorId() == VENDOR && device.getProductId() == PRODUCT);
     }
 
     static BoardPort open(UsbManager manager, UsbDevice device) throws IOException {
@@ -59,10 +65,12 @@ final class BoardPort implements Link {
         UsbEndpoint in = endpoint(data, USB_DIR_IN);
         this.out = endpoint(data, USB_DIR_OUT);
         if (!connection.claimInterface(data, true)) throw new IOException("interface busy");
+        if (serialBridge()) Ch340.setup((request, value, index) ->
+                connection.controlTransfer(0x40, request, value, index, null, 0, WRITE_WAIT_MS));
         for (int i = 0; i < READS; i++) {
             UsbRequest read = reads[i] = new UsbRequest();
             if (!read.initialize(connection, in)) throw new IOException("request refused");
-            ByteBuffer buffer = ByteBuffer.allocate(READ_BYTES);
+            ByteBuffer buffer = ByteBuffer.allocate(serialBridge() ? in.getMaxPacketSize() : READ_BYTES);
             read.setClientData(buffer);
             if (!read.queue(buffer)) throw new IOException("read refused");
         }
@@ -74,7 +82,9 @@ final class BoardPort implements Link {
 
     private static UsbInterface dataInterface(UsbDevice device) throws IOException {
         for (int i = 0; i < device.getInterfaceCount(); i++) {
-            if (device.getInterface(i).getInterfaceClass() == USB_CLASS_CDC_DATA) return device.getInterface(i);
+            UsbInterface candidate = device.getInterface(i);
+            if (candidate.getInterfaceClass() == USB_CLASS_CDC_DATA
+                    || (bridge(device) && candidate.getInterfaceClass() == 0xff)) return candidate;
         }
         throw new IOException("no serial interface");
     }

@@ -1,22 +1,24 @@
-# Controlling a drone from the phone
+# Bench control in esp-fpv
 
-An ESP32-C3 without any radio chip transmits the ExpressLRS commands, and the phone tells it what to send over USB. **This is for tests on the bench, not for flying.**
+The C3 and the ESP8266 implement the same BENCH65 USB exchange. Choose one TX for a session. The C6 is an independent monitor. See the [setup, linking and validation guide](usb-radio.md). This page describes the original native C3 limits. Both transmitters on the web and the ESP8266 on Android stay disarmed.
 
-| Boards connected | What the app offers |
+| USB device | Function |
 | --- | --- |
 | ESP32-C5 | Video |
-| ESP32-C3 with the bench firmware | Control, with the attitude of the drone in the middle |
-| Both, through a USB hub | Video, with a **Control** button that puts the sticks over it |
+| ESP32-C3, BENCH65 firmware | Native bench control with an attitude view when video is absent |
+| ESP8266, CH340 | Experimental bench control with no arm action |
+| ESP32-C6 | LiteRadio sticks, switches and AIR65 telemetry |
+| Video and a radio through a powered USB hub | Video with a **Control** or monitor overlay |
 
-The phone may not have enough power for two boards. Use a hub with its own supply in that case.
+## Connecting
 
-## The board
+The app checks the firmware before offering a profile. A native Espressif USB device gets the C5 status question `T`. On a command refusal the Android app tests `CONTROLS?` for the C3 and then `ID?` for the C6. A CH340 gets only the ESP8266 identity query before recognition. On the web, choose the radio role explicitly.
 
-It needs the bench application of the ESP32-C3 reader, `esp32c3-bench-app.bin`, and has to be paired with the drone first. The app never pairs and never reads the key.
+With empty storage choose **Link** and enter your existing ELRS phrase. The app checks for an existing profile again before saving. Hold FLASH only for an ESP8266, on an already running board. The app never reads the stored identifier. A saved profile does not prove reception.
 
-All these boards look the same over USB, so the app asks each one what it is. It sends the letter `T` between two line ends. C5VRX answers with its status, and the bench firmware with `ERR command`. Only then does the app ask that board `CONTROLS?`, which the bench firmware answers with `CONTROLS 1`. An ESP32-C3 that is following a radio by itself stops doing so when it gets the question.
+## Native C3 bench
 
-## Before each session
+### Before each session
 
 The person confirms that the propellers are off, that the drone is held in place and that its own radio is turned off. Nothing is transmitted before that.
 

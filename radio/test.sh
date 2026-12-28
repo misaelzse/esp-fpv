@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Portable firmware tests. Never opens a USB device.
+set -euo pipefail
+cd "$(dirname "$0")"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+common=(-std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -O2 -Ifirmware/src -Iesp8266/esp_fpv_tx)
+src=(firmware/src/{elrs_packet.c,elrs_link.c,lora_modulator.c})
+"${CC:-cc}" "${common[@]}" tests/firmware/bench_protocol.c "${src[@]}" -lm -o "$tmp/c3"
+"$tmp/c3"
+"${CC:-cc}" "${common[@]}" esp8266/tests/bench_test.c esp8266/esp_fpv_tx/bench8266.c "${src[@]}" -lm -o "$tmp/esp8266"
+"$tmp/esp8266"
+"${CC:-cc}" "${common[@]}" tests/usb_compat.c esp8266/esp_fpv_tx/bench8266.c "${src[@]}" -lm -o "$tmp/compat"
+node tests/compat.mjs "$tmp/compat"
+"${CC:-cc}" "${common[@]}" tests/firmware/modulator.c "${src[@]}" firmware/src/{lora_track.c,channel_filter.c} -lm -o "$tmp/iq"
+read -r up down <<< "$("$tmp/iq")"
+test "$up" = 40 && test "$down" = 40 || exit 1
+echo "OK C3 modulator loopback $up + $down"
+if [[ ${1:-} != --fast ]]; then
+    python3 -B c6/tests/radio.py
+fi

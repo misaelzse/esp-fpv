@@ -1,5 +1,7 @@
 # Video from an ESP32-C5 to a phone
 
+For current setup see [the unified app](../README.md), [the browser viewer](../web/README.md) and [USB radio](usb-radio.md). This document records the original video research.
+
 ## The USB port of each chip
 
 Taken from the chip definitions in ESP-IDF (`components/soc/<chip>/include/soc/soc_caps.h`).

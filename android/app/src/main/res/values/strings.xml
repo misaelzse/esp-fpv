@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">esp-droid</string>
+    <string name="app_name" translatable="false">esp-fpv</string>
     <string name="scan">Scan</string>
     <string name="demo">Try without a board</string>
     <string name="connect">Connect via USB</string>
@@ -34,7 +34,7 @@
     <string name="welcome">Connect your boards</string>
     <string name="receiver_type">Analog FPV</string>
     <string name="antenna_step">To watch, attach the 5.8 GHz antenna to the ESP32-C5 before powering it on.</string>
-    <string name="cable_step">Use a USB data cable. With a hub you can also connect the ESP32-C3 that controls the drone.</string>
+    <string name="cable_step">Listen with a C6. Control with a C3 or ESP8266. Connect the boards by USB.</string>
     <string name="step_label">Step %1$d. %2$s</string>
     <string name="identify_help">Waiting for the receiver firmware to respond.</string>
     <string name="unsupported_help">Check that this board runs the C5VRX receiver firmware.</string>
@@ -113,8 +113,8 @@
     <string name="colors_amber_and_green">Amber and green</string>
     <string name="colors_green">Green</string>
     <string name="colors_amber">Amber</string>
-    <string name="too_many_boards">Too many boards. Connect one for video and one for control at most.</string>
-    <string name="unknown_boards">The board does not run a firmware this app knows. Video needs C5VRX, and control needs the ESP32-C3 bench firmware.</string>
+    <string name="too_many_boards">Connect at most one board of each type.</string>
+    <string name="unknown_boards">Unknown firmware. Use a C5 for video, a C6 for listening, or a C3 or ESP8266 for control.</string>
     <string name="demo_video">Watch the video</string>
     <string name="demo_control">Control the drone</string>
     <string name="demo_both">Both, as with two boards</string>
@@ -163,11 +163,54 @@
     <string name="drone_gps">Disarmed, no GPS</string>
     <string name="drone_armed">ARMED</string>
     <string name="drone_failsafe">Failsafe</string>
-    <string name="end_wrong_firmware">The board did not start the control mode. Install the ESP32-C3 bench firmware on it.</string>
+    <string name="end_wrong_firmware">Check that your C3 or ESP8266 runs the esp-fpv bench firmware.</string>
     <string name="end_not_paired">The board is not paired with any drone yet. Pair it first.</string>
     <string name="end_not_found">The drone did not answer. Check that it has power, that it is near and that its own radio is off.</string>
     <string name="end_by_board">The board stopped: the link was lost, the drone reported a failure, or its button was pressed.</string>
     <string name="end_stalled">Stopped because the phone took too long to respond.</string>
     <string name="end_armed">Stopped: the drone reported that it was armed when it should not be. Disconnect its battery.</string>
     <string name="end_connection">Connection with the board lost. Check the cable and try again.</string>
+    <string name="tx_8266">Control · ESP8266</string>
+    <string name="tx_c3">Control · ESP32-C3</string>
+    <string name="use_8266">Switch to ESP8266</string>
+    <string name="use_c3">Switch to ESP32-C3</string>
+    <string name="tx_experimental">Experimental bench TX. Sticks and modes become available when telemetry arrives. Arming is disabled.</string>
+    <string name="tx_on">ESP8266 · Disarmed test</string>
+    <string name="radio_c6">C6 · Receive only</string>
+    <string name="radio_wait">Looking for LiteRadio…</string>
+    <string name="radio_air">Waiting for AIR65 replies…</string>
+    <string name="radio_good">AIR65 responding</string>
+    <string name="radio_match">Model mismatch</string>
+    <string name="radio_none">Telemetry disabled on the radio</string>
+    <string name="radio_no_profile">The C6 has no saved radio profile.</string>
+    <string name="radio_end">C6 listening ended. Reconnect to continue.</string>
+    <string name="radio_lost">C6 USB connection lost.</string>
+    <string name="radio_mode">Last mode</string>
+    <string name="radio_power">Voltage</string>
+    <string name="radio_ago">%1$d s ago</string>
+    <string name="radio_recent">now</string>
+    <string name="radio_count">RC %1$d  ·  RX %2$d  ·  CRSF %3$d</string>
+    <string name="radio_channels">Roll %1$d  ·  Pitch %2$d  ·  Throttle %3$d  ·  Yaw %4$d µs</string>
+    <string name="radio_voltage">%1$.2f V</string>
+    <string name="radio_hint">Keep the LiteRadio on. On the bench, keep throttle low and arming off.</string>
+    <string name="radio_view">Back to video</string>
+    <string name="radio_close">Disconnect C6</string>
+    <string name="radio_checking">Checking the C6…</string>
+    <string name="radio_signal">Quality</string>
+    <string name="radio_demo">C6 radio and telemetry</string>
+    <string name="radio_demo_tag">SIMULATION · C6</string>
+    <string name="tx_pair">Link</string>
+    <string name="tx_phrase">ELRS binding phrase</string>
+    <string name="tx_pair_help">Use the same phrase as your ELRS gear. Hold FLASH when you tap Link and release it when done. The app only sends it over USB.</string>
+    <string name="tx_saved">Profile saved. Release FLASH before starting.</string>
+    <string name="tx_exists">The board already has a profile. Its binding was kept.</string>
+    <string name="tx_denied">Profile not saved. Check the phrase and hold FLASH while saving.</string>
+    <string name="tx_busy">Checking profile…</string>
+    <string name="link_help">Use the same phrase as your ELRS gear. The app only sends it to this board over USB.</string>
+    <string name="link_invalid">Use 1 to 96 ASCII characters.</string>
+    <string name="link_needed">Link this board</string>
+    <string name="link_failed">Profile was not saved. Try again.</string>
+    <string name="link_ready">Profile saved</string>
+    <string name="link_idle">Profile saved · Radio off</string>
+    <string name="link_retry">Check again</string>
 </resources>

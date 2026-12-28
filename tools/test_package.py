@@ -1,0 +1,63 @@
+"""No USB or built APK needed. Run with python3 -B tools/test_package.py."""
+import hashlib
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+import package
+
+
+class BundleChecks(unittest.TestCase):
+    def test_chip_and_image_hash_are_required(self):
+        data=bytearray(64)
+        data[0], data[12], data[23] = 0xe9,5,1
+        data.extend(hashlib.sha256(data).digest())
+        package.image32(data,5,96)
+        with self.assertRaises(ValueError):
+            package.image32(data,13,96)
+        with self.assertRaises(ValueError):
+            package.image32(data,5,95)
+        data[42]^=1
+        with self.assertRaises(ValueError):
+            package.image32(data,5,96)
+
+    def test_c6_cannot_use_the_c3_table_or_change_the_gap(self):
+        data=bytearray()
+        for t,sub,start,size,name in [(1,2,0x9000,0x6000,b'nvs'),(1,1,0xf000,0x1000,b'phy_init'),
+                                      (0,0,0x60000,0x160000,b'factory')]:
+            data.extend(struct.pack('<HBBII16sI',0x50aa,t,sub,start,size,name,0))
+        data+=b'\xeb\xeb'+b'\xff'*14+hashlib.md5(data).digest()
+        data+=b'\xff'*(0xc00-len(data))
+        package.table(data,0x60000,0x160000)
+        with self.assertRaises(ValueError):
+            package.table(data,0x10000,0x100000)
+        data[112]^=1
+        with self.assertRaises(ValueError):
+            package.table(data,0x60000,0x160000)
+
+    def test_source_selection_excludes_signing_material_and_working_files(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(package,'ROOT',Path(folder).resolve()):
+            for name in ('README.md','android/.android-cache/debug.keystore','android/local.properties',
+                         'android/app/build/local.json','radio/c6/private/profile.bin','web/tests/real.stream',
+                         'web/user.stream','build/pre-integration/original.tar','radio/esp8266/build/key.h'):
+                p=Path(folder)/name
+                p.parent.mkdir(parents=True,exist_ok=True)
+                p.write_text('test')
+            self.assertEqual(package.sources(),{'README.md':b'test'})
+
+    def test_archive_readback_and_modes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'bundle.zip'
+            package.write_zip(path,'viewer',{'a.sh':b'echo','b.txt':b'hi'})
+            with ZipFile(path) as archive:
+                self.assertEqual(archive.getinfo('viewer/a.sh').external_attr>>16 & 0o777,0o755)
+                self.assertEqual(archive.getinfo('viewer/b.txt').external_attr>>16 & 0o777,0o644)
+                self.assertIn(hashlib.sha256(b'hi').hexdigest(),archive.read('viewer/SHA256SUMS').decode())
+            with self.assertRaises(ValueError):
+                package.write_zip(path,'viewer',{'bad/../ignored':b'unsafe'})
+
+
+if __name__=='__main__':
+    unittest.main()

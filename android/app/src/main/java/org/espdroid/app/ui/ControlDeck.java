@@ -1,6 +1,9 @@
 package org.espdroid.app.ui;
 
+import android.app.AlertDialog;
 import android.content.res.Resources;
+import android.widget.Toast;
+import org.espdroid.app.control.BenchProfile;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.CheckBox;
@@ -28,6 +31,10 @@ final class ControlDeck {
     private final TextView mode;
     private final CheckBox safe;
     private ControlBoard board;
+    private ControlBoard c3, esp8266;
+    private boolean experimental, checking, demo, profiled, empty;
+    private AlertDialog pairing;
+    private int setupId;
     private ControlSession session;
     private boolean alone;
     private boolean horizon;
@@ -45,7 +52,20 @@ final class ControlDeck {
         safe = panel.findViewById(R.id.safe);
         leftStick.onMove((x, y) -> move(0, x, y));
         rightStick.onMove((x, y) -> move(2, x, y));
+        panel.findViewById(R.id.tx_pair).setOnClickListener(v -> {
+            if (checking || profiled || board == null || session != null || !isOpen()) return;
+            if (empty) {
+                if (pairing == null || !pairing.isShowing())
+                    pairing = LinkDialog.show(panel, experimental, this::setup);
+            } else setup(null);
+        });
+        panel.findViewById(R.id.switch_tx).setOnClickListener(v -> {
+            if (session != null || checking || c3 == null || esp8266 == null) return;
+            choose(!experimental);
+            checkProfile();
+        });
         arm.onHold(down -> {
+            if (experimental) return;
             if (session != null) session.press(down);
         });
         mode.setOnClickListener(v -> horizon(!horizon));
@@ -65,16 +85,94 @@ final class ControlDeck {
         return panel.getVisibility() == View.VISIBLE;
     }
 
-    void connect(Link link) {
-        panel.findViewById(R.id.control_simulation).setVisibility(link instanceof DemoControl ? View.VISIBLE : View.GONE);
-        board = new ControlBoard(link, SystemClock::elapsedRealtime);
+    void connect(Link link, boolean is8266) {
+        if ((is8266 ? esp8266 : c3) != null) {
+            link.close();
+            return;
+        }
+        ControlBoard added = new ControlBoard(link, SystemClock::elapsedRealtime, is8266);
+        if (is8266) esp8266 = added;
+        else {
+            c3 = added;
+            demo = link instanceof DemoControl;
+            panel.findViewById(R.id.control_simulation).setVisibility(link instanceof DemoControl ? View.VISIBLE : View.GONE);
+        }
+        if (board == null) choose(is8266);
+        else details();
+    }
+
+    private void choose(boolean is8266) {
+        experimental = is8266;
+        board = is8266 ? esp8266 : c3;
+        details();
+    }
+
+    private void details() {
+        ((TextView) panel.findViewById(R.id.tx_title)).setText(experimental ? R.string.tx_8266 : R.string.tx_c3);
+        ((TextView) panel.findViewById(R.id.control_note)).setText(experimental ? R.string.tx_experimental
+                : alone ? R.string.control_help : R.string.control_help_video);
+        TextView change = panel.findViewById(R.id.switch_tx);
+        change.setVisibility(c3 != null && esp8266 != null ? View.VISIBLE : View.GONE);
+        change.setText(experimental ? R.string.use_c3 : R.string.use_8266);
+        arm.setVisibility(experimental ? View.GONE : View.VISIBLE);
+    }
+
+    private void checkProfile() {
+        empty = false;
+        profiled = demo && !experimental;
+        if (profiled) {
+            prepare(0);
+            busy(false);
+        } else setup(null);
+    }
+
+    private void busy(boolean value) {
+        checking = value;
+        safe.setEnabled(!value && profiled);
+        safe.setVisibility(profiled ? View.VISIBLE : View.GONE);
+        panel.findViewById(R.id.start_control).setVisibility(profiled ? View.VISIBLE : View.GONE);
+        panel.findViewById(R.id.switch_tx).setEnabled(!value);
+        TextView pair = panel.findViewById(R.id.tx_pair);
+        panel.findViewById(R.id.tx_stored).setVisibility(profiled && (!demo || experimental)
+                ? View.VISIBLE : View.GONE);
+        pair.setVisibility(profiled ? View.GONE : View.VISIBLE);
+        pair.setEnabled(!value && !profiled);
+        pair.setText(value ? R.string.tx_busy : empty ? R.string.tx_pair : R.string.link_retry);
+    }
+
+    private void setup(char[] phrase) {
+        if (!isOpen() || session != null || checking || board == null || profiled) {
+            if (phrase != null) java.util.Arrays.fill(phrase, '\0');
+            return;
+        }
+        int owner = ++setupId;
+        prepare(0);
+        busy(true);
+        board.setup(phrase, result -> panel.post(() -> {
+            if (owner != setupId || !isOpen()) return;
+            empty = result == BenchProfile.Result.EMPTY || result == BenchProfile.Result.DENIED;
+            profiled = result == BenchProfile.Result.EXISTS || result == BenchProfile.Result.SAVED;
+            busy(false);
+            switch (result) {
+                case EMPTY -> { /* A tap on Link opens the prompt. */ }
+                case ERROR -> prepare(R.string.end_connection);
+                case DENIED -> prepare(experimental ? R.string.tx_denied : R.string.link_failed);
+                case EXISTS, SAVED -> {
+                    if (phrase == null) return;
+                    int message = result == BenchProfile.Result.EXISTS ? R.string.tx_exists
+                            : experimental ? R.string.tx_saved : R.string.link_ready;
+                    Toast.makeText(panel.getContext(), message, Toast.LENGTH_LONG).show();
+                }
+            }
+        }));
     }
 
     /** Lets the board go. */
     void disconnect() {
         close();
-        if (board != null) board.close();
-        board = null;
+        if (c3 != null) c3.close();
+        if (esp8266 != null) esp8266.close();
+        board = c3 = esp8266 = null;
     }
 
     /**
@@ -84,17 +182,19 @@ final class ControlDeck {
     void open(boolean withoutVideo) {
         alone = withoutVideo;
         panel.setBackgroundResource(alone ? R.color.background : 0);
-        ((TextView) panel.findViewById(R.id.control_note)).setText(alone ? R.string.control_help
-                : R.string.control_help_video);
+        details();
         if (isOpen()) {
             running(session != null);
             return;
         }
         panel.setVisibility(View.VISIBLE);
-        prepare(0);
+        checkProfile();
     }
 
     void close() {
+        setupId++;
+        if (pairing != null) pairing.dismiss();
+        busy(false);
         stop();
         panel.setVisibility(View.GONE);
     }
@@ -129,7 +229,7 @@ final class ControlDeck {
     }
 
     private void begin() {
-        if (board == null || session != null || !safe.isChecked()) return;
+        if (board == null || session != null || checking || !profiled || !safe.isChecked()) return;
         horizon = false;
         SessionListener listener = new SessionListener();
         listener.owner = session = board.begin(listener);
@@ -169,10 +269,10 @@ final class ControlDeck {
         status.setText(ControlText.status(state.drone().status()));
         status.setTextColor(panel.getContext().getColor(armed ? R.color.warning : R.color.quiet));
         status.setVisibility(state.drone().connected() ? View.VISIBLE : View.GONE);
-        setText(panel.findViewById(R.id.hint), text.getString(ControlText.hint(state)));
+        setText(panel.findViewById(R.id.hint), text.getString(experimental && linked ? R.string.tx_on : ControlText.hint(state)));
         leftStick.setEnabled(linked);
         rightStick.setEnabled(linked);
-        arm.setEnabled(linked);
+        arm.setEnabled(linked && !experimental);
         CaptureControls.enable(mode, linked);
         arm.setText(state.arm() == ControlState.Arm.ON ? R.string.arm_active : R.string.arm);
         ((AttitudeView) panel.findViewById(R.id.attitude)).display(state.drone().attitude());
