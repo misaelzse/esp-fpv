@@ -104,11 +104,11 @@
               <path d="M121.5,90a2.5,2.5 0 1,1 5,0a2.5,2.5 0 1,1 -5,0Z" fill="#FFC45A"/>
               <path d="M107,26Q154,2 201,26M122,13Q154,-3 186,13" stroke="#FFC45A" stroke-width="2.2"/>
             </svg>
+            <span class="band">ESP32-C5 <span>·</span> <span data-en="5.8 GHz">5,8 GHz</span></span>
           </div>
           <div class="setup">
             <div class="identity">
               <div class="brand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</div>
-              <span class="band"><span class="descriptor" data-en="Analog FPV · ">FPV analógico · </span><span data-en="5.8 GHz">5,8 GHz</span></span>
               <div id="preferences"><button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button></div>
             </div>
             <div id="blank">
@@ -116,7 +116,7 @@
               <h1 id="screenTitle"></h1>
               <ol id="steps">
                 <li data-en="Attach the 5.8 GHz antenna to the ESP32&#8209;C5 before turning it on.">Conectá la antena de 5,8 GHz a la ESP32&#8209;C5 antes de encenderla.</li>
-                <li data-en="Use a USB data cable and select the C5VRX board in your browser.">Usá un cable USB de datos y elegí la placa con C5VRX en el navegador.</li>
+                <li data-en="Use a USB data cable. Select the C5VRX port in your browser.">Usá un cable USB de datos. Elegí la placa con C5VRX en el navegador.</li>
               </ol>
               <p id="help" hidden></p>
             </div>
@@ -157,7 +157,7 @@
           <button id="scanButton" hidden><i><svg aria-hidden="true"><use href="#scanIcon"/></svg></i><span data-en="Scan">Buscar</span></button>
           <button id="findButton" aria-haspopup="dialog" aria-controls="radioDrawer" hidden><i><svg aria-hidden="true"><use href="#findIcon"/></svg></i><span data-en="Find">Localizar</span></button>
           <button id="gridButton" aria-pressed="false"><i><svg aria-hidden="true"><use href="#guides"/></svg></i><span data-en="Grid">Guías</span></button>
-          <button id="fitButton" aria-pressed="false"><i><svg aria-hidden="true"><use href="#crop"/></svg></i><span data-en="Fill">Llenar</span></button>
+          <button id="fitButton" aria-pressed="false" aria-describedby="fitHelp"><i><svg aria-hidden="true"><use href="#crop"/></svg></i><span data-en="Fill">Llenar</span></button>
         </div>
         <div class="rail dock">
           <button id="photo" disabled><i><svg aria-hidden="true"><use href="#camera"/></svg></i><span data-en="Photo">Foto</span></button>
@@ -165,7 +165,13 @@
           <button id="imageButton" aria-controls="imageDrawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#imageIcon"/></svg></i><span data-en="Image">Imagen</span></button>
         </div>
       </div>
-      <div id="videoFooter"></div>
+      <div id="videoFooter">
+        <button id="quickFit" aria-controls="viewfinder" aria-describedby="fitHelp">
+          <svg aria-hidden="true"><use href="#crop"/></svg>
+          <span data-en="Fill">Llenar</span><span data-en="Fit">Ver todo</span>
+        </button>
+      </div>
+      <span class="sr" id="fitHelp" data-en="Only the view is cropped. Photos and clips keep the full frame.">El recorte solo cambia la vista. Las fotos y los clips conservan el cuadro completo.</span>
       <div class="sr" id="state" role="status"></div>
       <dialog id="drawer" aria-labelledby="optionsTitle">
         <div class="dialogHeader"><h2 id="optionsTitle" data-en="Viewer settings">Ajustes del visor</h2>
@@ -181,8 +187,9 @@
         <div class="setting">
           <label for="colors" data-en="Colors">Colores</label>
           <select id="colors">
-            <option value="mixed" data-en="Amber · green signal">Ámbar · señal verde</option>
+            <option value="cyan" data-en="Amber · cyan signal">Ámbar · señal cian</option>
             <option value="amber" data-en="Amber">Ámbar</option>
+            <option value="mixed" data-en="Amber · green signal">Ámbar · señal verde</option>
             <option value="green" data-en="Green">Verde</option>
           </select>
         </div>

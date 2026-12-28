@@ -65,11 +65,11 @@
               <path d="M130 172h52v9l-6 6h-40l-6-6Z" fill="#050B12" stroke="#A1B0BB" stroke-width="2.3"/>
               <path stroke="#E3B876" stroke-width="2" d="M137 179h38"/><path stroke="#516775" d="M114 168v14m84-14v14"/>
             </svg>
+            <span class="band">USB <span>·</span> UVC</span>
           </div>
           <div class="setup">
             <div class="identity">
               <div class="brand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</div>
-              <span class="band" data-en="Video · USB UVC">Video · USB UVC</span>
               <div id="preferences"><button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button></div>
             </div>
             <div id="blank">
@@ -107,7 +107,7 @@
       <div id="videoControls">
         <div id="leftRail" class="rail">
           <button id="gridButton" aria-pressed="false"><i><svg aria-hidden="true"><use href="#guides"/></svg></i><span data-en="Grid">Guías</span></button>
-          <button id="fitButton" aria-pressed="false"><i><svg aria-hidden="true"><use href="#crop"/></svg></i><span data-en="Fill">Llenar</span></button>
+          <button id="fitButton" aria-pressed="false" aria-describedby="fitHelp"><i><svg aria-hidden="true"><use href="#crop"/></svg></i><span data-en="Fill">Llenar</span></button>
         </div>
         <div class="rail dock">
           <button id="photo" disabled><i><svg aria-hidden="true"><use href="#camera"/></svg></i><span data-en="Photo">Foto</span></button>
@@ -116,6 +116,7 @@
         </div>
       </div>
       <div id="videoFooter"></div>
+      <span class="sr" id="fitHelp" data-en="Only the view is cropped. Photos and clips keep the full frame.">El recorte solo cambia la vista. Las fotos y los clips conservan el cuadro completo.</span>
       <div class="sr" id="state" role="status"></div>
       <dialog id="drawer" aria-labelledby="optionsTitle">
         <div class="dialogHeader"><h2 id="optionsTitle" data-en="Viewer settings">Ajustes del visor</h2>
@@ -131,8 +132,9 @@
         <div class="setting">
           <label for="colors" data-en="Colors">Colores</label>
           <select id="colors">
-            <option value="mixed" data-en="Amber · green signal">Ámbar · señal verde</option>
+            <option value="cyan" data-en="Amber · cyan signal">Ámbar · señal cian</option>
             <option value="amber" data-en="Amber">Ámbar</option>
+            <option value="mixed" data-en="Amber · green signal">Ámbar · señal verde</option>
             <option value="green" data-en="Green">Verde</option>
           </select>
         </div>

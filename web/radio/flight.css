@@ -4,10 +4,8 @@
   min-height:44px; border-radius:24px; padding:0 14px; white-space:nowrap;
 }
 #flightOpen svg,#flightBadge svg {color:var(--control); width:21px; height:21px}
-#flightOpen {max-width:55%; flex:none}
+#flightOpen {max-width:55%; flex:none; margin-left:auto}
 #flightOpen span {overflow:hidden; text-overflow:ellipsis}
-.identity .descriptor {display:none}
-.identity .band {white-space:nowrap}
 #flightBadge {
   position:absolute; top:calc(var(--safe-top) + 52px); left:50%; transform:translateX(-50%);
   pointer-events:auto; z-index:3; border:1px solid #fff2; background:#091018ca;
@@ -106,10 +104,6 @@ body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadg
 @media (hover:hover) {
   #flightOpen:hover,#flightBadge:hover,#flightRoles button:enabled:hover {box-shadow:inset 0 0 0 1px var(--control)}
 }
-@media (max-width:800px),(max-height:539px) {
-  .identity .band {display:none}
-  #flightOpen {margin-left:auto}
-}
 @media (min-width:701px) {
   #flightPanel[data-watching] {width:min(762px,calc(100vw - var(--safe-left) - var(--safe-right)))}
   #flightPanel[data-watching] #flightData {grid-template-columns:1.2fr 1fr; gap:20px}
@@ -128,7 +122,7 @@ body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadg
   #flightDrive {flex-wrap:wrap; gap:7px 13px}
   #flightHorizon {order:3; width:100%; min-height:42px}
   #flightBadge {top:calc(var(--safe-top) + 95px); min-height:40px; font-size:12px; max-width:calc(100% - 30px)}
-  #flightOpen {font-size:13px; padding:0 10px; min-height:40px; gap:5px}
+  #flightOpen {font-size:13px; padding:0 10px; gap:5px}
   #flightPanel[data-driving] .flightTop span {display:none}
 }
 @media (max-width:370px) {

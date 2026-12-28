@@ -48,6 +48,8 @@ export function setupMonitor() {
   const {body} = document;
   const drawer = $('drawer'), imageDrawer = $('imageDrawer'), picture = $('picture');
   const flight = setupFlight();
+  const fullscreen = $('fullscreen');
+  const videoTools = fullscreen.parentElement;
   const stops = {live: $('connect'), file: $('openFile'), sample: $('sample'), camera: $('startCamera')};
   const original = new Map();
   for (const button of Object.values(stops).filter(Boolean)) {
@@ -87,6 +89,8 @@ export function setupMonitor() {
   for (const [id, attr] of [['gridButton','data-grid'],['fitButton','data-fill']]) {
     $(id).onclick = () => toggle(id, attr, !body.hasAttribute(attr));
   }
+  // Both buttons change only the displayed crop. Keep one source of truth.
+  if ($('quickFit')) $('quickFit').onclick = () => $('fitButton').click();
   const brightness = $('brightness'), contrast = $('contrast'), gray = $('monochrome');
   if (!stops.camera) gray.closest('.setting').hidden = true;
 
@@ -155,6 +159,7 @@ export function setupMonitor() {
         button.querySelector('use').setAttribute('href', '#close');
         $('stopSlot').append(button);
       }
+      (mode === 'idle' ? $('preferences') : videoTools).append(fullscreen);
       previous = body.dataset.input = mode;
     }
     const recording = $('record').getAttribute('aria-pressed') === 'true';

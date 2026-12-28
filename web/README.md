@@ -62,10 +62,10 @@ El análisis es local y opcional. La aplicación toma hasta cuatro muestras por 
 
 El visor abre en la pantalla de la ESP32-C5. Para otra entrada, elegí **Capturadora USB** debajo de los dos botones principales. El botón de los deslizadores en el inicio y el engranaje durante la recepción abren **Ajustes del visor**. Ahí podés elegir el idioma, la conexión USB y los colores, y consultar los datos de video.
 
-Los controles usan ámbar. Con la paleta inicial, el punto verde indica que llegan imágenes de una entrada en vivo. La muestra y los archivos locales llevan un punto naranja. Si preferís que el indicador en vivo también sea ámbar, elegí **Colores → Ámbar**.
+Los controles usan ámbar. Con la paleta inicial, el punto cian indica que llegan imágenes de una entrada en vivo. La muestra y los archivos locales llevan un punto naranja. Si preferís que el indicador en vivo también sea ámbar, elegí **Colores → Ámbar**.
 
 - Tocá el centro para ocultar o mostrar los controles y los recuadros. Esc vuelve a mostrarlos. La fuente y el aviso de uso en banco quedan visibles.
-- Con la C5 o la simulación, abrí **Imagen** para acceder a **Guías** y **Llenar**. **Guías** divide la imagen en tercios. **Llenar** recorta los bordes para ocupar la pantalla sin estirar la imagen. **Imagen** permite cambiar el brillo y el contraste, y pasar a escala de grises en la capturadora. Para video de la C5 podés elegir **Grises**, **Color** o **Noche**, usar contraste automático y reducir ruido. **Color** representa brillo y no mide temperatura. **Restablecer vista** deshace los ajustes de imagen, las guías y el recorte. Se conserva la imagen original en fotos y grabaciones.
+- Con la C5 o la simulación, tocá **Llenar** abajo a la derecha y **Ver todo** para volver al cuadro completo. En **Imagen** también podés activar **Llenar** y **Guías**. **Guías** divide la imagen en tercios. **Llenar** recorta los bordes para ocupar la pantalla sin estirar la imagen. **Imagen** permite cambiar el brillo y el contraste, y pasar a escala de grises en la capturadora. Para video de la C5 podés elegir **Grises**, **Color** o **Noche**, usar contraste automático y reducir ruido. **Color** representa brillo y no mide temperatura. **Restablecer vista** deshace los ajustes de imagen, las guías y el recorte. Se conserva la imagen original en fotos y grabaciones.
 - **Foto**, **Grabar** e **Imagen** flotan sobre el borde derecho del video en ambas orientaciones. Con poco espacio se muestran los iconos solos. El icono de las cuatro esquinas abre la pantalla completa si el navegador lo admite. La **×** de arriba a la izquierda cierra la entrada actual y permite elegir otra.
 
 ### Elegir la fuente
@@ -93,7 +93,7 @@ Use the viewer on a bench. C5 USB video is delayed and monochrome. Do not use it
 
 Open the portable `index.html` in desktop Chrome. Keep `capturadora.html` beside it. If the browser restricts devices for local files, run `node web/server.mjs` from the source tree and [open the local viewer in English](http://127.0.0.1:8785/?lang=en). The server only serves static files on IPv4 loopback. It never opens USB or receives video. The page and camera use browser APIs and require a secure context.
 
-The viewer opens on the ESP32-C5 screen. Choose **USB capture card** below the main buttons to switch inputs. The sliders button on the start screen and the gear during reception open **Viewer settings** for language, USB transport, colors and video details. Controls are amber by default. A green dot indicates incoming live video, and orange identifies simulations and local files. Choose **Colors → Amber** to use amber for the live indicator as well.
+The viewer opens on the ESP32-C5 screen. Choose **USB capture card** below the main buttons to switch inputs. The sliders button on the start screen and the gear during reception open **Viewer settings** for language, USB transport, colors and video details. Controls are amber by default. A cyan dot indicates incoming live video, and orange identifies simulations and local files. Choose **Colors → Amber** to use amber for the live indicator as well.
 
 ### Radio and linking
 
@@ -139,7 +139,7 @@ Detection runs locally on demand. The viewer samples up to four original frames 
 
 ### Display and capture
 
-Tap the center to hide or show controls and detection boxes, or press Esc to bring them back. The source and bench warning stay visible. With a C5 or the simulation, **Image** includes **Grid** and **Fill**. **Grid** shows thirds. **Fill** crops the edges to fit the screen without stretching. **Image** adjusts brightness, contrast and, on a capture card, grayscale. C5 pictures also support **Gray**, **Color**, **Night**, automatic contrast and noise reduction. The color scale represents brightness only. **Reset display** clears these changes, the grid and the crop. Photos and recordings keep the original picture.
+Tap the center to hide or show controls and detection boxes, or press Esc to bring them back. The source and bench warning stay visible. With a C5 or the simulation, choose **Fill** at the bottom right, then **Fit** to see the whole picture again. The **Image** menu also includes **Grid** and **Fill**. **Grid** shows thirds. **Fill** crops the edges to fit the screen without stretching. **Image** adjusts brightness, contrast and, on a capture card, grayscale. C5 pictures also support **Gray**, **Color**, **Night**, automatic contrast and noise reduction. The color scale represents brightness only. **Reset display** clears these changes, the grid and the crop. Photos and recordings keep the original picture.
 
 **Photo**, **Record** and **Image** float on the right edge of the picture in both orientations. Compact displays use icons only. The four-corner icon enters fullscreen on supported browsers. Use the **×** at the top left to close the current source before choosing another.
 

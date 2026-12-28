@@ -207,7 +207,9 @@ async function run(which, url) {
     assert(await page.locator('#drawer').isVisible());
     assert.equal(await page.locator('#drawer h2').textContent(),'Ajustes del visor');
     await shot('drawer');
-    assert.equal(await page.locator('#colors').inputValue(),'mixed');
+    assert.equal(await page.locator('#colors').inputValue(),'cyan');
+    await page.selectOption('#colors','green');
+    assert.equal(await page.locator('body').getAttribute('data-colors'),'green');
     await page.selectOption('#colors','amber');
     assert.equal(await page.locator('body').getAttribute('data-colors'),'amber');
     if (!fixture) assert.equal(await page.evaluate(() => localStorage.getItem('esp-droid.colors')), 'amber');
@@ -218,6 +220,7 @@ async function run(which, url) {
     assert((await page.locator('.receiverArt').boundingBox()).height > 180);
     await shot('landscape-idle');
     await fit(568,320);
+    await fit(480,320);
     await fit(320,568);
     await shot('small');
     await fit(320,650);
@@ -235,6 +238,14 @@ async function run(which, url) {
     assert.equal(await page.locator('#photo').isEnabled(),true);
     await shot('phone-video');
     assert.equal(await field('tuned'),'R1 · 5658 MHz');
+    // The direct display shortcut and the Image menu must stay in sync.
+    await page.locator('#quickFit').press('Enter');
+    assert.equal(await page.locator('#fitButton').getAttribute('aria-pressed'),'true');
+    assert.equal((await page.locator('#picture').boundingBox()).height,844);
+    assert.equal(await field('dimensions'),'320 × 288');
+    assert.equal(await page.locator('#quickFit').innerText(),'Ver todo');
+    await page.locator('#quickFit').press('Space');
+    assert.equal(await page.locator('#fitButton').getAttribute('aria-pressed'),'false');
     await click('channelButton');
     await shot('phone-channels');
     await click('saveChannel');
@@ -256,6 +267,7 @@ async function run(which, url) {
     assert(await page.locator('#settings').isHidden());
     assert(await page.locator('#gridLines').isHidden());
     assert(await page.locator('#photo').isHidden());
+    assert(await page.locator('#quickFit').isHidden());
     assert(await page.locator('#warning').isVisible());
     assert(await page.locator('#source').isVisible());
     await page.keyboard.press('Escape');
@@ -267,7 +279,7 @@ async function run(which, url) {
     await click('settings');
     await shot('phone-drawer');
     await click('closeDrawer');
-    for (const [width,height] of [[320,600],[568,320],[667,375],[844,390],[820,600],[1280,820]]) {
+    for (const [width,height] of [[320,600],[480,320],[568,320],[667,375],[844,390],[820,600],[1280,820]]) {
       await fit(width,height);
       const rect=await page.locator('#picture').boundingBox();
       assert(Math.abs(rect.width/rect.height - 4/3) < .003);
@@ -452,6 +464,8 @@ async function run(which, url) {
     assert.equal(await field('state'),'Recibiendo video');
     assert.equal(await state('opened'),opens);
     assert.deepEqual(await state('commands'),['T','V']);
+    await page.selectOption('#colors','cyan');
+    assert.equal(await lamp(),'rgb(102, 221, 250)');
     await page.selectOption('#colors','amber');
     assert.equal(await lamp(),'rgb(255, 196, 90)');
     await click('closeDrawer');
