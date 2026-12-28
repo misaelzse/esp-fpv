@@ -1,10 +1,45 @@
 # esp-fpv
 
-[Español](#español) · [English](#english) · [Firmware](docs/usb-radio.md) · [Video](web/README.md)
+**En desarrollo · Work in progress**
+
+[Español](#español) · [English](#english) · [Visor / Viewer](web/README.md) · [Programa de la C5 / C5 program](video/firmware/README.md) · [Radio](docs/usb-radio.md)
+
+[![Video de un dron en el navegador, recibido por una ESP32-C5](docs/media/demo.webp)](docs/media/demo.mp4)
 
 ## Español
 
-Un proyecto para ver video FPV por USB, escuchar la LiteRadio con una C6 o probar el mando con una C3 o ESP8266. **Solo para banco, con el dron sujeto y sin hélices.** La imagen puede tener retardo. Revisá las [precauciones de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
+Ver en el navegador el video analógico de 5,8 GHz de un dron, con una sola placa: una XIAO ESP32-C5 de unos 7 dólares conectada por USB. Sin goggles, sin capturadora y sin instalar nada.
+
+> **No sirve para volar.** La imagen llega con un retardo que todavía no está medido, y le faltan líneas. Usalo en el banco, con el dron sujeto y sin hélices. Revisá las [precauciones de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
+
+| | |
+| --- | --- |
+| ![Imagen en color de la cámara del dron](docs/media/drone-color.jpg) | ![Pantalla de inicio del visor](docs/media/start-es.png) |
+| La cámara de un Air65 en el canal R3, 160 × 120, en color | Inicio: conectar la placa o probar sin placa |
+
+### Qué funciona hoy
+
+| Parte | Estado |
+| --- | --- |
+| **Visor en el navegador** | Probado con un dron real y Chrome en una Mac |
+| **Programa de la ESP32-C5** | Probado en la placa. Color en NTSC a 160 × 120, gris hasta 320 × 240 |
+| **Calidad de la imagen** | En desarrollo. Se renueva unas 33 veces por segundo, pero a la imagen típica le llegan 94 de sus 120 líneas. Las demás muestran lo anterior |
+| **App de Android** | Compila y pasa sus pruebas. Falta probarla en un teléfono real |
+| **App de iPhone** | En desarrollo. Un iPhone no puede leer la placa por cable, así que va a recibir la imagen por Wi-Fi |
+| **Radio y mando** | Experimental, solo para banco |
+
+### Ver el video
+
+1. Poné la antena de 5,8 GHz en la ESP32-C5 **antes** de conectarla.
+2. Grabá el [programa de la placa](video/firmware/README.md).
+3. En una Mac abrí `web/Abrir.command`. En otra computadora, con Node 20 o más nuevo, ejecutá `node web/server.mjs` y entrá en [el visor](http://127.0.0.1:8785/) con Chrome o Edge.
+4. Tocá **Conectar por USB**, elegí la placa y después **Buscar mi dron**.
+
+Sin placa, tocá **Probar sin placa**: muestra una imagen de ajuste simulada.
+
+![Selector de canales con la imagen simulada](docs/media/channels-es.png)
+
+### Radio, mando y teléfono
 
 1. En Mac abrí `web/Abrir.command`. En otra computadora ejecutá `node web/server.mjs` desde esta carpeta y entrá en [esp-fpv](http://127.0.0.1:8785/) con Chrome o Edge. El servidor solo escucha en la computadora local. La edición portátil se abre con `index.html`.
 2. En Android 8 o superior, instalá `build/esp-fpv-debug.apk`, conectá las placas por USB host y aceptá el permiso de cada una. Usá **Conectar por USB** si conectaste una ESP8266 con CH340. Se conserva el identificador `org.espdroid.app` para actualizar una instalación con la misma firma.
@@ -13,7 +48,7 @@ Un proyecto para ver video FPV por USB, escuchar la LiteRadio con una C6 o proba
 
 | Equipo | Función | Acceso |
 | --- | --- | --- |
-| XIAO ESP32-C5 con C5VRX USB | Video analógico de 5,8 GHz en escala de grises, canales, búsqueda y captura | [Visor](http://127.0.0.1:8785/) y Android |
+| XIAO ESP32-C5 con C5VRX USB | Video analógico de 5,8 GHz, canales, búsqueda y captura. Color en **Rápido** | [Visor](http://127.0.0.1:8785/) y Android |
 | Capturadora UVC | Video y captura desde una cámara USB | [Web](http://127.0.0.1:8785/capturadora.html) |
 | ESP32-C6, 4 MiB | Escucha de LiteRadio, SB/SC, respuestas y telemetría del AIR65 | [Radio RX](http://127.0.0.1:8785/?radio=c6) y Android |
 | ESP32-C3, USB nativo | Mando de banco por ELRS de 2,4 GHz | [Radio TX](http://127.0.0.1:8785/?radio=c3) y Android |
@@ -25,7 +60,38 @@ La [guía de radio](docs/usb-radio.md) incluye las imágenes, direcciones de ins
 
 ## English
 
-One bench viewer for USB video, C6 radio monitoring and a choice of C3 or experimental ESP8266 control. Secure the aircraft and remove the propellers. Video is delayed. Follow [Betaflight bench precautions](https://betaflight.com/docs/wiki/guides/current/Safety).
+Watch the analog 5.8 GHz video of a drone in the browser with a single board: a XIAO ESP32-C5 for about 7 dollars, connected over USB. No goggles, no capture card, nothing to install.
+
+> **Not for flying.** The picture arrives with a delay that has not been measured yet, and rows are missing. Use it on the bench, with the drone secured and without propellers. Follow the [Betaflight bench precautions](https://betaflight.com/docs/wiki/guides/current/Safety).
+
+| | |
+| --- | --- |
+| ![Color picture of the drone's camera](docs/media/drone-color.jpg) | ![Start page of the viewer](docs/media/start-en.png) |
+| The camera of an Air65 on channel R3, 160 × 120, in color | Start page: connect the board or try without one |
+
+### What works today
+
+| Part | State |
+| --- | --- |
+| **Viewer in the browser** | Tried with a real drone and Chrome on a Mac |
+| **Program of the ESP32-C5** | Tried on the board. Color for NTSC at 160 × 120, grey up to 320 × 240 |
+| **Picture quality** | Work in progress. It is renewed about 33 times a second, but the typical picture gets 94 of its 120 rows. The others show what was there before |
+| **Android app** | Builds and passes its tests. Not tried on a real phone yet |
+| **iPhone app** | Work in progress. An iPhone cannot read the board by cable, so it will receive the picture over Wi-Fi |
+| **Radio and control** | Experimental, bench only |
+
+### Watch the video
+
+1. Attach the 5.8 GHz antenna to the ESP32-C5 **before** you connect it.
+2. Write the [program of the board](video/firmware/README.md).
+3. On a Mac open `web/Abrir.command`. On another computer with Node 20 or newer run `node web/server.mjs` and open [the viewer](http://127.0.0.1:8785/?lang=en) in Chrome or Edge.
+4. Press **Connect via USB**, choose the board, then **Find my drone**.
+
+Without a board press **Try without a board**: it shows a simulated test card.
+
+![Channel selector over the simulated picture](docs/media/channels-en.png)
+
+### Radio, control and phone
 
 1. Run `node web/server.mjs` with Node 20+ and open [esp-fpv in English](http://127.0.0.1:8785/?lang=en) in desktop Chrome or Edge. On macOS use `web/Abrir.command`. The portable HTML files include the detector. The source tree needs the [model build](web/README.md#reproduce-the-checks) for object detection.
 2. For Android 8+ with USB host, install `build/esp-fpv-debug.apk` and grant access to each device. For a CH340 board, tap **Connect via USB**. The original package ID and a matching signing key allow updates. Connect a C5 for video, a C6 for monitoring, or a C3 or ESP8266 for bench control. Use a powered USB hub for multiple boards if needed.
@@ -41,7 +107,7 @@ One bench viewer for USB video, C6 radio monitoring and a choice of C3 or experi
 | Radio | `./radio/test.sh` and [build steps for each board](docs/usb-radio.md#builds) |
 | Local bundles | `python3 tools/package.py` after all builds, with outputs under `build/` |
 
-Install a 5.8 GHz U.FL antenna before powering the XIAO ESP32-C5. Back up the correct board before installing firmware. Use the separate C5 images and `flash_args` from [c5vrx-groundstation c435eda](https://github.com/Ad4mk0/c5vrx-groundstation/tree/c435eda3d12a765e2ce785acdc9ee0de5af9a1b6/firmware/bin). The radio package covers the C3, C6 and ESP8266. To check the C5 on a computer with Python, NumPy and Pillow, use the pinned reference checkout.
+Install a 5.8 GHz U.FL antenna before powering the XIAO ESP32-C5. Back up the correct board before installing firmware. The C5 program with color, its image and the steps to write it are in [video/firmware](video/firmware/README.md). The radio package covers the C3, C6 and ESP8266. To check the C5 on a computer with Python, NumPy and Pillow, use the pinned reference checkout.
 
 ```sh
 python3 reference/c5vrx-groundstation/host/c5vrx_usbcam.py --serial "$PORT" --four-bit --png-dir build/pictures
