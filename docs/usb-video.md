@@ -1,6 +1,6 @@
 # Video from an ESP32-C5 to a phone
 
-For current setup see [the unified app](../README.md), [the browser viewer](../web/README.md) and [USB radio](usb-radio.md). This document records the original video research.
+For current setup see [the unified app](../README.md), [the program of the C5](../video/firmware/README.md), [the browser viewer](../web/README.md) and [USB radio](usb-radio.md). This document holds the packet format and the research behind the phone apps.
 
 ## The USB port of each chip
 
@@ -17,20 +17,20 @@ The serial port appears as `303a:1001`, the same as on the ESP32-C3. The Android
 
 ## How many pictures per second
 
-The firmware in `reference/c5vrx-groundstation` sends one packet per row: a 10-byte header, the pixels and a 2-byte checksum. A 320 x 240 picture takes 79,680 bytes with 8 bits per pixel, or 41,280 with 4 bits.
+The [program of the C5](../video/firmware/README.md) sends one packet per row: a 10-byte header, the pixels and a 2-byte checksum. With 4 bits per pixel a 160 x 120 picture takes 11,040 bytes and a 320 x 240 one 41,280, or 79,680 with 8 bits.
 
-ESP-VRX reports about 11 pictures of 28 KB per second over the same kind of port on an ESP32-S3, close to 300 KB/s. At that rate the C5 would show **about 4 pictures per second with 8 bits, or 7 with 4 bits**. These are calculations, not measurements. The C5 may be faster or slower, since it decodes the video at the same time.
+Measured on one XIAO ESP32-C5 and a Mac, as rows per second divided by the height of the picture: 47 at 160 x 120 and 17 at 320 x 240 with the test picture of the board, 29 to 34 at 160 x 120 with a drone. Few of these pictures are complete. The conditions are in [sizes and measurements](../video/firmware/README.md#sizes-and-measurements).
 
-This is enough to see that the camera works. It is **not enough to fly**.
+It is **not for flying**: rows are missing, and the delay has not been measured.
 
 ## Packet format
 
-Little endian, defined in `reference/c5vrx-groundstation/vidcap/vstream.h`.
+Little endian, defined in [vstream.h](../video/firmware/src/vstream.h). The format of the brightness rows comes from c5vrx-groundstation.
 
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0 | 2 | `C5 56` |
-| 2 | 1 | Flags. Bit 0: 4 bits per pixel, high half first. Bit 1: PAL |
+| 2 | 1 | Flags. Bit 0: 4 bits per pixel, high half first. Bit 1: PAL. Bit 2: color |
 | 3 | 1 | Picture number |
 | 4 | 2 | Row |
 | 6 | 2 | Width |
@@ -38,7 +38,9 @@ Little endian, defined in `reference/c5vrx-groundstation/vidcap/vstream.h`.
 | 10 | width, or width / 2 | Pixels |
 | end | 2 | CRC-16/CCITT-FALSE of bytes 2 up to the end of the pixels |
 
-Console text can appear between packets. Look for `C5 56`, check the CRC, and skip what does not match. Send `V` to start or stop the video and `B` to change the bits per pixel.
+Every fourth row of a 160 x 120 picture with 4 bits per pixel can be followed by the color of the same row, if the signal has a color burst. That packet repeats the header with bit 2 set and holds 40 bytes, one for four pixels: Cb in the high half and Cr in the low half, each as 8 + 16 x difference between 0 and 15, so 8 is no color. The CRC follows as in the other packets. The C5 sends no color for PAL.
+
+Console text can appear between packets. Look for `C5 56`, check the CRC, and skip what does not match. Send `V` to start or stop the video and `B` to change the bits per pixel. The other keys are in [the README of the program](../video/firmware/README.md#keys).
 
 ## Android: the C5 alone
 
@@ -64,7 +66,7 @@ Choices that matter with a real board:
 - **It asks for the status before anything else.** Every ESP32-C3, C5, C6 and S3 has the same USB numbers, and other firmware would obey the keys in its own way. The status key changes nothing in C5VRX, which also writes a line at least every 5 seconds. The other keys wait until the board identifies itself.
 - **`V` and `B` are toggles.** The app reads the answer before it sends one again.
 - **Four reads wait at the same time**, so that the board does not have to pause between them.
-- **A channel is reached step by step.** The firmware only has keys for the next band and the next channel, so the app presses one, waits until the board reports the change, and goes on. It takes 12 presses at most.
+- **A channel is reached step by step.** Every version of the firmware has keys for the next band and the next channel, so the app presses one, waits until the board reports the change, and goes on. It takes 12 presses at most.
 - **The signal strength comes from the gain.** The board changes its gain to keep the signal at a constant level, and reports it once per second. In the recordings of the C5VRX project the gain goes from about 20 beside the drone to 83 without a signal. The app shows that range as 100 to 0. It gives no direction and no distance.
 - **A drone shows up on several channels of a scan.** The app keeps the best channel of those less than 10 MHz apart, and leaves out those more than 3 MHz off centre, which is also the limit of the firmware.
 - **It asks for 4 bits per pixel**, which almost doubles the pictures per second.
@@ -75,7 +77,7 @@ Choices that matter with a real board:
 | --- | --- |
 | No board found | The cable only charges, or the phone does not power USB devices |
 | The board does not run a firmware this app knows | It did not answer as C5VRX or as the control firmware in 6 seconds |
-| This firmware does not send video over USB | It is C5VRX without the USB video patch. Install `reference/c5vrx-groundstation/firmware/bin` |
+| This firmware does not send video over USB | It is C5VRX without the USB video. Write [the program of the C5](../video/firmware/README.md) |
 | No video. Is the drone on? | The receiver works, but there is no signal on this channel. Use Scan |
 
 ## iPhone: the C5 with an S3

@@ -1,0 +1,439 @@
+/* vidcap: raw IQ ring -> lines and rows of the picture. See vidcap.h. */
+#include "vidcap.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include "chroma.h"
+
+/* The loops that run for every line stay in RAM: a miss in the flash cache costs more than a sample pair. */
+#ifdef ESP_PLATFORM
+#define VC_HOT __attribute__((section(".iram1.vidcap"), noinline))
+#else
+#define VC_HOT
+#endif
+
+#define STEP_LIMIT 112           /* clamp per step of 50 ns: |f| <= 8.75 MHz (FM clicks) */
+#define STEP_BYTES 2u
+#define EDGE_L 32                /* edge filter arm, steps (1.6 us; front porch is 1.5-1.65 us) */
+#define TRACK_HALF 12            /* tracking window, steps each side (+-0.6 us) */
+#define ACQ_HALF 24
+#define SYNC_OFF 24              /* sync level window, samples after the edge */
+#define SYNC_STEPS 32            /* inside an equalising pulse too (2.35 us) */
+#define BLANK_OFF 200            /* back porch window (burst averages out in FM) */
+#define BLANK_STEPS 80
+#define MID_OFF 600              /* 15..18 us: inside a broad pulse, picture otherwise */
+#define MID_STEPS 64
+#define MAX_MISSES 40
+#define LINE_MAX 2600u
+#define PERIOD_MIN (2500u << 8)
+#define PERIOD_MAX (LINE_MAX << 8)
+#define PERIOD_SPLIT (2551u << 8)
+#define PERIOD_NTSC 650803u      /* 2542.2 samples */
+#define PERIOD_PAL (2560u << 8)
+#define ACQ_JITTER 24            /* samples that two lines may differ by when noise moves their edges */
+#define ACQ_OFF (16u << 8)       /* samples from a standard's line to the mean of two, Q8 */
+#define MAX_COAST 3000u          /* lines; beyond that relock instead */
+#define MAX_CARRIED 120u         /* fields (2 s) counted on without seeing a start */
+#define FIELD_GRACE 2u           /* lines a start may come late before it counts as missed */
+#define EDGE_EVERY 8u            /* lines from one trusted edge to the next look */
+#define NEAR_BEFORE 10u          /* broad pulses are looked for from so many lines before the start of a field ... */
+#define NEAR_AFTER 4u            /* ... to so many behind it */
+#define SEARCH_FIELDS 8u         /* starts missed in a row before every line is looked at again */
+#define ACTIVE_NTSC 388u         /* sync edge to the first sample of a row */
+#define ACTIVE_PAL 420u
+#define BURST_OFF 220u           /* sync edge to the first sample of the color burst window */
+#define ROW_LOOKUPS 300u         /* cost of a row, whatever its width */
+#define COLOR_LOOKUPS 200u       /* cost of its color */
+#define FREE_BLANK_Q8 -3277      /* -1 MHz */
+#define FREE_SYNC_Q8 -9503       /* -2.9 MHz */
+
+volatile uint32_t vc_lookups;
+
+static uint8_t s_phase[256];     /* phase of an I/Q byte, 256 = 2 pi */
+static int8_t s_step[256];       /* wrapped phase difference -> clamped step */
+
+void vc_default_config(vc_config_t *cfg)
+{
+    cfg->height_pal = 288;
+    cfg->height_ntsc = 240;
+    cfg->skip_pal = 19;
+    cfg->skip_ntsc = 13;
+}
+
+void vc_init(void)
+{
+    for (int b = 0; b < 256; ++b) {
+        /* Nibbles are two's complement and floor-quantised: centre +0.5. */
+        float i = (float)(((b >> 4) ^ 8) - 8) + .5f, q = (float)(((b & 15) ^ 8) - 8) + .5f;
+        s_phase[b] = (uint8_t)((int)lrintf(atan2f(q, i) * (128.f / 3.14159265f)) & 255);
+        int v = (int8_t)(uint8_t)b;
+        s_step[b] = (int8_t)(v > STEP_LIMIT ? STEP_LIMIT : v < -STEP_LIMIT ? -STEP_LIMIT : v);
+    }
+}
+
+static inline uint8_t phase_at(const uint8_t *r, uint32_t m, uint32_t p) { return s_phase[r[p & m]]; }
+
+static inline int32_t step_between(uint8_t from, uint8_t to) { return s_step[(uint8_t)(to - from)]; }
+
+/* Sum of n steps from absolute position p. */
+static VC_HOT int32_t psum(const vc_tracker_t *t, uint32_t p, int n)
+{
+    const uint8_t *r = t->src->ring;
+    const uint32_t m = t->src->mask;
+    uint8_t from = phase_at(r, m, p);
+    int32_t s = 0;
+    for (int k = 0; k < n; ++k) {
+        uint8_t to = phase_at(r, m, p += STEP_BYTES);
+        s += step_between(from, to);
+        from = to;
+    }
+    vc_lookups += (uint32_t)n;
+    return s;
+}
+
+static int need(const vc_tracker_t *t, uint32_t end, uint32_t oldest)
+{
+    const vc_source_t *s = t->src;
+    uint32_t w;
+    while ((int32_t)((w = s->write_pos(s->ctx)) - end) < 0)
+        if (!s->idle(s->ctx)) return VC_ERR_STALLED;
+    return w - oldest > s->safe_bytes ? VC_ERR_OVERRUN : 0;
+}
+
+/* Falling sync edge near centre: maximise level(before) - level(after), each
+ * over EDGE_L steps. The level before is capped at clamp (blank), so that the
+ * end of a bright line (picture -> front porch) cannot win.
+ * Returns the edge, *strength in step sums. */
+static VC_HOT uint32_t edge_find(const vc_tracker_t *t, uint32_t centre, int half, int32_t clamp, int32_t *strength)
+{
+    enum { MAXN = 2 * ACQ_HALF + 2 * EDGE_L + 2 };
+    int32_t cum[MAXN];
+    int n = 2 * half + 2 * EDGE_L + 1;
+    uint32_t base = (centre & ~1u) - STEP_BYTES * (uint32_t)(half + EDGE_L);
+    const uint8_t *r = t->src->ring;
+    const uint32_t m = t->src->mask;
+    uint8_t from = phase_at(r, m, base);
+    cum[0] = 0;
+    for (int k = 0; k < n; ++k) {
+        uint8_t to = phase_at(r, m, base + STEP_BYTES * (uint32_t)(k + 1));
+        cum[k + 1] = cum[k] + step_between(from, to);
+        from = to;
+    }
+    vc_lookups += (uint32_t)n;
+    const int32_t cap = clamp * EDGE_L;
+    int32_t best = INT32_MIN;
+    int bj = EDGE_L;
+    for (int j = EDGE_L; j <= EDGE_L + 2 * half; ++j) {
+        int32_t before = cum[j] - cum[j - EDGE_L];
+        int32_t f = (before < cap ? before : cap) - (cum[j + EDGE_L] - cum[j]);
+        if (f > best) { best = f; bj = j; }
+    }
+    *strength = best;
+    return base + STEP_BYTES * (uint32_t)bj;
+}
+
+/* Find H sync from p: lowest 4.8 us window over two lines, confirmed by
+ * edges one and two lines later. */
+static bool acquire(vc_tracker_t *t, uint32_t p)
+{
+    enum { CELL = 8, CELLS = 2 * LINE_MAX / (2 * CELL), WIN = 12 };
+    enum { EDGE_SPAN = 2u * (ACQ_HALF + EDGE_L) + 2u };
+    int32_t cell[CELLS];
+    p &= ~1u;
+    if (need(t, p + CELLS * CELL * 2u, p) != 0) return false;
+    for (int k = 0; k < CELLS; ++k) cell[k] = psum(t, p + (uint32_t)k * CELL * 2u, CELL);
+    int32_t run = 0, best = INT32_MAX;
+    int bk = 0;
+    for (int k = 0; k < CELLS; ++k) {
+        run += cell[k];
+        if (k >= WIN) run -= cell[k - WIN];
+        if (k >= WIN - 1 && run < best) { best = run; bk = k - WIN + 1; }
+    }
+    /* Blank estimate for the edge clamp: the 20th percentile cell. Sync
+     * is ~7 % of a line, porches ~10 %, picture sits at or above blank. */
+    uint16_t hist[2 * STEP_LIMIT + 1] = {0};
+    for (int k = 0; k < CELLS; ++k) ++hist[cell[k] / CELL + STEP_LIMIT];
+    int32_t clamp = -STEP_LIMIT;
+    for (unsigned acc = 0; clamp < STEP_LIMIT && (acc += hist[clamp + STEP_LIMIT]) < CELLS / 5u; ++clamp) {}
+    /* Sync sits ~24 below blank per step (-2.9 vs -1 MHz). */
+    int32_t s1, s2, s3;
+    uint32_t c1 = p + (uint32_t)bk * CELL * 2u;
+    if (need(t, c1 + EDGE_SPAN, c1 - EDGE_SPAN) != 0) return false;
+    uint32_t e1 = edge_find(t, c1, ACQ_HALF, clamp, &s1);
+    if (s1 < EDGE_L * 8) return false;
+    if (need(t, e1 + 2551u + EDGE_SPAN, e1 + 2551u - EDGE_SPAN) != 0) return false;
+    uint32_t e2 = edge_find(t, e1 + 2551u, ACQ_HALF, clamp, &s2);
+    int32_t d = (int32_t)(e2 - e1);
+    if (s2 < EDGE_L * 8 || d < 2500 || d > (int32_t)LINE_MAX) return false;
+    if (need(t, e2 + (uint32_t)d + EDGE_SPAN + BLANK_OFF + 2u * BLANK_STEPS, e2 + (uint32_t)d - EDGE_SPAN) != 0)
+        return false;
+    uint32_t e3 = edge_find(t, e2 + (uint32_t)d, ACQ_HALF / 2, clamp, &s3);
+    int32_t d2 = (int32_t)(e3 - e2);
+    /* Noise moves an edge by some samples: the mean names the standard, whose line is then nearer than the mean. */
+    const uint32_t mean = (uint32_t)(d + d2) << 7, period = mean < PERIOD_SPLIT ? PERIOD_NTSC : PERIOD_PAL;
+    if (s3 < EDGE_L * 8 || abs(d2 - d) > ACQ_JITTER || mean + ACQ_OFF < period || mean > period + ACQ_OFF) return false;
+    t->edge = t->at = e3;
+    t->frac_q8 = 0;
+    t->period_q8 = period;
+    t->sync_q8 = (psum(t, e3 + SYNC_OFF, SYNC_STEPS) << 8) / SYNC_STEPS;
+    t->blank_q8 = (psum(t, e3 + BLANK_OFF, BLANK_STEPS) << 8) / BLANK_STEPS;
+    return true;
+}
+
+void vc_tracker_init(vc_tracker_t *t, const vc_source_t *src, const vc_config_t *cfg)
+{
+    memset(t, 0, sizeof(*t));
+    t->cfg = *cfg;
+    t->src = src;
+    t->row_cost = 2u * LINE_MAX;   /* pessimistic until measured */
+}
+
+static int unlock(vc_tracker_t *t, int err)
+{
+    t->locked = false;
+    t->in_field = false;
+    if (err == VC_ERR_OVERRUN) ++t->n.overruns;
+    if (err == VC_ERR_LOST) ++t->n.lost;
+    return err;
+}
+
+/* The task was away for longer than the ring holds. Period and place in the
+ * field stay valid, so the next call coasts to recent data. */
+static int late(vc_tracker_t *t)
+{
+    ++t->n.overruns;
+    return VC_NO_ROW;
+}
+
+static uint32_t frame_lines(const vc_tracker_t *t) { return t->std == VC_STD_PAL ? 625u : 525u; }
+
+/* Counts lines, and carries the count over field starts that went by unseen. */
+static void count_lines(vc_tracker_t *t, uint32_t lines)
+{
+    t->line_in_field += lines;
+    while (t->in_field && t->line_in_field >= t->field_lines + FIELD_GRACE) {
+        if (!t->free_run && ++t->carried > MAX_CARRIED) t->in_field = false;
+        ++t->field;
+        t->line_in_field -= t->field_lines;
+        t->field_lines = frame_lines(t) - t->field_lines;
+    }
+}
+
+static void start_field(vc_tracker_t *t)
+{
+    t->broad_lines = (uint8_t)t->broad;
+    if (!t->in_field || t->line_in_field >= NEAR_AFTER) ++t->field;   /* else it was carried a moment ago */
+    t->std = t->period_q8 < PERIOD_SPLIT ? VC_STD_NTSC : VC_STD_PAL;
+    uint32_t half = frame_lines(t) / 2u, length = t->line_in_field + 1u;
+    bool measured = t->in_field && (length == half || length == half + 1u);
+    t->field_lines = measured ? frame_lines(t) - length : half;
+    t->in_field = true;
+    t->line_in_field = 0;
+    t->carried = 0;
+    ++t->n.fields;
+}
+
+void vc_free_run(vc_tracker_t *t) { t->free_run = true; }
+
+static void start_free_run(vc_tracker_t *t, uint32_t p)
+{
+    t->edge = p & ~1u;
+    t->frac_q8 = 0;
+    t->period_q8 = PERIOD_NTSC;
+    t->blank_q8 = FREE_BLANK_Q8;
+    t->sync_q8 = FREE_SYNC_Q8;
+    t->std = VC_STD_NTSC;
+    t->field_lines = frame_lines(t) / 2u;
+    t->line_in_field = 0;
+}
+
+unsigned vc_height(const vc_tracker_t *t)
+{
+    return t->std == VC_STD_PAL ? t->cfg.height_pal : t->std == VC_STD_NTSC ? t->cfg.height_ntsc : 0u;
+}
+
+static uint32_t first_line(const vc_tracker_t *t) { return t->std == VC_STD_PAL ? t->cfg.skip_pal : t->cfg.skip_ntsc; }
+
+bool vc_in_blanking(const vc_tracker_t *t)
+{
+    return t->locked && t->in_field && t->line_in_field >= first_line(t) + vc_height(t);
+}
+
+/* Whether broad pulses may come in the next line. */
+static bool field_may_start(const vc_tracker_t *t)
+{
+    const uint32_t line = t->line_in_field + 1u;
+    return !t->in_field || t->carried >= SEARCH_FIELDS || line < NEAR_AFTER || line + NEAR_BEFORE > t->field_lines;
+}
+
+/* Moves to the line that begins rel (Q8) behind the last edge. */
+static void advance(vc_tracker_t *t, int32_t rel)
+{
+    t->edge += (uint32_t)(rel >> 8);
+    t->frac_q8 = rel & 255;
+    t->at = t->edge & ~1u;
+    ++t->n.lines;
+}
+
+static int picture_line(const vc_tracker_t *t)
+{
+    const uint32_t first = first_line(t);
+    return t->in_field && t->line_in_field >= first && t->line_in_field < first + vc_height(t) ?
+           (int)(t->line_in_field - first) : VC_NO_ROW;
+}
+
+VC_HOT int vc_next_line(vc_tracker_t *t)
+{
+    const vc_source_t *src = t->src;
+    if (!t->locked) {
+        uint32_t back = src->safe_bytes / 4u;
+        if (back > 8192u) back = 8192u;
+        if (t->free_run) start_free_run(t, src->write_pos(src->ctx) - back);
+        else if (!acquire(t, src->write_pos(src->ctx) - back)) return VC_ERR_NO_HSYNC;
+        t->locked = true;
+        t->in_field = t->free_run;
+        t->broad = t->misses = 0;
+        t->since_edge = 0;
+        t->period_rest = 0;
+        ++t->n.locks;
+    }
+
+    /* Caller was away (other tasks, USB): coast whole lines to recent data. */
+    uint32_t lag = src->write_pos(src->ctx) - (t->edge + (t->period_q8 >> 8));
+    if ((int32_t)lag > (int32_t)(src->safe_bytes - 3u * LINE_MAX)) {
+        uint32_t lines = (lag - src->safe_bytes / 2u) / (t->period_q8 >> 8) + 1u;
+        if (lines > MAX_COAST) return unlock(t, VC_ERR_OVERRUN);
+        int32_t skip = t->frac_q8 + (int32_t)(lines * t->period_q8);   /* < 2^31 for MAX_COAST */
+        t->edge += (uint32_t)(skip >> 8);
+        t->frac_q8 = skip & 255;
+        t->broad = 0;
+        t->since_edge += lines;
+        count_lines(t, lines);
+        t->n.coasted += lines;
+    }
+    int32_t rel = t->frac_q8 + (int32_t)t->period_q8;     /* Q8, from the last edge */
+    const bool searching = field_may_start(t);
+    ++t->since_edge;
+    if (!searching && t->since_edge < EDGE_EVERY) {
+        advance(t, rel);
+        t->broad = 0;
+        count_lines(t, 1u);
+        return picture_line(t);
+    }
+
+    uint32_t pred = (t->edge + (uint32_t)(rel >> 8)) & ~1u;
+    uint32_t oldest = pred - 2u * (TRACK_HALF + EDGE_L) - 2u;
+    int err = need(t, pred + 2u * (TRACK_HALF + EDGE_L) + 2u, oldest);
+    if (err == VC_ERR_OVERRUN) return late(t);
+    if (err) return unlock(t, err);
+
+    int32_t strength;
+    uint32_t e = edge_find(t, pred, TRACK_HALF, t->blank_q8 >> 8, &strength);
+    int32_t depth = t->blank_q8 - t->sync_q8;
+    /* Trust an edge at half the expected step (EDGE_L steps x depth). */
+    const bool trusted = !t->free_run && depth > 512 && strength * 512 > EDGE_L * depth;
+    ++t->n.looks;
+    if (trusted) {
+        /* The error of the period has added up over all lines since the last edge. */
+        const int32_t err_q8 = (int32_t)(e - t->edge) * 256 - rel;
+        const int32_t lines = !t->in_field ? 1 : t->since_edge < EDGE_EVERY ? (int32_t)EDGE_EVERY : (int32_t)t->since_edge;
+        rel += err_q8 / 2;
+        t->period_rest += err_q8;
+        const int32_t correction = t->period_rest / (32 * lines);
+        t->period_rest -= correction * 32 * lines;
+        int32_t np = (int32_t)t->period_q8 + correction;
+        t->period_q8 = np < (int32_t)PERIOD_MIN ? PERIOD_MIN : np > (int32_t)PERIOD_MAX ? PERIOD_MAX : (uint32_t)np;
+        t->misses = 0;
+        t->since_edge = 0;
+    } else if (t->free_run) {
+        t->since_edge = 0;
+    } else {
+        ++t->n.edge_misses;
+        if (++t->misses > MAX_MISSES) return unlock(t, VC_ERR_LOST);
+    }
+    advance(t, rel);
+
+    if (searching || trusted) {
+        const uint32_t end = searching ? MID_OFF + 2u * MID_STEPS : BLANK_OFF + 2u * BLANK_STEPS;
+        if ((err = need(t, t->at + end, oldest)) == VC_ERR_OVERRUN) {
+            t->broad = 0;
+            count_lines(t, 1u);
+            return late(t);
+        }
+        if (err) return unlock(t, err);
+    }
+    if (searching) {
+        /* Vertical: a broad pulse covers 15..18 us of the line. */
+        int32_t mid_q8 = (psum(t, t->at + MID_OFF, MID_STEPS) << 8) / MID_STEPS;
+        if (!t->free_run && mid_q8 < t->sync_q8 + depth / 2) {
+            ++t->broad;
+            count_lines(t, 1u);
+            return VC_NO_ROW;
+        }
+    }
+    /* Normal or equalising line: track the levels (IIR 1/8). A line whose
+     * edge was missed may be misplaced, and its levels too. */
+    if (trusted) {
+        int32_t s = (psum(t, t->at + SYNC_OFF, SYNC_STEPS) << 8) / SYNC_STEPS;
+        int32_t b = (psum(t, t->at + BLANK_OFF, BLANK_STEPS) << 8) / BLANK_STEPS;
+        t->sync_q8 += (s - t->sync_q8) / 8;
+        t->blank_q8 += (b - t->blank_q8) / 8;
+    }
+
+    if (t->broad >= 2 && t->broad <= 4) start_field(t);
+    else count_lines(t, 1u);
+    t->broad = 0;
+    return picture_line(t);
+}
+
+bool vc_row_fits(const vc_tracker_t *t, uint32_t at)
+{
+    const vc_source_t *s = t->src;
+    /* + one 4092-byte GDMA step: write_pos is only known per descriptor. The line may still be ahead of it. */
+    const int32_t behind = (int32_t)(s->write_pos(s->ctx) - at);
+    return behind + (int32_t)(t->row_cost + LINE_MAX + 4096u) <= (int32_t)s->safe_bytes;
+}
+
+/* The line from `start` in one piece. */
+static const uint8_t *whole_line(vc_tracker_t *t, uint32_t start)
+{
+    const vc_source_t *src = t->src;
+    const uint32_t at = start & src->mask, before = src->mask + 1u - at;
+    if (before > VR_SAMPLES) return src->ring + at;
+    /* Words with words: a copy of single bytes costs more than the row. */
+    const uint32_t shift = at & 3u;
+    memcpy(t->line, src->ring + at - shift, before + shift);
+    memcpy((uint8_t *)t->line + shift + before, src->ring, VR_SAMPLES + 1u - before);
+    return (const uint8_t *)t->line + shift;
+}
+
+int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, uint8_t *dst)
+{
+    const vc_source_t *src = t->src;
+    const uint32_t start = at + (t->std == VC_STD_PAL ? ACTIVE_PAL : ACTIVE_NTSC);
+    int err = need(t, start + VR_SAMPLES + 1u, at);
+    if (err == VC_ERR_OVERRUN) return late(t);
+    if (err) return unlock(t, err);
+    const uint32_t w0 = src->write_pos(src->ctx);
+    vr_tone_update(&t->tone, width, four_bit, t->sync_q8, t->blank_q8);
+    vr_demod(&t->tone, whole_line(t, start), s_phase, dst);
+    vc_lookups += ROW_LOOKUPS;
+    /* The data must still be there after reading it. */
+    const uint32_t w1 = src->write_pos(src->ctx);
+    if (w1 - at > src->safe_bytes) return late(t);
+    /* write_pos moves per descriptor: the average of the steps is unbiased. */
+    t->row_cost = (t->row_cost * 7u + (w1 - w0) + 4u) / 8u;
+    ++t->n.rows;
+    return 0;
+}
+
+bool vc_color_line(vc_tracker_t *t, uint32_t at, uint8_t *dst)
+{
+    const vc_source_t *src = t->src;
+    const uint32_t burst = (at + BURST_OFF) & src->mask;
+    if (t->std != VC_STD_NTSC || burst + VC_BURST_BYTES > src->mask + 1u) return false;
+    const bool found = vc_color_row(whole_line(t, at + ACTIVE_NTSC), src->ring + burst, s_phase,
+                                    t->blank_q8 - t->sync_q8, 0, dst);
+    vc_lookups += COLOR_LOOKUPS;
+    return found && src->write_pos(src->ctx) - at <= src->safe_bytes;
+}

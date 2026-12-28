@@ -1,6 +1,6 @@
 # Downloaded projects
 
-The exact commits are in [tools/references.txt](../tools/references.txt). Descriptions come from each project's own documentation. Nothing here has been built or run by us.
+The exact commits are in [tools/references.txt](../tools/references.txt). Descriptions come from each project's own documentation. Two projects have been built and run on a board here, together: `C5VRX` and the USB video of `c5vrx-groundstation` are the base of [video/firmware](../video/firmware/README.md). None of the others has.
 
 ## fpvDROID and its variants
 
@@ -30,8 +30,8 @@ Guide with photos: [Oscar Liang](https://oscarliang.com/analog-android-phone-fpv
 
 | Folder | What it is | Use it for |
 | --- | --- | --- |
-| `C5VRX` | The receiver on which the others are based. Its output is an analog video signal through seven resistors | Radio and demodulation |
-| `c5vrx-groundstation` | C5VRX plus a patch that sends grey video over USB, with ready-made firmware. **Tested by its author only in simulation** | Android by USB |
+| `C5VRX` | The receiver on which the others are based. Its output is an analog video signal through seven resistors | Radio and demodulation, base of [video/firmware](../video/firmware/README.md) |
+| `c5vrx-groundstation` | C5VRX plus a patch that sends grey video over USB, with ready-made firmware. **Tested by its author only in simulation** | Origin of the USB video in [video/firmware](../video/firmware/README.md), which replaces its firmware |
 | `ESP-VRX` | C5 with an S3 that shows colour video in a phone's browser by Wi-Fi | iPhone, and the S3 side of a USB version |
 | `FPV_Intercept` | Decodes on the C5 alone and shows it on the board's own screen. `GRAB` sends one picture by USB | Decoding without a second board |
 | `FPVBox` | C5 with a P4 that appears as a USB camera. Its own list marks the video tests as pending | A faster design |

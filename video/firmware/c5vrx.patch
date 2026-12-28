@@ -1,0 +1,340 @@
+diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
+index 066e9d7..28332d4 100644
+--- a/main/CMakeLists.txt
++++ b/main/CMakeLists.txt
+@@ -4,6 +4,8 @@ idf_component_register(
+         "control.c" "calibration.c" "calibration_sphase.c" "calibration_filter.c" "calibration_dc.c"
+         "calibration_bench.c" "menu.c" "menu_ui.c" "menu_raster.c" "analog_video_detect.c"
+         "experimental.c" "experimental_phy.c" "settings.c" "console.c" "profile.c" "diag.c" "flightlog.c" "sense_lab.c"
++        # USB video (console V/B): CPU rows from the raw ring to the USB port.
++        "usb_video.c" "usb_port.c" "vstream.c" "vidcap.c" "chroma.c" "vidrow.c" "vidmode.c" "testcard.c"
+     INCLUDE_DIRS "."
+     REQUIRES esp_wifi esp_phy nvs_flash esp_event esp_netif esp_driver_parlio
+              esp_driver_gpio esp_driver_bitscrambler esp_driver_usb_serial_jtag
+@@ -16,6 +18,8 @@ target_bitscrambler_add_src("d32.bsasm")
+ 
+ # The AFC decoder must not inherit the application's debug-oriented -Og.
+ set_source_files_properties(control.c PROPERTIES COMPILE_OPTIONS "-O2")
++# The USB video demodulator runs per pixel on the CPU.
++set_source_files_properties(vidcap.c chroma.c vidrow.c vstream.c testcard.c usb_video.c PROPERTIES COMPILE_OPTIONS "-O2")
+ 
+ # Firmware identity in every log (FIRMWARE line, fw= fields): CI passes the
+ # exact head commit; local builds ask git at configure time and mark a dirty
+diff --git a/main/console.c b/main/console.c
+index fd6693b..b5c76f9 100644
+--- a/main/console.c
++++ b/main/console.c
+@@ -10,9 +10,9 @@
+ #include "esp_heap_caps.h"
+ #include "esp_timer.h"
+ #include "freertos/queue.h"
+-#include "hal/usb_serial_jtag_ll.h"
+ #include "rf.h"
+ #include "snapshot.h"
++#include "usb_port.h"
+ 
+ extern volatile const char *s_boot_stage;
+ 
+@@ -71,6 +71,7 @@ static void status(void)
+     transport_print();
+     output_auto_print();
+     receiver_pause_print();
++    usb_video_print();
+ }
+ 
+ /* 8190 contiguous IQ bytes as hex lines (tools/capture_iq_snapshot.py). */
+@@ -199,11 +200,13 @@ static void help(void)
+            "  I IQ snapshot, J bench frame sweep (one frame of IQ, still camera; tools/frame_sweep.py), o menu open/close, n/x menu next/select, c next channel, b next band, s scan,\n"
+            "  v video standard AUTO/NTSC/PAL, f analog filter AUTO/NARROW/NORMAL/WIDE (this boot; calibrated classes),\n"
+            "  e close menu (web menu direct controls),\n"
+-           "  F calibrate current filter; B full RF optimization (ground only; video stops), L bench IQ lane comparison (video stops ~3 s),\n"
++           "  F calibrate current filter; K full RF optimization (ground only; video stops), L bench IQ lane comparison (video stops ~3 s),\n"
+            "  N bench: noise floor with the video output on vs off (VTX off; video stops ~0.3 s x4),\n"
+            "  Z DAC self-test (bench: test pattern, then one flat level per pin for a multimeter),\n"
+            "  ! one bench RX sampling-phase slip (T shows phase status),\n"
+            "  S + suite key: bench PHY sensitivity lab with the VTX ON (docs/PHY_SENSITIVITY_LAB.md),\n"
++           "  V USB video on/off (binary rows for host/c5vrx_usbcam.py), B USB video 8-bit <-> 4-bit, @R3 channel by name,\n"
++           "  P next size of the USB video (automatic, fast, normal, sharp), p automatic size, t its test picture on/off,\n"
+            "  ` reboot to USB download (flashing)\n");
+ }
+ 
+@@ -219,7 +222,7 @@ static void usb_reader_task(void *arg)
+     for (;;) {
+         for (unsigned k = 0; k < 64; ++k) {
+             uint8_t c;
+-            if (usb_serial_jtag_ll_read_rxfifo(&c, 1) == 0) break;
++            if (!usb_port_read(&c)) break;
+             if (c == '`') rf_reboot_to_download();   /* never returns */
+             (void)xQueueSend(s_keys, &c, 0);
+         }
+@@ -234,6 +237,13 @@ static void usb_reader_task(void *arg)
+     }
+ }
+ 
++static int channel_from_name(char band, char number)
++{
++    static const char bands[] = "RABEFL";
++    const char *at = band ? strchr(bands, band) : NULL;
++    return at && number >= '1' && number <= '8' ? (int)(at - bands) * 8 + (number - '1') : -1;
++}
++
+ static void console_task(void *arg)
+ {
+     (void)arg;
+@@ -241,6 +251,7 @@ static void console_task(void *arg)
+         uint8_t c;
+         static int64_t sense_until;   /* S waits 5 s for the suite key */
+         static int64_t level_until;   /* l waits 5 s for the OUTPUT digit */
++        static uint8_t channel_keys, band;
+         while (xQueueReceive(s_keys, &c, pdMS_TO_TICKS(100)) == pdTRUE) {
+             if (sense_until && esp_timer_get_time() < sense_until && sense_lab_suite_valid((char)c)) {
+                 sense_until = 0;
+@@ -249,6 +260,14 @@ static void console_task(void *arg)
+                 continue;
+             }
+             sense_until = 0;
++            if (channel_keys) {                /* @ is followed by band letter and number, as in @R3 */
++                if (channel_keys == 1) { band = c; channel_keys = 2; continue; }
++                channel_keys = 0;
++                const int index = channel_from_name((char)band, (char)c);
++                if (index < 0) printf("CHANNEL refused name=%c%c\n", band, c);
++                else { int command = CONTROL_CHANNEL_SET + index; if (s_commands) (void)xQueueSend(s_commands, &command, 0); }
++                continue;
++            }
+             if (level_until) {
+                 const bool waiting = esp_timer_get_time() < level_until;
+                 level_until = 0;
+@@ -270,7 +289,14 @@ static void console_task(void *arg)
+             case 'I': snapshot(); break;
+             case 'J': frame_sweep(); break;
+             case 'F': filter_request(); break;
+-            case 'B': filter_request_full(); break;
++            /* The viewers of the USB video own V and B, so upstream's B is K here. */
++            case 'K': filter_request_full(); break;
++            case 'V': usb_video_toggle(); break;
++            case 'B': usb_video_toggle_depth(); break;
++            case 'P': usb_video_next_size(); break;
++            case 'p': usb_video_auto_size(); break;
++            case 't': usb_video_toggle_test(); break;
++            case '@': channel_keys = 1; break;
+             case 'C': calibration_dump_request(); break;
+             case 'D': diag_report(); break;
+             case 'M': receiver_print_map(); break;
+@@ -311,5 +337,6 @@ void console_start(void)
+     ESP_ERROR_CHECK(xTaskCreate(console_task, "console", 6144, NULL, 2, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+     ESP_ERROR_CHECK(xTaskCreate(usb_reader_task, "usb_reader", 3072, NULL, 10, NULL) == pdPASS ? ESP_OK :
+                     ESP_ERR_NO_MEM);
++    usb_video_start();
+ }
+ 
+diff --git a/main/control.c b/main/control.c
+index 0789235..9e48b99 100644
+--- a/main/control.c
++++ b/main/control.c
+@@ -233,13 +233,48 @@ static analog_video_t channel_confidence(uint8_t scan_gain, uint8_t max_gain, in
+     return video;
+ }
+ 
++/* The sweep looks at each channel for a moment, and a transmitter also shows
++ * beside its own channel. Among the best of the sweep the one with the
++ * steadiest sync wins, each at the gain that suits it. */
++#define SCAN_FINALISTS 6u
++#define SCAN_FINAL_LOOKS 3u
++
++typedef struct { size_t channel; int confidence; } scan_finalist_t;
++
++static void scan_remember(scan_finalist_t *list, size_t channel, int confidence)
++{
++    size_t at = SCAN_FINALISTS;
++    while (at > 0 && list[at - 1].confidence < confidence) --at;
++    if (at == SCAN_FINALISTS) return;
++    memmove(&list[at + 1], &list[at], (SCAN_FINALISTS - 1u - at) * sizeof(*list));
++    list[at] = (scan_finalist_t){channel, confidence};
++}
++
++static int scan_steadiness(void)
++{
++    static const uint8_t gains[] = {52u, 64u, 76u};
++    int best = 0;
++    for (size_t g = 0; g < sizeof(gains); ++g) {
++        receiver_set_gain(gains[g]);
++        vTaskDelay(pdMS_TO_TICKS(20));
++        int sum = 0;
++        for (unsigned look = 0; look < SCAN_FINAL_LOOKS; ++look) {
++            analog_video_t v = scan_confidence();
++            if (abs(v.offset_khz) <= 3000) sum += v.confidence;
++        }
++        if (sum > best) best = sum;
++    }
++    return best / (int)SCAN_FINAL_LOOKS;
++}
++
+ static void scan(void)
+ {
+     if (!receiver_pause("SCAN")) return;
+     const size_t original = rf_channel_index();
+     const uint8_t max_gain = rf_gain_table()->max_index, scan_gain = 52u;
+     size_t best = original;
+-    int best_quality = -1, best_video = -1, best_offset = 0x7fffffff;
++    int best_video = -1;
++    scan_finalist_t finalists[SCAN_FINALISTS] = {{0}};
+     s_scan_active = true;
+     s_scan_progress = 0;
+     receiver_set_gain(scan_gain);   /* every channel compared at one gain */
+@@ -250,27 +285,19 @@ static void scan(void)
+         int quality = 0;
+         analog_video_t v = channel_confidence(scan_gain, max_gain, &quality);
+         if (v.confidence < ANALOG_VIDEO_MIN_CONFIDENCE) continue;
+-        int off = abs(v.offset_khz);
+         printf("SCAN candidate %s %u MHz video=%d offset_khz=%d quality=%d %s\n", rf_channel()->name,
+                rf_channel()->freq_mhz, v.confidence, v.offset_khz, quality, v.standard == 1 ? "PAL" : "NTSC");
+-        bool centred = off <= 3000, best_centred = best_offset <= 3000;
+-        if ((centred && !best_centred) ||
+-            (centred == best_centred &&
+-             (quality > best_quality ||
+-              (quality == best_quality &&
+-               (off / 500 < best_offset / 500 ||
+-                (off / 500 == best_offset / 500 && v.confidence > best_video)))))) {
+-            best = ch;
+-            best_quality = quality;
+-            best_video = v.confidence;
+-            best_offset = off;
+-        }
++        if (abs(v.offset_khz) <= 3000) scan_remember(finalists, ch, v.confidence);
+     }
+-    /* Confirm the winner: still video, still centred. */
+-    if (best_video >= 0) {
+-        (void)rf_set_channel(best);
+-        analog_video_t v = channel_confidence(scan_gain, max_gain, NULL);
+-        if (v.confidence < ANALOG_VIDEO_MIN_CONFIDENCE || abs(v.offset_khz) > 3000) best_video = -1;
++    for (size_t k = 0; k < SCAN_FINALISTS && finalists[k].confidence > 0; ++k) {
++        if (rf_set_channel(finalists[k].channel) != ESP_OK) continue;
++        vTaskDelay(pdMS_TO_TICKS(60));
++        int steady = scan_steadiness();
++        printf("SCAN steady %s %u MHz video=%d\n", rf_channel()->name, rf_channel()->freq_mhz, steady);
++        if (steady >= ANALOG_VIDEO_MIN_CONFIDENCE && steady > best_video) {
++            best = finalists[k].channel;
++            best_video = steady;
++        }
+     }
+     if (best_video < 0) best = original;
+     (void)rf_set_channel(best);
+@@ -421,10 +448,14 @@ static void command(int c, unsigned *menu_idle)
+     const bool output_set = c >= CONTROL_OUTPUT_SET && c < CONTROL_OUTPUT_SET + OUTPUT_LEVELS;
+     if (menu_status_active()) {   /* a calibration owns the picture */
+         printf("COMMAND %c refused=busy (a calibration or lane test owns the picture; retry when it ends)\n",
+-               output_set ? 'l' : c);
++               output_set ? 'l' : c >= CONTROL_CHANNEL_SET ? '@' : c);
+         return;
+     }
+     if (output_set) { output_apply((unsigned)(c - CONTROL_OUTPUT_SET)); return; }
++    if (c >= CONTROL_CHANNEL_SET && c < CONTROL_CHANNEL_SET + (int)FPV_CHANNELS) {
++        if (rf_set_channel((size_t)(c - CONTROL_CHANNEL_SET)) == ESP_OK) after_retune();
++        return;
++    }
+     switch (c) {
+     case 'G': receiver_set_gain_mode(receiver_gain_mode_next(receiver_gain_mode()), true); prefs_save(); break;
+     /* Decoder P64 -> U85Q -> U50P64: a verified restart behind the shared 5 s guard. */
+diff --git a/main/diag.c b/main/diag.c
+index d6066f4..8061351 100644
+--- a/main/diag.c
++++ b/main/diag.c
+@@ -332,18 +332,21 @@ static void print_trace(void)
+     skipped = s_trace.skipped;
+     taskEXIT_CRITICAL(&s_lock);
+     if (!ready) return;
+-    printf("FIELD_TRACE onset id=%lu samples=%u trigger=%u skipped=%lu "
+-           "cadence=control_nominal_50ms evidence=afc_sync_not_picture cn=model_only\n",
+-           (unsigned long)sequence, count, trigger, (unsigned long)skipped);
++    /* These 9 KB of text would stop the USB video for half a second; the flight log gets the trace in any case. */
++    const bool print = !usb_video_running();
++    if (print)
++        printf("FIELD_TRACE onset id=%lu samples=%u trigger=%u skipped=%lu "
++               "cadence=control_nominal_50ms evidence=afc_sync_not_picture cn=model_only\n",
++               (unsigned long)sequence, count, trigger, (unsigned long)skipped);
+     for (unsigned k = 0; k < count; ++k) {
+         diag_record_t r;
+         taskENTER_CRITICAL(&s_lock);
+         r = s_trace.event[k];
+         taskEXIT_CRITICAL(&s_lock);
+-        print_record("FIELD_TRACE", &r);
++        if (print) print_record("FIELD_TRACE", &r);
+         flightlog_trace_add(&r, k, count);
+     }
+-    printf("FIELD_TRACE end id=%lu\n", (unsigned long)sequence);
++    if (print) printf("FIELD_TRACE end id=%lu\n", (unsigned long)sequence);
+     taskENTER_CRITICAL(&s_lock);
+     s_trace.ready = false;
+     taskEXIT_CRITICAL(&s_lock);
+diff --git a/main/receiver.c b/main/receiver.c
+index a044b7e..515efa5 100644
+--- a/main/receiver.c
++++ b/main/receiver.c
+@@ -997,9 +997,17 @@ void receiver_dc_reset_all(void)
+ 
+ static uint32_t s_sat_one_sided, s_sat_two_sided, s_sat_score;
+ 
++/* The gain tasks take most of the CPU at their full pace. The analog output is
++ * made in hardware and does not mind; USB video is made on the CPU from a ring of 0.8 ms. */
++#define USB_VIDEO_TICKS 5u              /* 1 ms between two looks of gain_fast */
++#define USB_VIDEO_OBSERVE_US 2000       /* between two windows of gain_obs */
++
+ static void tick_cb(void *arg)
+ {
+     (void)arg;
++    static unsigned skipped;
++    if (usb_video_running() && ++skipped < USB_VIDEO_TICKS) return;
++    skipped = 0;
+     if (s_sentinel) xTaskNotifyGive(s_sentinel);
+     if (s_observer) xTaskNotifyGive(s_observer);
+ }
+@@ -1050,7 +1058,7 @@ static void observer_task(void *arg)
+     uint32_t seen_control = UINT32_MAX, seen_table = UINT32_MAX, seen_phy = UINT32_MAX;
+     bool was_active = false;
+     int last_node = -1;
+-    int64_t runnable_since = esp_timer_get_time();
++    int64_t runnable_since = esp_timer_get_time(), paced_us = 0;
+     for (;;) {
+         int64_t before_wait = esp_timer_get_time();
+         if (before_wait - runnable_since >= 800) {
+@@ -1069,6 +1077,11 @@ static void observer_task(void *arg)
+                 __sync_lock_release(&s_overload_state);
+             continue;
+         }
++        if (usb_video_running() && s_overload_state != 2u) {
++            const int64_t now = esp_timer_get_time();
++            if (now - paced_us < USB_VIDEO_OBSERVE_US) continue;
++            paced_us = now;
++        }
+         uint32_t control = s_control_epoch, table = rf_table_generation(), phy = phy_generation();
+         const dg_map_context_t context = map_context();
+         if (s_paused) continue;
+diff --git a/main/receiver.h b/main/receiver.h
+index 6b56f3b..4adb5eb 100644
+--- a/main/receiver.h
++++ b/main/receiver.h
+@@ -195,6 +195,7 @@ extern volatile int64_t s_last_video_us;           /* last burst-confirmed sync
+ extern QueueHandle_t s_commands;
+ /* Command queue value for console l + digit: OUTPUT level index added. */
+ #define CONTROL_OUTPUT_SET 0x100
++#define CONTROL_CHANNEL_SET 0x200    /* + channel index */
+ void control_start(void);
+ bool control_prepare(void); /* reserve control stack/TCB and command queue before driver allocations */
+ video_standard_t menu_standard(void);
+@@ -360,6 +361,16 @@ bool blob_store(const char *key, const void *data, size_t size);
+ 
+ /* ---- console.c ---- */
+ void console_start(void);
++
++/* ---- usb_video.c ---- */
++void usb_video_start(void);
++void usb_video_toggle(void);        /* console V */
++void usb_video_toggle_depth(void);  /* console B: 8-bit <-> 4-bit pixels */
++void usb_video_print(void);
++void usb_video_next_size(void);     /* console P: automatic, fast, normal, sharp */
++void usb_video_auto_size(void);     /* console p */
++void usb_video_toggle_test(void);   /* console t: made-up picture, no transmitter needed */
++bool usb_video_running(void);       /* the gain tasks leave the CPU to it */
+ const char *firmware_id(void);   /* "<version>+<commit 12>", the fw= field of log lines */
+ void firmware_print(void);       /* FIRMWARE line: version, full commit, ELF SHA-256, build time */
+ 
