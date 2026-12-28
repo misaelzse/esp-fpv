@@ -89,17 +89,22 @@ function chooseProfile(goal) {
 }
 $('fastVideo').onclick=()=>chooseProfile('fast');
 $('detailVideo').onclick=()=>chooseProfile('normal');
-$('autoVideo').onchange=()=>chooseProfile($('autoVideo').checked?'auto':
-  current?.rx?.profiles.mode==='normal'?'normal':'fast');
+$('videoSize').onchange=event=>chooseProfile(event.target.value);
 
 function updateProfile(rx, visible) {
   const p=rx?.profiles;
   const available=!!(p?.supported && rx.confirmed && visible && !p.test);
-  $('quality').hidden=$('autoLabel').hidden=$('autoOption').hidden=!available;
+  $('quality').hidden=$('moreSizes').hidden=!available;
   if (!available) return;
   const blocked=!!(capture.recording || p.pending || p.failed || rx.tuner.busy || rx.tuner.trial);
-  $('autoVideo').checked=p.auto;
-  $('autoVideo').disabled=blocked;
+  const size=$('videoSize'),selectedSize=p.pending?.goal ?? (p.auto?'auto':p.mode);
+  if (size.value!==selectedSize) size.value=selectedSize;
+  size.disabled=blocked;
+  set($('sizeNote'),p.failed ? tr(...messages.profile) :
+    p.pending ? tr('Esperando la confirmación de la C5…','Waiting for the C5 to confirm…') :
+    capture.recording ? tr('Terminá de grabar para cambiar el tamaño.','Stop recording to change size.') :
+    tr('240 y 320 px se ven en gris. Con 320 px la imagen se actualiza más despacio.',
+       '240 and 320 px are grayscale. At 320 px the picture updates more slowly.'));
   for (const [id,mode] of [['fastVideo','fast'],['detailVideo','normal']]) {
     const selected=p.mode===mode;
     $(id).setAttribute('aria-pressed',String(selected));

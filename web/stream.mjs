@@ -310,6 +310,7 @@ export class ChromaPlane {
 }
 
 const sizes = {fast:'160x144/120',normal:'240x216/180',sharp:'320x288/240'};
+const steps = ['auto','fast','normal','sharp'];
 
 // The C5 reports a new format even when changing auto to the same fixed size.
 // P is relative. Never repeat it on a timeout. p returns to a known auto state.
@@ -361,11 +362,13 @@ class Profiles {
   }
   request(goal,now) {
     if (!this.supported || this.test || this.failed || this.pending ||
-        !['fast','normal','auto'].includes(goal)) return false;
+        !steps.includes(goal)) return false;
     const previous=this.auto?'auto':this.mode;
     if (goal===previous) return false;
-    const expected=goal==='auto'?'auto':previous==='auto'?'fast':
-      previous==='fast'&&goal==='normal'?'normal':'auto';
+    // P advances exactly one position. Go back via p instead of wrapping
+    // or assuming that the board accepted an earlier relative step.
+    const idx=steps.indexOf(previous);
+    const expected=steps.indexOf(goal)>idx?steps[idx+1]:'auto';
     this.pending={goal,expected,previous,since:now,queried:false};
     this.send(expected==='auto'?'p':'P');
     return true;

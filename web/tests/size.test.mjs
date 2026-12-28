@@ -5,6 +5,7 @@ import {open} from '../usb.mjs';
 const auto='USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0';
 const fast=auto.replace('auto=1','auto=0');
 const detail='USBVIDEO on 240x216/180 4bit mode=normal auto=0 test=0';
+const sharp='USBVIDEO on 320x288/240 4bit mode=sharp auto=0 test=0';
 function session(rev='5.0.0-usbvideo14',format=auto){
   const commands=[],rx=new Receiver(c=>commands.push(c));
   rx.line('C5VRX5 version='+rev,0);
@@ -22,7 +23,7 @@ test('only a recognized C5VRX USB video revision and a matching format report en
   assert(!p.supported);
   rx.line('USBVIDEO_RATE mode=fast auto=1 test=0 rows=1628 pictures=13.6 kBps=162',5);
   assert(p.supported&&p.auto);
-  assert(!rx.chooseProfile('V',6)&&!rx.chooseProfile('sharp',6));
+  assert(!rx.chooseProfile('V',6)&&!rx.chooseProfile('320',6));
   rx.line('STATUS channel=R3 freq=5732 fw=5.0.0-usbvideo2',7);
   assert(!p.supported);
 });
@@ -89,6 +90,40 @@ test('auto to detail and back waits for each nonpersistent firmware state',()=>{
   assert(rx.chooseProfile('auto',25));rx.line(auto,28);
   assert(p.auto&&!p.pending);
   assert.deepEqual(commands,['T','P','P','p','P','p']);
+});
+test('every manual size change waits for its exact acknowledgement, including 320',()=>{
+  const formats={auto,fast,normal:detail,sharp};
+  const routes={
+    auto:  {auto:'',fast:'P',normal:'PP',sharp:'PPP'},
+    fast:  {auto:'p',fast:'',normal:'P',sharp:'PP'},
+    normal:{auto:'p',fast:'pP',normal:'',sharp:'P'},
+    sharp: {auto:'p',fast:'pP',normal:'pPP',sharp:''}
+  };
+  for (const [from,targets] of Object.entries(routes)) for (const [goal,want] of Object.entries(targets)) {
+    const {rx,p,commands}=session(undefined,formats[from]);
+    assert.equal(rx.chooseProfile(goal,10),!!want);
+    let position=from;
+    for(let i=0;i<want.length;i++){
+      assert.deepEqual(commands,['T',...want.slice(0,i+1)]);
+      assert(p.pending);
+      rx.line(formats[position],11+i*5); // Late status for the previous size.
+      assert.equal(commands.length,i+2);
+      position=want[i]==='p'?'auto':{auto:'fast',fast:'normal',normal:'sharp'}[position];
+      rx.line(formats[position],13+i*5);
+    }
+    assert.deepEqual(commands,['T',...want]);
+    assert(!p.pending&&!p.failed);
+    assert.equal(p.auto?'auto':p.mode,goal);
+  }
+});
+test('no more size steps after an interrupted transition to 320',()=>{
+  for(const msg of ['USBVIDEO off frames=5','USBVIDEO refused memory',detail.replace('test=0','test=1')]){
+    const {rx,p,commands}=session();
+    assert(rx.chooseProfile('sharp',10));
+    rx.line(fast,20);rx.line(msg,30);rx.line(detail,40);
+    assert(!p.pending);
+    assert.deepEqual(commands,['T','P','P']);
+  }
 });
 test('a lost size response causes one query, never another relative step',()=>{
   const {rx,p,commands}=session();

@@ -47,7 +47,8 @@ En la Mac podés [abrir el selector con la simulación](http://127.0.0.1:8785/?l
 | --- | --- |
 | **Rápido** | 160 × 120 en NTSC o 160 × 144 en PAL. Es el punto de partida para ver movimiento. En usbvideo14, el color de la señal requiere NTSC, 4 bits y una referencia de color estable. |
 | **Detalle** | 240 × 180 en NTSC o 240 × 216 en PAL. Envía más píxeles en gris y puede bajar la fluidez. |
-| **Ajustes → Tamaño automático** | Devuelve a la placa la elección del tamaño. El visor necesita una versión compatible y su informe de formato para mostrar estos controles. |
+| **Ajustes → Más tamaños → Máximo** | 320 × 240 en NTSC o 320 × 288 en PAL. Permite leer detalles en gris con una actualización más lenta. |
+| **Ajustes → Más tamaños → Automático** | Devuelve a la placa la elección del tamaño. El visor necesita una versión compatible y su informe de formato para mostrar estos controles. |
 | **Imagen → Color de la señal** | Permite ver los tonos recibidos y ajustar la saturación. La imagen vuelve a gris si se pierden los datos de color. |
 | **Imagen → Suavizar** | Reduce el ruido y el parpadeo. Se activa al comenzar la recepción en vivo. Podés apagarlo para comparar. |
 
@@ -146,7 +147,8 @@ The first visit defaults to Spanish. The viewer remembers your choice in this br
 | --- | --- |
 | **Fast** | 160 × 120 NTSC or 160 × 144 PAL. Start here for motion. On usbvideo14, signal color needs NTSC, 4-bit output and a stable color burst. |
 | **Detail** | 240 × 180 NTSC or 240 × 216 PAL. More pixels in gray, potentially slower. |
-| **Settings → Automatic size** | Return size selection to the receiver. A compatible version and a format report enable the size controls. |
+| **Settings → More sizes → Max** | 320 × 240 NTSC or 320 × 288 PAL. For reading fine details in gray at a slower refresh rate. |
+| **Settings → More sizes → Automatic** | Return size selection to the receiver. A compatible version and a format report enable the size controls. |
 | **Image → Signal color** | Display received colors and adjust saturation. Missing chroma falls back to gray. |
 | **Image → Smooth** | Reduce line noise and color flicker. Enabled when live reception starts. Toggle to compare. |
 

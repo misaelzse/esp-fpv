@@ -1,5 +1,6 @@
-// node tests/continuous.cjs [both|chromium|webkit] [both|byob|usb] [3] [fast]
+// node tests/continuous.cjs [both|chromium|webkit] [both|byob|usb] [3] [fast|sizes]
 // fast adds 510 kB/s at 160 px with and without optional 1:4 chroma.
+// sizes also exercises Detalle and Máximo near the test card's measured throughput.
 // stdout is JSON. Only in-memory fixtures are allowed. No server or device.
 // usb16 is for replay on the legacy single-transfer implementation only.
 'use strict';
@@ -379,9 +380,9 @@ async function instrument(){
     return {commands:log.commands,readers:log.readers,opens:log.opens,closes:log.closes,
       errors:log.errors,reads:log.reads,usb:log.usb};
   };
-  log.feed=async({w,smooth,seconds,bulk=false,fast=false,color=false})=>{
+  log.feed=async({w,smooth,seconds,bulk=false,fast=false,color=false,load=510000})=>{
     const h=w*3/4,yBytes=12+w/2,packetSize=yBytes+(color?13:0);
-    const target=fast?510000:330000,rate=bulk||fast?target/packetSize:3600;
+    const target=fast?load:330000,rate=bulk||fast?target/packetSize:3600;
     // Multiples of 4096 rows end exactly at both a 1 and a 16 KiB boundary.
     // Neither case needs a short packet to release the last transfer.
     const rows=bulk||fast?Math.ceil(rate*seconds/4096)*4096:rate*seconds;
@@ -525,10 +526,15 @@ async function exercise(engine,kind,seconds){
     if(bulk)console.error(engine,kind,'full 64B packets',bulk.delivery.bytesPerSec,'B/s',
       bulk.delivery.rowToDecodeP95Ms,'ms p95 decode',bulk.paint.rowToPaintP95Ms,'ms p95 to canvas');
     const high=[];
-    if(process.argv[5]==='fast')for(const color of [false,true]){
+    if(['fast','sizes'].includes(process.argv[5]))for(const color of [false,true]){
       const run=await page.evaluate(opts=>pipeTest.feed(opts),{w:160,smooth:true,seconds,bulk:kind==='usb',fast:true,color});
       high.push(run);
       console.error(engine,kind,'510kB/s',run.delivery.bytesPerSec,run.colorRows,'color',run.paint.rowToPaintP95Ms,'ms p95 to canvas');
+    }
+    if(process.argv[5]==='sizes')for(const [w,load] of [[240,675000],[320,710000]]){
+      const run=await page.evaluate(opts=>pipeTest.feed(opts),{w,smooth:true,seconds,bulk:kind==='usb',fast:true,load});
+      high.push(run);
+      console.error(engine,kind,w,run.delivery.bytesPerSec,'B/s',run.paint.rowToPaintP95Ms,'ms p95 to canvas');
     }
     const close=await page.evaluate(()=>pipeTest.close());
     assert.deepEqual(close.commands,['T','s','@R3','T']);

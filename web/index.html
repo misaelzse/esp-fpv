@@ -216,14 +216,22 @@
           </select>
           <p id="advice"></p>
         </div>
+        <div class="connection" id="moreSizes" hidden>
+          <label for="videoSize" data-en="More sizes">Más tamaños</label>
+          <select id="videoSize" aria-describedby="sizeNote" autocomplete="off">
+            <option value="auto" data-en="Automatic">Automático</option>
+            <option value="fast" data-en="Fast · 160 px">Rápido · 160 px</option>
+            <option value="normal" data-en="Detail · 240 px">Detalle · 240 px</option>
+            <option value="sharp" data-en="Max · 320 px">Máximo · 320 px</option>
+          </select>
+          <p id="sizeNote" role="status"></p>
+        </div>
         <h3 data-en="Video details">Datos de video</h3>
         <dl>
           <dt data-en="Format">Formato</dt><dd id="videoMode">—</dd>
           <dt data-en="Resolution">Resolución</dt><dd id="dimensions">—</dd>
           <dt id="freshLabel" hidden data-en="Rows in 100 ms">Filas en 100 ms</dt>
           <dd id="freshRows" hidden>—</dd>
-          <dt id="autoLabel" hidden data-en="Automatic size">Tamaño automático</dt>
-          <dd id="autoOption" hidden><input id="autoVideo" type="checkbox" role="switch" aria-labelledby="autoLabel" autocomplete="off"></dd>
           <dt data-en="Valid rows">Filas válidas</dt><dd id="rows">—</dd><dt data-en="CRC errors">Errores de CRC</dt><dd id="damaged">—</dd>
         </dl>
         <p id="freshNote" class="detail" hidden data-en="Distinct rows received over USB in the last 100 ms. Camera delay is unknown.">Filas distintas que llegaron por USB en los últimos 100 ms. La demora de la cámara se desconoce.</p>

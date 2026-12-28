@@ -81,8 +81,8 @@ function fakeC5(){
   let input;
   const trace=window.testFilter={writes:[],commands:[],closed:0,requests:0,capture:[],uploads:[],worker:[]};
   let profile='auto';
-  const format=()=>line('USBVIDEO on '+(profile==='normal'?'240x216/180':'160x144/120')+
-    ' 4bit mode='+(profile==='normal'?'normal':'fast')+' auto='+Number(profile==='auto')+' test=0');
+  const format=()=>line('USBVIDEO on '+({normal:'240x216/180',sharp:'320x288/240'}[profile]||'160x144/120')+
+    ' 4bit mode='+(profile==='auto'?'fast':profile)+' auto='+Number(profile==='auto')+' test=0');
   const line=text=>input.enqueue(new TextEncoder().encode(text+'\r\n'));
   trace.line=line;
   trace.frame=base64=>input.enqueue(Uint8Array.from(atob(base64),c=>c.charCodeAt(0)));
@@ -98,7 +98,7 @@ function fakeC5(){
           if(key==='T'){
             line('STATUS channel=R1 freq=5658 afc_locked=1 video=1 fw=5.0.0-usbvideo14');
           }else if(key==='P'||key==='p'){
-            profile=key==='p'?'auto':profile==='auto'?'fast':'normal';
+            profile=key==='p'?'auto':{auto:'fast',fast:'normal',normal:'sharp',sharp:'auto'}[profile];
             format();
           }else if(key==='s'){
             line('SCAN candidate A8 5725 MHz video=52 offset_khz=380 quality=73 NTSC');
@@ -242,6 +242,23 @@ async function run(engine){
     assert.equal(await el('picture').evaluate(c=>c.width),240);
     assert(await el('signalColors').isHidden());
     await shot('detail');
+    await page.setViewportSize({width:390,height:844});
+    await click('settings');
+    assert.equal(await el('videoSize').inputValue(),'normal');
+    await el('videoSize').selectOption('sharp');await tick(270);
+    await send(frame(crc16,320,240,3));await tick(275);
+    assert.equal(await el('videoSize').inputValue(),'sharp');
+    assert.equal(await el('picture').evaluate(c=>c.width),320);
+    assert.equal(await el('dimensions').textContent().then(x=>x.replace(/\s/g,'')),'320×240');
+    await shot('size-max');
+    await page.setViewportSize({width:320,height:568});await tick(40);
+    assert(await el('drawer').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    assert(await el('drawer').evaluate(e=>[...e.querySelectorAll('select')].every(b=>
+      b.getBoundingClientRect().height>=44 && b.scrollWidth<=b.clientWidth+1)));
+    await click('closeDrawer');
+    assert.equal(await el('detailVideo').getAttribute('aria-pressed'),'false');
+    assert.equal(await el('fastVideo').getAttribute('aria-pressed'),'false');
+    assert.match(await el('qualityHint').textContent(),/320 px/);
     await click('fastVideo');await tick(280);
     await send(bars(crc16,3,true));await tick(300);
     assert(await el('trueColor').isChecked());
@@ -258,7 +275,7 @@ async function run(engine){
     }
     await page.setViewportSize({width:390,height:844});await tick(32);
     await click('scanButton');await tick(2250);
-    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','s','P','P','p','P','@A8']);
+    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','s','P','P','P','p','P','@A8']);
     assert.equal(await el('screenTitle').innerText(),'No encuentro el dron');
     assert.equal(await el('scanButton').innerText(),'Buscar de nuevo');
     await shot('search-none');
@@ -350,6 +367,7 @@ async function run(engine){
     if(await el('record').isVisible()){
       await click('record');
       assert(await el('detailVideo').isDisabled());
+      assert(await el('videoSize').isDisabled());
       assert.deepEqual(await page.evaluate(()=>testFilter.capture),['picture']);
       await send(frame(crc16,320,240,12));
       await page.waitForTimeout(140);
@@ -387,7 +405,7 @@ async function run(engine){
     assert(await el('processed').isHidden());
     assert.equal(await page.evaluate(()=>testFilter.requests),1);
     assert.deepEqual(errors,[]);
-    console.log(engine,'OK · 160x120 and 320x240, same-frame first row, 3-line updates, ES/EN, raw PNG, detector input, channel reset, file and sample unchanged',await page.evaluate(()=>({recordedFrom:testFilter.capture,detectorSamples:testFilter.worker.length})));
+    console.log(engine,'OK · 160x120, 240x180 and 320x240, same-frame first row, 3-line updates, ES/EN, raw PNG, detector input, channel reset, file and sample unchanged',await page.evaluate(()=>({recordedFrom:testFilter.capture,detectorSamples:testFilter.worker.length})));
   }finally{await browser.close()}
 }
 if(require.main===module)(async()=>{
