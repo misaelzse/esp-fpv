@@ -6,7 +6,7 @@ Shows the ExpressLRS link between a remote control and a drone: sticks, switches
 
 ## English
 
-The ESP32-C6 listens on 2.4 GHz to a LiteRadio 3 and the replies of an Air65, and sends the readings over USB. It does not control the drone, and nothing connects to the USB port of the drone.
+The ESP32-C6 listens on 2.4 GHz to a LiteRadio 3 and the replies of an Air65, and sends the readings over USB. It does not control the drone and has no cable to it.
 
 ### Board
 
@@ -14,11 +14,18 @@ ESP32-C6 with native USB and 4 MiB of flash. [Back up the board and write the im
 
 The program contains no transmit functions. Espressif's radio library calibrates the radio at the start and can use the transmitter of the chip for it. Video at 5.8 GHz needs an ESP32-C5.
 
+### Status
+
+| Function | State | Verified with |
+| --- | --- | --- |
+| Channels of the remote control | [Experimental](../../docs/usb-radio.md#status) | ESP32-C6FH4 and LiteRadio 3, sticks at rest |
+| Quality, mode, voltage and replies of the drone | [Preview](../../docs/usb-radio.md#status) | Simulated radio signals |
+
 ### Use
 
 1. Connect the C6 with a USB data cable. Open the [monitor](http://127.0.0.1:8785/?lang=en&radio=c6) in desktop Chrome or Edge, press **Connect ESP32-C6** and choose its port. `node web/server.mjs --open --radio` starts the page on macOS. On Android use the [app](../../docs/phone-apps.md).
 2. Turn the LiteRadio on, with the arm switch off and the throttle low. Move the right stick and the two three-position switches. Facing the sticks, SB (AUX2) is on the left and SC (AUX3) on the right.
-3. For the replies, remove the propellers and the flight battery of the drone. Keep its video antenna attached and give it airflow. Power it over USB for about 20 seconds.
+3. For the replies, remove the propellers and the flight battery of the drone. Keep its video antenna attached, the arm switch off and the throttle low, and give the drone airflow. Power it over USB for about 20 seconds, then disconnect it.
 4. **Disconnect** releases the port. Each session ends after 10 minutes.
 
 For bench use. See the [Betaflight safety guide](https://betaflight.com/docs/wiki/guides/current/Safety).
@@ -113,7 +120,7 @@ The capture is based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr/blob/3ab3b
 
 ## Español
 
-La ESP32-C6 escucha en 2,4 GHz a una LiteRadio 3 y las respuestas de un Air65, y manda las lecturas por USB. No controla el dron, y nada se conecta al puerto USB del dron.
+La ESP32-C6 escucha en 2,4 GHz a una LiteRadio 3 y las respuestas de un Air65, y manda las lecturas por USB. No controla el dron y no se conecta a él por cable.
 
 ### Placa
 
@@ -121,11 +128,18 @@ ESP32-C6 con USB nativo y 4 MiB de flash. [Guardá una copia de la placa y grab�
 
 El programa no contiene funciones de transmisión. La biblioteca de radio de Espressif calibra la radio al iniciar y para eso puede usar el transmisor del chip. El video de 5,8 GHz necesita una ESP32-C5.
 
+### Estado
+
+| Función | Estado | Verificado con |
+| --- | --- | --- |
+| Canales del control remoto | [Experimental](../../docs/usb-radio.md#estado) | ESP32-C6FH4 y LiteRadio 3, sticks en reposo |
+| Calidad, modo, voltaje y respuestas del dron | [Vista previa](../../docs/usb-radio.md#estado) | Señales de radio simuladas |
+
 ### Usar
 
 1. Conectá la C6 con un cable USB de datos. Abrí el [monitor](http://127.0.0.1:8785/?lang=es&radio=c6) en Chrome o Edge de escritorio, tocá **Conectar ESP32-C6** y elegí su puerto. `node web/server.mjs --open --radio` abre la página en macOS. En Android usá la [app](../../docs/phone-apps.md#español).
 2. Encendé la LiteRadio, con el armado apagado y el gas abajo. Mové el stick derecho y las dos llaves de tres posiciones. Mirando los sticks, SB (AUX2) está a la izquierda y SC (AUX3) a la derecha.
-3. Para las respuestas, sacale al dron las hélices y la batería de vuelo. Dejá puesta su antena de video y dale ventilación. Alimentalo por USB durante unos 20 segundos.
+3. Para las respuestas, sacale al dron las hélices y la batería de vuelo. Dejá puesta su antena de video, el armado apagado y el gas abajo, y dale ventilación. Alimentalo por USB durante unos 20 segundos y después desconectalo.
 4. **Desconectar** libera el puerto. Cada sesión termina a los 10 minutos.
 
 Para uso en banco. Consultá la [guía de seguridad de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).

@@ -29,11 +29,23 @@ esp-fpv ── USB ──► C3 or ESP8266 ───── sticks ────�
         ◄─────────               ◄──── telemetry ───
 ```
 
-Each function has its own board. Video comes from an ESP32-C5. Several boards can share a powered USB hub. The USB port of the drone is not used.
+Each function has its own board. Video comes from an ESP32-C5. Several boards can share a powered USB hub. The boards reach the drone by radio only.
+
+### Status
+
+| Function | State | Verified with |
+| --- | --- | --- |
+| ESP32-C6: channels of a remote control | Experimental | ESP32-C6FH4 and LiteRadio 3, sticks at rest |
+| ESP32-C6: telemetry of the drone | Preview | Simulated radio signals |
+| ESP32-C3: control session, telemetry and arming | Preview | Simulated board and drone |
+| ESP8266: control session and telemetry | Preview | Simulated board and drone |
+| Range and transmit power | Not specified | |
+
+**Experimental** runs on real hardware, for limited use. **Preview** is built and tested with simulated boards only.
 
 ### Firmware
 
-1. Install esptool 5 with `python3 -m pip install esptool`. Connect one board with a USB data cable and close every program that uses its port.
+1. Install esptool 5 with `python3 -m pip install "esptool>=5"`. Connect one board with a USB data cable and close every program that uses its port.
 2. [Build](#build-and-test) the image. The `esp-fpv-radio.zip` package made by `tools/package.py` holds the same files under `firmware/`. Check them with `shasum -a 256 -c SHA256SUMS`.
 3. Set `PORT` to the port of the board. Check the chip and the flash size, then back up the whole flash. Keep the copy private: it contains the link profile.
 
@@ -91,7 +103,7 @@ The apps keep an existing profile and do not store the phrase. The board stores 
 
 **Control with the C3 or the ESP8266.**
 
-1. Remove the propellers, secure the drone and turn its own remote control off. Set up the failsafe of the drone.
+1. Remove the propellers, secure the drone and turn its own remote control off. Set up the failsafe of the drone and follow the [Betaflight safety guide](https://betaflight.com/docs/wiki/guides/current/Safety).
 2. Select one transmitter and confirm the bench conditions.
 3. Press **Start disarmed** in the browser or **Look for the drone** on Android. Nothing is transmitted before.
 4. The sticks unlock when the drone replies. On release they return to the center and the throttle drops.
@@ -170,11 +182,23 @@ esp-fpv ── USB ──► C3 o ESP8266 ───── sticks ─────
         ◄─────────              ◄──── telemetría ──
 ```
 
-Cada función tiene su placa. El video llega por una ESP32-C5. Varias placas pueden compartir un hub USB alimentado. El puerto USB del dron no se usa.
+Cada función tiene su placa. El video llega por una ESP32-C5. Varias placas pueden compartir un hub USB alimentado. Las placas llegan al dron solo por radio.
+
+### Estado
+
+| Función | Estado | Verificado con |
+| --- | --- | --- |
+| ESP32-C6: canales de un control remoto | Experimental | ESP32-C6FH4 y LiteRadio 3, sticks en reposo |
+| ESP32-C6: telemetría del dron | Vista previa | Señales de radio simuladas |
+| ESP32-C3: sesión de mando, telemetría y armado | Vista previa | Placa y dron simulados |
+| ESP8266: sesión de mando y telemetría | Vista previa | Placa y dron simulados |
+| Alcance y potencia de transmisión | Sin especificar | |
+
+**Experimental** funciona en hardware real, con uso limitado. **Vista previa** está compilado y probado solo con placas simuladas.
 
 ### Grabar el firmware
 
-1. Instalá esptool 5 con `python3 -m pip install esptool`. Conectá una sola placa con un cable USB de datos y cerrá todos los programas que usen su puerto.
+1. Instalá esptool 5 con `python3 -m pip install "esptool>=5"`. Conectá una sola placa con un cable USB de datos y cerrá todos los programas que usen su puerto.
 2. [Compilá](#compilar-y-probar) la imagen. El paquete `esp-fpv-radio.zip` que arma `tools/package.py` trae los mismos archivos en `firmware/`. Comprobalos con `shasum -a 256 -c SHA256SUMS`.
 3. Asigná `PORT` al puerto de la placa. Comprobá el chip y el tamaño de la flash, y después guardá una copia de toda la flash. Tenela en un lugar privado: contiene el perfil de enlace.
 
@@ -232,7 +256,7 @@ Las apps conservan un perfil existente y no guardan la frase. La placa guarda cu
 
 **Manejar con la C3 o la ESP8266.**
 
-1. Sacá las hélices, sujetá el dron y apagá su propio control remoto. Configurá el failsafe del dron.
+1. Sacá las hélices, sujetá el dron y apagá su propio control remoto. Configurá el failsafe del dron y seguí la [guía de seguridad de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
 2. Elegí un solo transmisor y confirmá las condiciones del banco.
 3. Tocá **Iniciar desarmado** en el navegador o **Buscar el dron** en Android. Antes no se transmite nada.
 4. Los sticks se habilitan cuando el dron responde. Al soltarlos vuelven al centro y el gas baja.

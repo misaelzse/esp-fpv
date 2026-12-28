@@ -16,6 +16,16 @@ The program demodulates the video on the chip, follows its lines and sends each 
 - **5.8 GHz antenna** for the U.FL connector of the board. No soldering.
 - **Leave the pins unconnected.** The program drives several of them.
 
+### Status
+
+| Function | State | Verified with |
+| --- | --- | --- |
+| NTSC video in color, 160 × 120 | Working | XIAO ESP32-C5 and BETAFPV Air65 |
+| NTSC video, 240 × 180 and 320 × 240 | Experimental | XIAO ESP32-C5 and its test picture |
+| Scan of the channels | Experimental | XIAO ESP32-C5 and BETAFPV Air65 |
+| PAL video | Preview | Simulated transmitter |
+| Board without PSRAM | Preview | Build |
+
 ### Write it to the board
 
 1. **Attach the antenna before the board gets power.**
@@ -66,7 +76,7 @@ Single characters over the serial port, without Enter. Uppercase and lowercase d
 
 ### Sizes
 
-| Size | NTSC | PAL (experimental) |
+| Size | NTSC | PAL (preview) |
 | --- | --- | --- |
 | Fast | 160 × 120 | 160 × 144 |
 | Normal | 240 × 180 | 240 × 216 |
@@ -97,7 +107,7 @@ Air65 on channel R3, NTSC, color, 160 × 120, 4 bits per pixel, antenna attached
 | Pictures with every row updated | 3 of 268 |
 | Damaged rows | 0 of 28,110 |
 | Longest pause between rows | 32 ms |
-| Delay from antenna to screen | Not measured |
+| Delay from antenna to screen | Not specified |
 
 ### Build and test
 
@@ -115,7 +125,7 @@ git clone https://github.com/Twotoz/C5VRX "$HOME/esp/C5VRX"
 . "$HOME/esp/esp-idf/export.sh"
 export C5VRX="$HOME/esp/C5VRX"
 ./video/firmware/build.sh          # for the XIAO ESP32-C5, into build/psram/
-./video/firmware/build.sh plain    # experimental: board without PSRAM
+./video/firmware/build.sh plain    # preview: board without PSRAM
 ./video/firmware/test.sh           # needs a C compiler and Python 3
 ```
 
@@ -140,6 +150,16 @@ El programa demodula el video en el chip, sigue sus líneas y manda cada fila de
 - **Seeed Studio XIAO ESP32-C5** con 8 MB de flash y 8 MB de PSRAM. La imagen de [`image/`](image) necesita la PSRAM.
 - **Antena de 5,8 GHz** para el conector U.FL de la placa. Sin soldaduras.
 - **Dejá los pines sin conectar.** El programa usa varios como salida.
+
+### Estado
+
+| Función | Estado | Verificado con |
+| --- | --- | --- |
+| Video NTSC en color, 160 × 120 | Funciona | XIAO ESP32-C5 y BETAFPV Air65 |
+| Video NTSC, 240 × 180 y 320 × 240 | Experimental | XIAO ESP32-C5 y su imagen de prueba |
+| Búsqueda de canales | Experimental | XIAO ESP32-C5 y BETAFPV Air65 |
+| Video PAL | Vista previa | Transmisor simulado |
+| Placa sin PSRAM | Vista previa | Compilación |
 
 ### Grabarlo en la placa
 
@@ -191,7 +211,7 @@ Son letras sueltas por el puerto serie, sin Enter. Las mayúsculas y las minúsc
 
 ### Tamaños
 
-| Tamaño | NTSC | PAL (experimental) |
+| Tamaño | NTSC | PAL (vista previa) |
 | --- | --- | --- |
 | Rápido | 160 × 120 | 160 × 144 |
 | Normal | 240 × 180 | 240 × 216 |
@@ -222,7 +242,7 @@ Air65 en el canal R3, NTSC, color, 160 × 120, 4 bits por píxel, antena puesta,
 | Imágenes con todas las filas actualizadas | 3 de 268 |
 | Filas dañadas | 0 de 28.110 |
 | Pausa más larga entre filas | 32 ms |
-| Retardo de la antena a la pantalla | Sin medir |
+| Retardo de la antena a la pantalla | Sin especificar |
 
 ### Compilar y probar
 
@@ -240,7 +260,7 @@ git clone https://github.com/Twotoz/C5VRX "$HOME/esp/C5VRX"
 . "$HOME/esp/esp-idf/export.sh"
 export C5VRX="$HOME/esp/C5VRX"
 ./video/firmware/build.sh          # para la XIAO ESP32-C5, en build/psram/
-./video/firmware/build.sh plain    # experimental: placa sin PSRAM
+./video/firmware/build.sh plain    # vista previa: placa sin PSRAM
 ./video/firmware/test.sh           # necesita un compilador de C y Python 3
 ```
 

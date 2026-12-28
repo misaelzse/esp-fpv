@@ -2,7 +2,7 @@
 
 Second bench control of esp-fpv: ExpressLRS 3.x, LoRa at 250 Hz and 2.4 GHz, with the built-in radio of an ESP8266EX. It never arms the drone.
 
-**Experimental** · [English](#english) · [Español](#español)
+**Preview** · **Vista previa** · [English](#english) · [Español](#español)
 
 > [!WARNING]
 > **USE AT YOUR OWN RISK.** For bench use, without warranty of any kind. **Do not fly with it.** Remove the propellers, secure the drone, turn its own remote control off and use a single transmitter.
@@ -14,6 +14,10 @@ Second bench control of esp-fpv: ExpressLRS 3.x, LoRa at 250 Hz and 2.4 GHz, wit
 ### Board
 
 ESP8266EX with 4 MiB of flash, 160 MHz, a **FLASH** button on GPIO 0 and a CH340 USB adapter (`1a86:7523`).
+
+| Function | State | Verified with |
+| --- | --- | --- |
+| Control session, telemetry and stops | [Preview](../../docs/usb-radio.md#status) | Simulated board and drone |
 
 ### Install and use
 
@@ -48,6 +52,10 @@ The sampler and the receiver are adapted from [esp32-s3-elrs-receiver by villimi
 ### Placa
 
 ESP8266EX con 4 MiB de flash, 160 MHz, un botón **FLASH** en GPIO 0 y un adaptador USB CH340 (`1a86:7523`).
+
+| Función | Estado | Verificado con |
+| --- | --- | --- |
+| Sesión de mando, telemetría y paradas | [Vista previa](../../docs/usb-radio.md#estado) | Placa y dron simulados |
 
 ### Instalar y usar
 

@@ -69,7 +69,7 @@ B = Y + 1.772 Cb
 
 ### Sizes
 
-| Size | NTSC | PAL (experimental) | Lines used of each field | Fields per picture number, up to | Packet, 4 bits | Packet, 8 bits |
+| Size | NTSC | PAL (preview) | Lines used of each field | Fields per picture number, up to | Packet, 4 bits | Packet, 8 bits |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | `fast` | 160 × 120 | 160 × 144 | 1 of 2 | 2 | 92 bytes | 172 bytes |
 | `normal` | 240 × 180 | 240 × 216 | 3 of 4 | 4 | 132 bytes | 252 bytes |
@@ -201,7 +201,7 @@ B = Y + 1.772 Cb
 
 ### Tamaños
 
-| Tamaño | NTSC | PAL (experimental) | Líneas usadas de cada campo | Campos por número de imagen, hasta | Paquete, 4 bits | Paquete, 8 bits |
+| Tamaño | NTSC | PAL (vista previa) | Líneas usadas de cada campo | Campos por número de imagen, hasta | Paquete, 4 bits | Paquete, 8 bits |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | `fast` | 160 × 120 | 160 × 144 | 1 de 2 | 2 | 92 bytes | 172 bytes |
 | `normal` | 240 × 180 | 240 × 216 | 3 de 4 | 4 | 132 bytes | 252 bytes |

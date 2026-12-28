@@ -2,7 +2,7 @@
 
 esp-fpv for Android: the analog video and the ExpressLRS radio of the boards, connected to the phone over USB.
 
-**In development** · [English](#english) · [Español](#español)
+**Preview** · **Vista previa** · [English](#english) · [Español](#español)
 
 > [!WARNING]
 > **USE AT YOUR OWN RISK.** For bench use, without warranty of any kind. **Do not fly with this video or with these controls.** Remove the propellers and secure the drone.
@@ -13,11 +13,11 @@ esp-fpv for Android: the analog video and the ExpressLRS radio of the boards, co
 
 ### Functions
 
-| Board | Function in the app |
-| --- | --- |
-| [ESP32-C5](../video/firmware/README.md) | Analog 5.8 GHz video in grayscale |
-| [ESP32-C6](../radio/c6/README.md) | Sticks and switches of a remote control and telemetry of the drone |
-| [ESP32-C3 or ESP8266](control.md) | Bench control with two sticks on the screen |
+| Board | Function in the app | State | Verified with |
+| --- | --- | --- | --- |
+| [ESP32-C5](../video/firmware/README.md) | Analog 5.8 GHz video in grayscale | [Preview](usb-radio.md#status) | Simulated board |
+| [ESP32-C6](../radio/c6/README.md) | Sticks and switches of a remote control and telemetry of the drone | Preview | Simulated board |
+| [ESP32-C3 or ESP8266](control.md) | Bench control with two sticks on the screen | Preview | Simulated board and drone |
 
 - **Channels:** choose one of 48 or press **Scan** to list the ones with video.
 - **Find:** signal meter with an optional tone that rises with the signal of the drone.
@@ -86,11 +86,11 @@ The script runs the unit tests and Android Lint, builds the app, checks its sign
 
 ### Funciones
 
-| Placa | Función en la app |
-| --- | --- |
-| [ESP32-C5](../video/firmware/README.md#español) | Video analógico de 5,8 GHz en escala de grises |
-| [ESP32-C6](../radio/c6/README.md#español) | Sticks y llaves de un control remoto y telemetría del dron |
-| [ESP32-C3 o ESP8266](control.md#español) | Mando de banco con dos sticks en la pantalla |
+| Placa | Función en la app | Estado | Verificado con |
+| --- | --- | --- | --- |
+| [ESP32-C5](../video/firmware/README.md#español) | Video analógico de 5,8 GHz en escala de grises | [Vista previa](usb-radio.md#estado) | Placa simulada |
+| [ESP32-C6](../radio/c6/README.md#español) | Sticks y llaves de un control remoto y telemetría del dron | Vista previa | Placa simulada |
+| [ESP32-C3 o ESP8266](control.md#español) | Mando de banco con dos sticks en la pantalla | Vista previa | Placa y dron simulados |
 
 - **Canales:** elegí uno de los 48 o tocá **Buscar** para listar los que tienen video.
 - **Localizar:** medidor de señal con un tono opcional que sube con la señal del dron.
@@ -151,4 +151,4 @@ Requiere JDK 17, Android SDK Platform 37 y Build Tools 37.0.0.
 
 El script ejecuta las pruebas unitarias y Android Lint, compila la app, comprueba su firma y sus permisos, y escribe `build/esp-fpv-debug.apk`. Las pruebas usan placas simuladas. `GRADLE_OFFLINE=1` compila sin red después de la primera vez. `ANDROID_HOME` elige el SDK.
 
-[Formato del video por USB](usb-video.md) · [Radio por USB](usb-radio.md#español)
+[Formato del video por USB](usb-video.md#español) · [Radio por USB](usb-radio.md#español)

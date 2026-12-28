@@ -2,7 +2,7 @@
 
 Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, states and commands.
 
-**Experimental** · [English](#english) · [Español](#español) · [Install and link](usb-radio.md)
+**Preview** · **Vista previa** · [English](#english) · [Español](#español) · [Install and link](usb-radio.md)
 
 > [!WARNING]
 > **USE AT YOUR OWN RISK.** The motors can turn. For bench use, without warranty of any kind. **Do not fly with it.** Remove the propellers, secure the drone, turn its own remote control off and use a single transmitter.
@@ -18,6 +18,8 @@ Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, stat
 | Browser | Sticks and mode, arming off | Sticks and mode, arming off |
 | [Android](phone-apps.md) | Sticks, mode and arming | Sticks and mode, arming off |
 | Physical stop | **BOOT** | **FLASH** |
+| State | [Preview](usb-radio.md#status) | [Preview](usb-radio.md#status) |
+| Verified with | Simulated board and drone | Simulated board and drone |
 
 The board transmits nothing until the person confirms the bench conditions and starts the session. Each session needs a new confirmation. The drone needs a configured failsafe, because it sees every stop as a remote control that is turned off.
 
@@ -134,6 +136,8 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 | Navegador | Sticks y modo, sin armado | Sticks y modo, sin armado |
 | [Android](phone-apps.md#español) | Sticks, modo y armado | Sticks y modo, sin armado |
 | Parada física | **BOOT** | **FLASH** |
+| Estado | [Vista previa](usb-radio.md#estado) | [Vista previa](usb-radio.md#estado) |
+| Verificado con | Placa y dron simulados | Placa y dron simulados |
 
 La placa no transmite nada hasta que la persona confirma las condiciones del banco e inicia la sesión. Cada sesión necesita una confirmación nueva. El dron necesita el failsafe configurado, porque ve cada parada como un control remoto que se apaga.
 
