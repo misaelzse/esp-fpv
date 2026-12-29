@@ -1,7 +1,7 @@
 // Decoder for the C5VRX groundstation USB row format. See README.md for the wire reference.
 import {Tuner, caption} from './tuner.mjs';
 import {CELLS, ChromaPlane, fieldsOf, hasColor} from './color.mjs';
-import {readSignal, signalLength} from './signal-line.mjs';
+import {readSignal, signalLength} from './signal-packet.mjs';
 
 // table[256 * k + n] is the remainder of byte n followed by k zero bytes, so
 // that one step can take four bytes.
@@ -103,7 +103,7 @@ export class Stream {
                 this.discardLine = false;
               }
               this.signalLines++;
-              this.signal(readSignal(b, at));
+              this.signal(readSignal(b, at), b.subarray(at,at+length));
               at += length + 2;
               continue;
             }

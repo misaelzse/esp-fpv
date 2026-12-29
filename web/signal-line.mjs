@@ -1,7 +1,6 @@
-// Decodes the coded lines of the receiver (video/firmware/src/rawline.h): the phase of the received signal, 8 million
-// values a second, from the color burst to the end of the picture. The board does no more than find the lines.
-export const SIGNAL = {header: 16, crc: 2, values: 464, stride: 5, pair: 2, bytesMax: 468, sampleBytes: 2720};
-export const LINE_WIDTH = 640;
+// Decodes a whole signal line from the C5, from the color burst through the active picture.
+import {SIGNAL,LINE_WIDTH} from './signal-packet.mjs';
+export {SIGNAL,LINE_WIDTH} from './signal-packet.mjs';
 
 const RATE = 8;                                   // values in a microsecond
 const FREQUENCIES = SIGNAL.values - 1;
@@ -47,6 +46,24 @@ export function phases(bytes, isFine, out) {
     speed += signed * toSpeed;
   }
   return end - next < 8;
+}
+
+// vidcap.c centers two signed 4-bit samples in each byte. In diagnostic
+// packets the C5 has not converted that pair into phase. Use the same
+// 256-entry table and circular midpoint as phase_code.c, retaining all
+// eight phase bits on the computer.
+const iqPhase=Uint8Array.from({length:256},(_,b)=>{
+  const i=((b>>4)^8)-8+.5, q=((b&15)^8)-8+.5;
+  return Math.round(Math.atan2(q,i)*128/Math.PI)&255;
+});
+export function samplePhases(bytes, out) {
+  if (bytes.length!==SIGNAL.sampleBytes) return false;
+  for (let k=0, p=SIGNAL.from+SIGNAL.lead; k<SIGNAL.values; k++,p+=SIGNAL.stride) {
+    const a=iqPhase[bytes[p]];
+    const delta=(iqPhase[bytes[p+SIGNAL.pair]]-a)<<24>>24;
+    out[k]=((a+((delta+1)>>1))&255)/256;
+  }
+  return true;
 }
 
 // Interpolation between the values. It lifts what the mean of a value takes from fine detail, up to 3.3 MHz.
@@ -192,7 +209,12 @@ export class LineDecoder {
   // First step: from the packet to a Line. False for damaged words.
   read(packet, line) {
     const {values} = this, {ire} = line;
-    if (!phases(packet.payload, packet.fine, values)) return false;
+    const raw=packet.coded===false;
+    if (packet.first!==(raw ? -SIGNAL.lead : SIGNAL.from) ||
+        !(Math.abs(packet.edge)<=2) || !(packet.blank>packet.sync)) return false;
+    if (raw) {
+      if (packet.fine || !samplePhases(packet.payload,values)) return false;
+    } else if (!phases(packet.payload, packet.fine, values)) return false;
     const levels = this.follow(packet.sync, packet.blank), unit = 40 / (levels.blank - levels.sync);
     // A change of half a turn and more has two readings. The one nearer to the middle of the picture's range counts.
     const middle = levels.blank + 45 / unit;
@@ -203,7 +225,7 @@ export class LineDecoder {
     // Only the smaller FM swings have shown this wrap on white (1.0 to 1.6 MHz sync to blanking).
     if (!packet.pal && unit > 200 && unit < 320) recoverWhite(ire, unit);
     // Samples from the sync edge to the middle of the first frequency.
-    line.origin = packet.first - packet.edge + SIGNAL.pair / 2 + SIGNAL.stride / 2;
+    line.origin = SIGNAL.from - packet.edge + SIGNAL.pair / 2 + SIGNAL.stride / 2;
     line.start = ((packet.pal ? ACTIVE.pal : ACTIVE.ntsc) - line.origin) / SIGNAL.stride;
     line.color = !packet.pal && this.findColor(line);
     if (line.color) line.start -= this.timing.shift(packet, line) / SIGNAL.stride;
@@ -303,24 +325,4 @@ export class LineDecoder {
       rgba[p + 3] = 255;
     }
   }
-}
-
-const u16 = (b, at) => b[at] | b[at + 1] << 8;
-const i16 = (b, at) => u16(b, at) << 16 >> 16;
-
-// Bytes of the packet at `at` without its check sum, or 0 when its head makes no sense.
-export function signalLength(b, at) {
-  const flags = b[at + 2], bytes = u16(b, at + 6), coded = flags & 1;
-  if (flags & ~15 || u16(b, at + 4) >= (flags & 2 ? 288 : 240)) return 0;
-  return bytes && bytes <= SIGNAL.bytesMax && coded || bytes === SIGNAL.sampleBytes && !coded ? SIGNAL.header + bytes : 0;
-}
-
-// Levels arrive as turns / 65536 in 50 ns; a value takes 125 ns.
-export function readSignal(b, at) {
-  const level = i => i16(b, at + i) / 65536 * 2.5;
-  return {
-    coded: !!(b[at + 2] & 1), fine: !!(b[at + 2] & 4), pal: !!(b[at + 2] & 2), lower: !!(b[at + 2] & 8), field: b[at + 3], y: u16(b, at + 4),
-    first: i16(b, at + 8), edge: i16(b, at + 10) / 256, sync: level(12), blank: level(14),
-    payload: b.subarray(at + SIGNAL.header, at + SIGNAL.header + u16(b, at + 6)),
-  };
 }
