@@ -2,13 +2,15 @@
 
 **An early experiment towards flying a drone with ESP boards, from the web browser and native apps, over a USB or OTG cable.**
 
-[English](#english) · [Español](#español) · [Set up video](#set-up-video) · [Set up control](#set-up-control)
+[English](#english) · [Español](#español) · [Try without a board](#try-it-without-hardware) · [Set up video](#set-up-video) · [Set up control](#set-up-control)
 
 Plug an ESP32-C5 into your computer to see live analog video in Chrome or Edge. Preview the on-screen sticks for the ESP32-C3 in the same window. **Bench use only. Remove the propellers.**
 
-On Android, connect the board with a USB OTG cable. The app and the video viewer for Chrome are in development.
+On Android, connect the board with a USB OTG cable. The app and the Chrome video viewer are in development.
 
 [![Video from an Air65 received over the air by an ESP32-C5. Open the full demonstration.](docs/media/demo.webp)](docs/media/demo.mp4)
+
+*Air65 video received by an ESP32-C5. [Watch the full demonstration](docs/media/demo.mp4).*
 
 > [!WARNING]
 > **USE AT YOUR OWN RISK.** Experimental software for bench use, provided as is and without warranty of any kind. **Do not fly with this video or this control.** Secure the drone and remove the propellers. You are responsible for your equipment, for the safety of people around you and for the radio rules of your country. The authors accept no liability for damage, injury or loss.
@@ -17,92 +19,149 @@ On Android, connect the board with a USB OTG cable. The app and the video viewer
 
 ## English
 
-The ESP chips use their own Wi-Fi radios. The **ESP32-C5** turns a 5.8 GHz analog signal into video. The **ESP32-C3** is the transmitter for 2.4 GHz ExpressLRS control. This takes two USB ports for video and control together, with no separate video receiver or LoRa chip.
+An **ESP32-C5** receives the drone’s analog video. A second board handles **ExpressLRS** control. Both use their built-in Wi-Fi radios, so the setup needs neither a dedicated video receiver chip nor a LoRa module.
 
-Already have a remote? Connect an **ESP32-C6** as a monitor for its sticks and switches. The C6 only listens.
+### Try it without hardware
 
-| Color video from an Air65, channel R3 | Start page |
+Download the repository as a ZIP and extract it. With Node.js 20 or newer, run `node web/server.mjs` from the extracted folder. On macOS, you can also open `web/Abrir.command`.
+
+[Open the local viewer](http://127.0.0.1:8785/?lang=en) in Chrome or Edge. Choose **Try without a board** to see a test card and explore the channels. **Stop test** returns to the connection screen.
+
+| Air65 over the air, R3 | Connection screen |
 | --- | --- |
-| ![Color picture of the camera of a drone](docs/media/drone-color.jpg) | ![Start page of the viewer](docs/media/start-en.png) |
+| ![Color picture from the Air65](docs/media/drone-color.jpg) | ![Viewer before connecting](docs/media/start-en.png) |
 
-![Radio control panel with two sticks, link quality, flight mode and battery, shown with a simulated board](docs/media/control-en.png)
+### What you need
 
-*Radio control panel, simulated board.*
+| Goal | Board | Connection |
+| --- | --- | --- |
+| See video | [XIAO ESP32-C5](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C5-p-6609.html), 8 MB flash and 8 MB PSRAM, USD 6.90 | 5.8 GHz U.FL antenna and USB-C data cable |
+| Try the controls | ESP32-C3, 2 MiB layout, or ESP8266EX, 160 MHz and 4 MiB | Native USB for C3, CH340 for ESP8266 |
+| Watch an existing remote | ESP32-C6, 4 MiB | Native USB, receiver only |
+
+For video and radio together on a computer, connect **two boards** with separate USB data cables. Use a USB OTG data cable for a compatible Android phone.
+
+**Video compatibility** covers analog 5.8 GHz, including the BETAFPV Air65. The viewer lists 48 channels in bands R, A, B, E, F and L. DJI, HDZero and Walksnail digital video use incompatible signals. **Radio compatibility** targets ExpressLRS 3.x at 2.4 GHz and 250 Hz.
+
+### Where it runs
+
+| Platform | Video | Radio |
+| --- | --- | --- |
+| Computer, Chrome or Edge | Working in Chrome | Control preview · C6 monitor experimental |
+| Android, Chrome over OTG | WebUSB in development | — |
+| [Android app](docs/phone-apps.md) over OTG | Grayscale preview | Control and monitor preview |
+| [iPhone app](ios/README.md) | Shared view over Wi-Fi in development | — |
+
+**Working** means observed on hardware. **Experimental** covers a limited hardware test. **Preview** means the test used a simulator. An em dash means the platform does not offer that function.
 
 ### What works
 
 | Function | Status | Verified with |
 | --- | --- | --- |
-| Live color video in Chrome, NTSC, 160 × 120 | Working | XIAO ESP32-C5 and BETAFPV Air65 on R3 |
-| 240 × 180 and 320 × 240 in grayscale | Experimental | C5 test picture |
-| PAL up to 320 × 288 | Preview | Simulated transmitter |
-| Remote channels | Experimental | ESP32-C6FH4 and LiteRadio 3 with sticks at rest |
-| Telemetry on the C6 | Preview | Simulated signals |
-| C3 and ESP8266 control sessions | Preview | Simulated board and drone |
-
-**Working** means observed on hardware. **Experimental** covers a limited hardware test. **Preview** means the test used a simulator. [Radio test details](docs/usb-radio.md#status)
-
-**Video** includes 48 channels in bands R, A, B, E, F and L. The automatic search is experimental. Check the channel against the transmitter. Take photos, record clips or adjust the picture locally. [Object detection](web/README.md) needs a separate model build.
-
-**Control** provides two sticks, Angle and Horizon modes, link quality, flight mode and battery voltage. The web panel stays disarmed. The bench session ends 0.28 seconds after the last command. Radio range and transmit power are unspecified.
+| Live NTSC color, 160 × 120 | Working | Chrome, XIAO ESP32-C5, Air65 on R3 |
+| Automatic channel search | Experimental | C5 and Air65 |
+| Grayscale, 240 × 180 and 320 × 240 | Experimental | C5 test picture |
+| PAL up to 320 × 288 | Preview | Simulated video transmitter |
+| Remote channels | Experimental | ESP32-C6FH4 and LiteRadio 3 at rest |
+| C6 telemetry | Preview | Simulated radio signals |
+| C3, earlier build | Experimental | ESP32-C3 and BETAFPV Air65, arming for 2 s, flight mode and telemetry |
+| C3 and ESP8266, current control sessions | Preview | Simulated board and drone |
+| Android app | Preview | Simulated boards |
 
 ### Set up video
 
-1. Attach the 5.8 GHz antenna to the ESP32-C5, then connect the board over USB.
-2. Write the [receiver program](video/firmware/README.md) to the board.
-3. Run `node web/server.mjs` with Node 20 or newer and open [the viewer](http://127.0.0.1:8785/?lang=en) in Chrome or Edge. On macOS you can open `web/Abrir.command` instead.
-4. Press **Connect via USB**, choose the board and press **Find my drone**.
+1. Attach the U.FL antenna **before powering the C5**. Leave its pins free and use a data cable.
+2. Back up the board and [write the supplied receiver image](video/firmware/README.md#write-it-to-the-board) with esptool 5. The image is ready to flash. Building it from source requires ESP-IDF.
+3. Start the [local viewer](#try-it-without-hardware). Choose **Connect via USB** and select the C5 port.
+4. Use **Find my drone**. Check the band and channel against the transmitter. A match shows the camera picture and the channel. Tap the channel to tune manually.
 
-**Try without a board** opens the viewer with a simulated test card.
+![Channel selector with the test card](docs/media/channels-en.png)
 
-![Channel selector over the simulated test card](docs/media/channels-en.png)
+Use **Fast** for 160 × 120. For NTSC color, open **Image** and enable **Signal color**. Photos and clips stay on the computer. For local object detection, run `npm ci --prefix web --ignore-scripts` and `npm --prefix web run model` once, then reload the page. [Viewer guide](web/README.md#english)
 
 ### Set up control
 
-1. Remove the propellers, secure the drone and switch its own remote control off.
-2. Write the [radio program](docs/usb-radio.md#firmware) to an ESP32-C3 or ESP8266 and connect the board over USB.
-3. Open [Radio](http://127.0.0.1:8785/?radio=c3&lang=en) in the viewer, choose the board and press **Connect**.
-4. The first time, press **Link** and enter the ExpressLRS phrase of your drone.
-5. Confirm the bench conditions and press **Start disarmed**. **Stop** ends the transmission.
+1. Remove the propellers, secure the drone and switch off its remote. Use one transmitter at a time. Follow the [Betaflight bench precautions](https://betaflight.com/docs/wiki/guides/current/Safety).
+2. Follow the [radio firmware guide](docs/usb-radio.md#firmware) for the C3 or ESP8266. Keep the video port separate. For both functions, connect live video first.
+3. Open **Radio**. Choose the board, click **Connect** and select its USB port. For a new profile, choose **Link** and enter your equipment’s ExpressLRS binding phrase. On the ESP8266 hold **FLASH** while saving.
+4. **Profile saved** means the radio is still off. Confirm the bench conditions and press **Start disarmed**. The sticks unlock when the drone replies. The browser keeps the drone disarmed.
+5. **Stop** ends the session. The session also ends 0.28 seconds after the last command. [Radio limits](docs/usb-radio.md#limits)
+
+![Bench sticks and telemetry with a simulated C3 and drone](docs/media/control-en.png)
+
+*Control preview with a simulated board and drone.* To monitor an existing remote, select **ESP32-C6** instead. The C6 listens without transmitting. [Radio evidence](docs/usb-radio.md#status)
+
+### How it works
+
+![Air65 video goes to the C5 and viewer. Stick input goes from the viewer to the C3 and drone. Telemetry follows the return path.](docs/media/how-it-works.svg)
+
+The C5 reads [40 million samples per second](video/firmware/src/vidcap.h), follows the analog scan lines and sends brightness and color data over USB. The viewer updates the rows as they arrive. A missing row can retain its previous contents.
+
+The control panel sends stick positions to the C3 over USB. The C3 encodes them as ExpressLRS packets. The preview shows link quality, mode and battery voltage from the return path. Range and transmit power are unspecified.
 
 ### Video performance
 
-Each rate counts **received rows per second divided by picture height**. A picture can contain rows from different instants.
+![Refresh in row equivalents per second. USB builds v4, v10, v11 and v14 reached 8.3, 23.0, 24.7 and 29.3 Hz.](docs/media/usb-rates.svg)
 
-| Source on XIAO ESP32-C5, USB to Mac, 4 bits per pixel | Size | Rate | Median rows per picture |
-| --- | --- | ---: | ---: |
-| Board test picture | 160 × 120 | 46.6 Hz | 106 of 120 |
-| Board test picture | 240 × 180 | 28.3 Hz | 160 of 180 |
-| Board test picture | 320 × 240 | 17.1 Hz | 169 of 240 |
-| Air65, NTSC, R3, color | 160 × 120 | 29.3 Hz | 94 of 120 |
+[Four Air65 recordings](docs/video-measurements.md) with the same 160 × 120 format. **Refresh** counts valid brightness rows per second divided by picture height. Conditions varied between runs.
 
-The Air65 capture contained 3 complete pictures out of 268. Camera-to-screen delay is not specified.
+| XIAO ESP32-C5, Mac, NTSC, 4 bits | Refresh | USB | Median rows |
+| --- | ---: | ---: | ---: |
+| Test card, 160 × 120 | 46.6 Hz | 515 kB/s | 106 of 120 |
+| Test card, 240 × 180 | 28.3 Hz | 673 kB/s | 160 of 180 |
+| Test card, 320 × 240 | 17.1 Hz | 706 kB/s | 169 of 240 |
+| Air65, R3, color, 160 × 120 | 29.3 Hz | 367 kB/s | 94.5 of 120 |
+
+In 8 seconds, **3 of 268** Air65 pictures were complete and **82** contained at least 90% of the rows. Camera-to-screen delay is not specified. [Receiver measurements](video/firmware/README.md) · [How to check a recording](docs/video-measurements.md#check-another-recording)
+
+### Other ways to see analog video
+
+| Device | USD | Picture or display | Screen |
+| --- | ---: | --- | --- |
+| [XIAO ESP32-C5](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C5-p-6609.html) | 6.90 | 160 × 120 color | Computer |
+| [Eachine ROTG01](https://www.eachine.com/Eachine-ROTG01-UVC-OTG-5.8G-150CH-Full-Channel-FPV-Receiver-For-Android-Mobile-Phone-Smartphone-p-843.html) | 29.99 | [640 × 480 USB output](https://brushlesswhoop.com/usb-otg-fpv-receivers/) | Phone |
+| [BETAFPV VR04](https://betafpv.com/products/vr04-fpv-goggles) | 82.99 | 800 × 480 | Built in |
+| [Skyzone Cobra X V4](https://www.skyzonefpv.com/products/skyzone-cobra-x-v2-5-8ghz-48ch-steadyview-receiver-fpv-goggles-with-dvr) | 292 | 1280 × 720 | Built in |
+
+Manufacturer prices in USD on December 28, 2026. The C5 price covers the board. Goggles offer a larger image on a dedicated display without a computer. Display resolution and USB output describe different stages of the signal.
+
+### Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Empty port list | Use a data cable, select the right board and close other serial monitors. |
+| No picture | Check the antenna, analog transmitter and exact channel. |
+| Wrong image | Choose **Try next** or select the band and channel manually. |
+| **Partial**, **Paused** or jumping picture | Stop recording, try **Fast**, then check USB and reception. |
+| Radio panel unavailable | Stop the test card or file replay. For a combined view, start live video first. |
+
+### Next steps
+
+Improve row coverage, bring color to Android, share the picture with an iPhone and validate two boards on one phone.
 
 ### Components
 
-| Folder | Content | Status |
-| --- | --- | --- |
-| [`video/firmware`](video/firmware/README.md) | Receiver program for the ESP32-C5, based on [C5VRX](https://github.com/Twotoz/C5VRX) | Working |
-| [`web`](web/README.md) | Viewer and radio panel | [By function](#what-works) |
-| [`radio/firmware`](docs/control.md) | Control and telemetry on an ESP32-C3 | Preview |
-| [`radio/esp8266`](radio/esp8266/README.md) | Control on an ESP8266 | Preview |
-| [`radio/c6`](radio/c6/README.md) | Monitor on an ESP32-C6 | Experimental |
-| [`android`](docs/phone-apps.md) | Android app for video and radio | Preview |
-
-### Safety
-
-Use it at your own risk, on the bench, with the drone secured and the propellers removed. See the [Betaflight safety guide](https://betaflight.com/docs/wiki/guides/current/Safety).
+- [`video/firmware`](video/firmware/README.md) · Receiver program for the ESP32-C5, based on [C5VRX](https://github.com/Twotoz/C5VRX)
+- [`web`](web/README.md) · Viewer and radio panel
+- [`radio/firmware`](docs/control.md) · Control and telemetry on an ESP32-C3
+- [`radio/esp8266`](radio/esp8266/README.md) · Control on an ESP8266
+- [`radio/c6`](radio/c6/README.md) · Monitor on an ESP32-C6
+- [`android`](docs/phone-apps.md) · Android app for video and radio
 
 ### Build and test
 
-| Component | Command from the repository root |
-| --- | --- |
-| Receiver program | `./video/firmware/build.sh` and `./video/firmware/test.sh` |
-| Viewer | `node --test web/tests/*.test.mjs` |
-| Radio | `./radio/test.sh` |
-| Android | `./android/build.sh` |
+- Receiver program · `./video/firmware/build.sh` and `./video/firmware/test.sh`
+- Viewer · `node --test web/tests/*.test.mjs`
+- Radio · `./radio/test.sh`
+- Android · `./android/build.sh`
 
-[USB packet format](docs/usb-video.md) · [Sources and licenses](docs/sources.md)
+### Credits and licenses
+
+[C5VRX](https://github.com/Twotoz/C5VRX) by Twotoz and contributors provides the video receiver. [c5vrx-groundstation](https://github.com/Ad4mk0/c5vrx-groundstation) by Adam Mikulášek provides the USB video foundation. The radio work builds on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) by ESPARGOS, [ExpressLRS](https://github.com/ExpressLRS/ExpressLRS) and [villimikko’s receiver](https://github.com/villimikko/esp32-s3-elrs-receiver).
+
+[GPL-3.0](LICENSE) applies to the project. The [notices](NOTICE) and [component licenses](docs/sources.md) list separate terms, including the transmit sequence.
+
+[USB packet format](docs/usb-video.md)
 
 ---
 
@@ -110,95 +169,150 @@ Use it at your own risk, on the bench, with the drone secured and the propellers
 
 **Un experimento temprano para volar un dron con placas ESP, desde el navegador y apps nativas, por cable USB u OTG.**
 
-Conectá una ESP32-C5 a la computadora para ver video analógico en vivo en Chrome o Edge. En la misma ventana tenés una vista previa de los sticks para la ESP32-C3. **Solo para uso en banco. Sacá las hélices.**
-
-En Android, conectá la placa con un cable USB OTG. La app y el visor de video para Chrome están en desarrollo.
+Conectá una ESP32-C5 a la computadora para ver video analógico en vivo en Chrome o Edge. En la misma ventana tenés una vista previa del control con ESP32-C3. En Android, conectá la placa por USB OTG. La app y el visor para Chrome están en desarrollo. **Solo para uso en banco. Sacá las hélices.**
 
 [Configurar video](#configurar-video) · [Configurar el control](#configurar-el-control) · [Ver la demostración](docs/media/demo.mp4)
 
-Las placas usan sus propias radios Wi-Fi. La **ESP32-C5** convierte la señal analógica de 5,8 GHz en video. La **ESP32-C3** es el transmisor para el control ExpressLRS a 2,4 GHz. Con dos puertos USB podés usar video y control a la vez, sin un receptor de video ni un chip LoRa adicionales.
+La **ESP32-C5** recibe el video del dron. Una segunda placa se encarga del control **ExpressLRS**. Ambas usan sus propias radios Wi-Fi, sin un chip receptor de video ni un módulo LoRa adicionales.
 
-¿Ya tenés un mando? Conectá una **ESP32-C6** como monitor de sus sticks y llaves. La C6 solo escucha.
+### Probar sin placa
 
-| Video en color de un Air65, canal R3 | Pantalla de inicio |
+Descargá el ZIP del repositorio y descomprimilo. Con Node.js 20 o posterior, ejecutá `node web/server.mjs` desde la carpeta extraída. En macOS también podés abrir `web/Abrir.command`.
+
+[Abrí el visor local](http://127.0.0.1:8785/?lang=es) en Chrome o Edge. Elegí **Probar sin placa** para ver una carta de ajuste y explorar los canales. **Detener prueba** vuelve a la pantalla de conexión.
+
+| Señal del Air65 en R3 | Pantalla de conexión |
 | --- | --- |
-| ![Imagen en color de la cámara de un dron](docs/media/drone-color.jpg) | ![Pantalla de inicio del visor](docs/media/start-es.png) |
+| ![Imagen en color del Air65](docs/media/drone-color.jpg) | ![Visor antes de conectar la placa](docs/media/start-es.png) |
 
-![Panel de control por radio con dos sticks, calidad del enlace, modo de vuelo y batería, con una placa simulada](docs/media/control-es.png)
+### Qué necesitás
 
-*Panel de control por radio, placa simulada.*
+| Objetivo | Placa | Conexión |
+| --- | --- | --- |
+| Ver video | [XIAO ESP32-C5](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C5-p-6609.html), 8 MB de flash y 8 MB de PSRAM, USD 6,90 | Antena de 5,8 GHz con U.FL y cable USB-C de datos |
+| Probar el control | ESP32-C3 con distribución de 2 MiB o ESP8266EX de 160 MHz y 4 MiB | USB nativo en C3, CH340 en ESP8266 |
+| Ver un mando existente | ESP32-C6 de 4 MiB | USB nativo, solo recepción |
+
+Para usar video y radio juntos en una computadora, conectá **dos placas** con cables USB de datos separados. Para un teléfono Android compatible usá un cable USB OTG de datos.
+
+**Video compatible** con señales analógicas de 5,8 GHz, como la del BETAFPV Air65. El visor ofrece 48 canales en las bandas R, A, B, E, F y L. Las señales digitales de DJI, HDZero y Walksnail son incompatibles. **Radio** para ExpressLRS 3.x a 2,4 GHz y 250 Hz.
+
+### Dónde funciona
+
+| Plataforma | Video | Radio |
+| --- | --- | --- |
+| PC o Mac | Funciona en Chrome | Control en vista previa · Monitor C6 experimental |
+| Android, Chrome por OTG | WebUSB en desarrollo | — |
+| [App Android](docs/phone-apps.md#español) por OTG | Vista previa en gris | Vista previa del control y del monitor |
+| [App iPhone](ios/README.md) | Imagen compartida por Wi-Fi en desarrollo | — |
+
+**Funciona** indica una prueba en equipo real. **Experimental** indica una prueba limitada en equipo real. **Vista previa** indica una prueba en simulador. Un guion largo indica que la plataforma no ofrece esa función.
 
 ### Qué funciona
 
 | Función | Estado | Verificado con |
 | --- | --- | --- |
-| Video en color en Chrome, NTSC, 160 × 120 | Funciona | XIAO ESP32-C5 y BETAFPV Air65 en R3 |
-| 240 × 180 y 320 × 240 en gris | Experimental | Carta de ajuste de la C5 |
-| PAL hasta 320 × 288 | Vista previa | Transmisor simulado |
-| Canales del mando | Experimental | ESP32-C6FH4 y LiteRadio 3 con los sticks en reposo |
+| NTSC en color, 160 × 120 | Funciona | Chrome, XIAO ESP32-C5 y Air65 en R3 |
+| Búsqueda automática de canal | Experimental | C5 y Air65 |
+| Escala de grises, 240 × 180 y 320 × 240 | Experimental | Carta de ajuste de la C5 |
+| PAL hasta 320 × 288 | Vista previa | Transmisor de video simulado |
+| Canales del mando | Experimental | ESP32-C6FH4 y LiteRadio 3 en reposo |
 | Telemetría en la C6 | Vista previa | Señales simuladas |
-| Sesiones de control con C3 y ESP8266 | Vista previa | Placa y dron simulados |
-
-**Funciona** indica una prueba en equipo real. **Experimental** indica una prueba limitada en equipo real. **Vista previa** indica una prueba en simulador. [Detalles de las pruebas de radio](docs/usb-radio.md#estado)
-
-**Video** ofrece 48 canales en las bandas R, A, B, E, F y L. La búsqueda automática es experimental. Confirmá el canal con el del transmisor. Podés sacar fotos, grabar clips o ajustar la imagen localmente. La [detección de objetos](web/README.md#español) requiere preparar el modelo.
-
-**Control** ofrece dos sticks, modos Angle y Horizon, calidad de enlace, modo de vuelo y voltaje de batería. El panel web mantiene el dron desarmado. La sesión de banco termina 0,28 segundos después del último comando. Alcance y potencia de transmisión sin especificar.
+| C3, versión anterior | Experimental | ESP32-C3 y BETAFPV Air65, armado durante 2 s, modo de vuelo y telemetría |
+| C3 y ESP8266, control actual | Vista previa | Placa y dron simulados |
+| App de Android | Vista previa | Placas simuladas |
 
 ### Configurar video
 
-1. Poné la antena de 5,8 GHz en la ESP32-C5 y después conectá la placa por USB.
-2. Grabá el [programa receptor](video/firmware/README.md#español) en la placa.
-3. Ejecutá `node web/server.mjs` con Node 20 o más nuevo y abrí [el visor](http://127.0.0.1:8785/?lang=es) en Chrome o Edge. En Mac también podés abrir `web/Abrir.command`.
-4. Tocá **Conectar por USB**, elegí la placa y tocá **Buscar mi dron**.
+1. Colocá la antena U.FL **antes de alimentar la C5**. Dejá libres los pines y usá un cable de datos.
+2. Hacé una copia de la placa y [grabá el receptor incluido](video/firmware/README.md#grabarlo-en-la-placa) con esptool 5. La imagen está lista para grabar. Para compilarla desde el código necesitás ESP-IDF.
+3. Iniciá el [visor local](#probar-sin-placa). Tocá **Conectar por USB** y elegí el puerto de la C5.
+4. Tocá **Buscar mi dron**. Compará la banda y el canal con los del transmisor. Al sintonizar vas a ver la imagen de la cámara y el canal. Tocá el canal para elegirlo a mano.
 
-**Probar sin placa** abre el visor con una carta de ajuste simulada.
+![Selector de canales con la carta de ajuste](docs/media/channels-es.png)
 
-![Selector de canales sobre la carta de ajuste simulada](docs/media/channels-es.png)
+Usá **Rápido** para 160 × 120. Para ver NTSC en color, abrí **Imagen** y activá **Color de la señal**. Las fotos y los clips quedan en la computadora. Para detectar objetos localmente, ejecutá `npm ci --prefix web --ignore-scripts` y `npm --prefix web run model` una vez y recargá la página. [Guía del visor](web/README.md#español)
 
 ### Configurar el control
 
-1. Sacale las hélices al dron, sujetalo y apagá su propio control remoto.
-2. Grabá el [programa de radio](docs/usb-radio.md#grabar-el-firmware) en una ESP32-C3 o ESP8266 y conectá la placa por USB.
-3. Abrí [Radio](http://127.0.0.1:8785/?radio=c3&lang=es) en el visor, elegí la placa y tocá **Conectar**.
-4. La primera vez, tocá **Enlazar** y escribí la frase de ExpressLRS de tu dron.
-5. Confirmá las condiciones de banco y tocá **Iniciar desarmado**. **Detener** termina la transmisión.
+1. Sacá las hélices, sujetá el dron y apagá su mando. Usá un solo transmisor a la vez. Seguí las [precauciones de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
+2. Seguí la [guía del firmware de radio](docs/usb-radio.md#grabar-el-firmware) para la C3 o la ESP8266. Dejá el puerto de video separado. Para usar las dos funciones, conectá primero el video en vivo.
+3. Abrí **Radio**. Elegí la placa, tocá **Conectar** y seleccioná su puerto USB. Para crear un perfil, elegí **Enlazar** y escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar.
+4. **Perfil guardado** indica que la radio sigue apagada. Confirmá las condiciones del banco y tocá **Iniciar desarmado**. Los sticks se habilitan cuando el dron responde. El navegador mantiene el dron desarmado.
+5. **Detener** termina la sesión. La sesión también termina 0,28 segundos después del último comando. [Límites de la radio](docs/usb-radio.md#límites)
+
+![Sticks y telemetría con C3 y dron simulados](docs/media/control-es.png)
+
+*Vista previa del control con placa y dron simulados.* Para ver un mando existente, seleccioná **ESP32-C6**. La C6 escucha sin transmitir. [Pruebas de radio](docs/usb-radio.md#estado)
+
+### Cómo funciona
+
+![La C5 lleva el video del Air65 al visor. La C3 envía los comandos del visor al dron y devuelve la telemetría.](docs/media/como-funciona.svg)
+
+La C5 lee [40 millones de muestras por segundo](video/firmware/src/vidcap.h), sigue las líneas del video analógico y manda el brillo y el color por USB. El visor actualiza las filas a medida que llegan. Una fila faltante puede conservar el contenido anterior.
+
+El panel manda la posición de los sticks a la C3 por USB. La C3 la codifica en paquetes ExpressLRS. La vista previa muestra calidad del enlace, modo y voltaje de batería en el retorno. Alcance y potencia de transmisión sin especificar.
 
 ### Rendimiento del video
 
-La frecuencia se calcula **dividiendo las filas recibidas por segundo por la altura de la imagen**. Una imagen puede combinar filas de distintos instantes.
+![Frecuencia equivalente por filas. Las versiones v4, v10, v11 y v14 dieron 8,3, 23,0, 24,7 y 29,3 Hz.](docs/media/usb-rates.svg)
 
-| Fuente en XIAO ESP32-C5, USB a Mac, 4 bits por píxel | Tamaño | Refresco | Mediana de filas por imagen |
-| --- | --- | ---: | ---: |
-| Carta de ajuste de la placa | 160 × 120 | 46,6 Hz | 106 de 120 |
-| Carta de ajuste de la placa | 240 × 180 | 28,3 Hz | 160 de 180 |
-| Carta de ajuste de la placa | 320 × 240 | 17,1 Hz | 169 de 240 |
-| Air65, NTSC, R3, color | 160 × 120 | 29,3 Hz | 94 de 120 |
+[Cuatro grabaciones del Air65](docs/video-measurements.md#español) en el mismo formato de 160 × 120. El **refresco** se calcula dividiendo las filas de brillo válidas por segundo por la altura de la imagen. Las condiciones variaron entre pruebas.
 
-La captura del Air65 contiene 3 imágenes completas de 268. Demora de la cámara a la pantalla sin especificar.
+| XIAO ESP32-C5, Mac, NTSC, 4 bits | Refresco | USB | Mediana de filas |
+| --- | ---: | ---: | ---: |
+| Carta de ajuste, 160 × 120 | 46,6 Hz | 515 kB/s | 106 de 120 |
+| Carta de ajuste, 240 × 180 | 28,3 Hz | 673 kB/s | 160 de 180 |
+| Carta de ajuste, 320 × 240 | 17,1 Hz | 706 kB/s | 169 de 240 |
+| Air65, R3, color, 160 × 120 | 29,3 Hz | 367 kB/s | 94,5 de 120 |
+
+En 8 segundos llegaron completas **3 de 268** imágenes del Air65 y **82** contenían al menos el 90 % de las filas. Demora de la cámara a la pantalla sin especificar. [Mediciones del receptor](video/firmware/README.md#español) · [Cómo comprobar una grabación](docs/video-measurements.md#comprobar-otra-grabación)
+
+### Otras formas de ver video analógico
+
+| Equipo | USD | Imagen | Pantalla |
+| --- | ---: | --- | --- |
+| [XIAO ESP32-C5](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C5-p-6609.html) | 6,90 | 160 × 120 en color | Computadora |
+| [Eachine ROTG01](https://www.eachine.com/Eachine-ROTG01-UVC-OTG-5.8G-150CH-Full-Channel-FPV-Receiver-For-Android-Mobile-Phone-Smartphone-p-843.html) | 29,99 | [Salida USB de 640 × 480](https://brushlesswhoop.com/usb-otg-fpv-receivers/) | Teléfono |
+| [BETAFPV VR04](https://betafpv.com/products/vr04-fpv-goggles) | 82,99 | 800 × 480 | Integrada |
+| [Skyzone Cobra X V4](https://www.skyzonefpv.com/products/skyzone-cobra-x-v2-5-8ghz-48ch-steadyview-receiver-fpv-goggles-with-dvr) | 292 | 1280 × 720 | Integrada |
+
+Precios de los fabricantes en USD al 28 de diciembre de 2026. El precio de la C5 corresponde a la placa. Las gafas ofrecen una imagen más grande en una pantalla propia sin depender de una computadora. La resolución de pantalla y la salida USB describen etapas distintas de la señal.
+
+### Resolver problemas
+
+| Síntoma | Qué revisar |
+| --- | --- |
+| La lista de puertos está vacía | Usá un cable de datos, elegí la placa correcta y cerrá otros monitores serie. |
+| No hay imagen | Revisá la antena, el transmisor analógico y el canal exacto. |
+| Aparece otra imagen | Tocá **Probar otro** o elegí la banda y el canal a mano. |
+| **Parcial**, **Pausa** o saltos de imagen | Detené la grabación, probá **Rápido** y revisá el USB y la recepción. |
+| Radio no disponible | Cerrá la prueba o el archivo. Para usar ambas funciones, iniciá primero el video en vivo. |
+
+### Próximos pasos
+
+Mejorar la cantidad de filas recibidas, llevar el color a Android, compartir la imagen con un iPhone y validar dos placas en un teléfono.
 
 ### Componentes
 
-| Carpeta | Contenido | Estado |
-| --- | --- | --- |
-| [`video/firmware`](video/firmware/README.md#español) | Programa receptor para la ESP32-C5, basado en [C5VRX](https://github.com/Twotoz/C5VRX) | Funciona |
-| [`web`](web/README.md#español) | Visor y panel de radio | [Por función](#qué-funciona) |
-| [`radio/firmware`](docs/control.md#español) | Control y telemetría en una ESP32-C3 | Vista previa |
-| [`radio/esp8266`](radio/esp8266/README.md#español) | Control en una ESP8266 | Vista previa |
-| [`radio/c6`](radio/c6/README.md#español) | Monitor en una ESP32-C6 | Experimental |
-| [`android`](docs/phone-apps.md#español) | App de Android para video y radio | Vista previa |
-
-### Seguridad
-
-Usalo bajo tu propio riesgo, en el banco, con el dron sujeto y sin hélices. Consultá la [guía de seguridad de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
+- [`video/firmware`](video/firmware/README.md#español) · Programa receptor para la ESP32-C5, basado en [C5VRX](https://github.com/Twotoz/C5VRX)
+- [`web`](web/README.md#español) · Visor y panel de radio
+- [`radio/firmware`](docs/control.md#español) · Control y telemetría en una ESP32-C3
+- [`radio/esp8266`](radio/esp8266/README.md#español) · Control en una ESP8266
+- [`radio/c6`](radio/c6/README.md#español) · Monitor en una ESP32-C6
+- [`android`](docs/phone-apps.md#español) · App de Android para video y radio
 
 ### Compilar y probar
 
-| Componente | Comando desde la raíz del repositorio |
-| --- | --- |
-| Programa receptor | `./video/firmware/build.sh` y `./video/firmware/test.sh` |
-| Visor | `node --test web/tests/*.test.mjs` |
-| Radio | `./radio/test.sh` |
-| Android | `./android/build.sh` |
+- Programa receptor · `./video/firmware/build.sh` y `./video/firmware/test.sh`
+- Visor · `node --test web/tests/*.test.mjs`
+- Radio · `./radio/test.sh`
+- Android · `./android/build.sh`
 
-[Formato de los paquetes USB](docs/usb-video.md#español) · [Fuentes y licencias](docs/sources.md#español)
+### Créditos y licencias
+
+[C5VRX](https://github.com/Twotoz/C5VRX) de Twotoz y colaboradores aporta el receptor de video. [c5vrx-groundstation](https://github.com/Ad4mk0/c5vrx-groundstation) de Adam Mikulášek aporta la base del video por USB. La radio se apoya en [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) de ESPARGOS, [ExpressLRS](https://github.com/ExpressLRS/ExpressLRS) y [el receptor de villimikko](https://github.com/villimikko/esp32-s3-elrs-receiver).
+
+El proyecto usa [GPL-3.0](LICENSE). Los [avisos](NOTICE) y las [licencias de los componentes](docs/sources.md#español) detallan las condiciones particulares, incluidas las de la secuencia de transmisión.
+
+[Formato de los paquetes USB](docs/usb-video.md#español)
