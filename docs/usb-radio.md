@@ -16,7 +16,7 @@ ExpressLRS 3.x at 2.4 GHz with the built-in radio of an ESP32-C6, ESP32-C3 or ES
 | Board | Function | Arming |
 | --- | --- | --- |
 | [ESP32-C6](../radio/c6/README.md), native USB, 4 MiB | Monitor. Shows the sticks and switches of a remote control and the telemetry of the drone. Receives only | Never |
-| ESP32-C3, native USB, 2 MiB layout | Bench control in place of the remote control | Off in the browser. On Android, [2 seconds per press](control.md) |
+| ESP32-C3, native USB, 2 MiB layout | Bench control in place of the remote control | Off in the browser. On Android, [2 seconds per press](control.md). The firmware also has a [session with an arm switch](control.md#the-arm-switch-of-drive65) |
 | [ESP8266EX](../radio/esp8266/README.md), 160 MHz, 4 MiB, CH340 | Second bench control | Blocked in the firmware |
 
 ```text
@@ -38,7 +38,8 @@ Each function has its own board. Video comes from an ESP32-C5. Several boards ca
 | ESP32-C6: channels of a remote control | Experimental | ESP32-C6FH4 and LiteRadio 3, sticks at rest |
 | ESP32-C6: telemetry of the drone | Preview | Simulated radio signals |
 | ESP32-C3: flight mode, telemetry and arming for 2 seconds | Experimental | ESP32-C3 and BETAFPV Air65, with an earlier build |
-| ESP32-C3: control session of the present build | Preview | Simulated board and drone |
+| ESP32-C3: `BENCH65` control session of the present build | Preview | Simulated board and drone |
+| ESP32-C3: `DRIVE65` control session, with an arm switch and free sticks while armed | Preview | Simulated board and drone |
 | ESP8266: control session and telemetry | Preview | Simulated board and drone |
 | Range and transmit power | Not specified | |
 
@@ -118,6 +119,7 @@ The apps keep an existing profile and do not store the phrase. The board stores 
 | Profiles | One per board |
 | Listening session | 10 minutes |
 | Control session in the browser or with the ESP8266 | 10 minutes |
+| `DRIVE65` session of the ESP32-C3 | No time limit in the firmware. It ends after 0.28 seconds without a command |
 | Boards on Android | One of each type |
 | Sticks, throttle and arming | [Bench control](control.md#safety-limits) |
 
@@ -157,7 +159,7 @@ export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/esp8266/build.sh
 ```
 
-`./radio/test.sh` needs a C compiler, Node 20 and Python 3, and no board. It covers the protocol, the timing and the modulation of both control boards, 300 commands of the browser against both firmwares and eleven simulated scenarios of the C6. `--fast` leaves out the C6 scenarios. The browser tests are in the [viewer guide](../web/README.md).
+`./radio/test.sh` needs a C compiler, Node 20 and Python 3, and no board. It covers the protocol, the timing and the modulation of both control boards, whole control sessions of the ESP32-C3 with a simulated drone, 300 commands of the browser against both firmwares and eleven simulated scenarios of the C6. `--fast` leaves out the C6 scenarios. The browser tests are in the [viewer guide](../web/README.md).
 
 License: [GPL](../radio/LICENSE).
 
@@ -170,7 +172,7 @@ License: [GPL](../radio/LICENSE).
 | Placa | Función | Armado |
 | --- | --- | --- |
 | [ESP32-C6](../radio/c6/README.md#español), USB nativo, 4 MiB | Monitor. Muestra los sticks y las llaves de un control remoto y la telemetría del dron. Solo recibe | Nunca |
-| ESP32-C3, USB nativo, mapa de 2 MiB | Mando de banco en lugar del control remoto | Apagado en el navegador. En Android, [2 segundos por pulsación](control.md#español) |
+| ESP32-C3, USB nativo, mapa de 2 MiB | Mando de banco en lugar del control remoto | Apagado en el navegador. En Android, [2 segundos por pulsación](control.md#español). El firmware también tiene una [sesión con llave de armado](control.md#la-llave-de-armado-de-drive65) |
 | [ESP8266EX](../radio/esp8266/README.md#español), 160 MHz, 4 MiB, CH340 | Segundo mando de banco | Bloqueado en el firmware |
 
 ```text
@@ -192,7 +194,8 @@ Cada función tiene su placa. El video llega por una ESP32-C5. Varias placas pue
 | ESP32-C6: canales de un control remoto | Experimental | ESP32-C6FH4 y LiteRadio 3, sticks en reposo |
 | ESP32-C6: telemetría del dron | Vista previa | Señales de radio simuladas |
 | ESP32-C3: modo de vuelo, telemetría y armado durante 2 segundos | Experimental | ESP32-C3 y BETAFPV Air65, con una versión anterior |
-| ESP32-C3: sesión de mando de la versión actual | Vista previa | Placa y dron simulados |
+| ESP32-C3: sesión de mando `BENCH65` de la versión actual | Vista previa | Placa y dron simulados |
+| ESP32-C3: sesión de mando `DRIVE65`, con llave de armado y sticks libres con el dron armado | Vista previa | Placa y dron simulados |
 | ESP8266: sesión de mando y telemetría | Vista previa | Placa y dron simulados |
 | Alcance y potencia de transmisión | Sin especificar | |
 
@@ -272,6 +275,7 @@ Las apps conservan un perfil existente y no guardan la frase. La placa guarda cu
 | Perfiles | Uno por placa |
 | Sesión de escucha | 10 minutos |
 | Sesión de mando en el navegador o con la ESP8266 | 10 minutos |
+| Sesión `DRIVE65` de la ESP32-C3 | Sin límite de tiempo en el firmware. Termina tras 0,28 segundos sin comandos |
 | Placas en Android | Una de cada tipo |
 | Sticks, gas y armado | [Mando de banco](control.md#límites-de-seguridad) |
 
@@ -311,6 +315,6 @@ export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/esp8266/build.sh
 ```
 
-`./radio/test.sh` necesita un compilador de C, Node 20 y Python 3, y ninguna placa. Cubre el protocolo, los tiempos y la modulación de las dos placas de mando, 300 comandos del navegador contra los dos firmwares y once escenarios simulados de la C6. `--fast` omite los escenarios de la C6. Las pruebas del navegador están en la [guía del visor](../web/README.md#español).
+`./radio/test.sh` necesita un compilador de C, Node 20 y Python 3, y ninguna placa. Cubre el protocolo, los tiempos y la modulación de las dos placas de mando, sesiones de mando completas de la ESP32-C3 con un dron simulado, 300 comandos del navegador contra los dos firmwares y once escenarios simulados de la C6. `--fast` omite los escenarios de la C6. Las pruebas del navegador están en la [guía del visor](../web/README.md#español).
 
 Licencia: [GPL](../radio/LICENSE).

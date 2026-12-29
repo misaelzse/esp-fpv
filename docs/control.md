@@ -17,9 +17,17 @@ Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, stat
 | --- | --- | --- |
 | Browser | Sticks and mode, arming off | Sticks and mode, arming off |
 | [Android](phone-apps.md) | Sticks, mode and arming | Sticks and mode, arming off |
+| Sessions | `BENCH65`, `DRIVE65` | `BENCH65` |
 | Physical stop | **BOOT** | **FLASH** |
 | State | [Preview](usb-radio.md#status) | [Preview](usb-radio.md#status) |
 | Verified with | Simulated board and drone. An earlier build armed a BETAFPV Air65 for 2 seconds | Simulated board and drone |
+
+| Session | Arming | Sticks while armed | State | Verified with |
+| --- | --- | --- | --- | --- |
+| `BENCH65` | A button that is held, for 2 seconds at most | Centered | Preview | Simulated board and drone |
+| `DRIVE65` | A switch on the screen, without a time limit | Free | Preview | Simulated board and drone |
+
+In a `DRIVE65` session the motors turn for as long as the switch is on. No button of the board takes part in arming. **BOOT** stops both kinds of session.
 
 The board transmits nothing until the person confirms the bench conditions and starts the session. Each session needs a new confirmation. The drone needs a configured failsafe, because it sees every stop as a remote control that is turned off.
 
@@ -27,16 +35,18 @@ The board transmits nothing until the person confirms the bench conditions and s
 
 The board applies these limits by itself, whatever the app sends.
 
-| Limit | Value |
-| --- | --- |
-| Roll, pitch and yaw | 1300 to 1700 µs |
-| Throttle | 1000 to 1193 µs |
-| Longest silence of the app | 0.28 seconds, then the session ends |
-| Press before arming | 0.7 seconds |
-| Time armed | 2 seconds per press |
-| Sticks while arming | Centered, throttle at minimum |
-| Rest after arming | 0.6 seconds and a disarmed report of the drone |
-| Session on the ESP8266 | 10 minutes |
+| Limit | `BENCH65` | `DRIVE65` |
+| --- | --- | --- |
+| Roll, pitch and yaw | 1300 to 1700 µs | 1000 to 2000 µs |
+| Throttle | 1000 to 1193 µs | 1000 µs to the highest value of the session, which is 1100 to 2000 µs |
+| Longest silence of the app | 0.28 seconds, then the session ends | 0.28 seconds, then the session ends |
+| Request before arming | 0.7 seconds of press | 0.3 seconds with the switch on |
+| Time armed | 2 seconds per press | Until the switch goes off |
+| Sticks while arming | Centered, throttle at minimum | Centered, throttle at minimum, in Angle, until the drone reports armed |
+| Longest wait for a drone that reports armed | The 2 seconds of the press | 2 seconds |
+| Rest after arming | 0.6 seconds and a disarmed report of the drone | A disarmed report of the drone |
+| Lost link | 0.35 seconds without a reply, or 1.66 seconds without a link report | 1 second without a reply |
+| Session on the ESP8266 | 10 minutes | Not available |
 
 The ESP32-C3 asks the drone to arm only if all of this is true:
 
@@ -47,7 +57,20 @@ The ESP32-C3 asks the drone to arm only if all of this is true:
 
 The ESP8266 ends the session if a command asks to arm.
 
-### States
+### The arm switch of `DRIVE65`
+
+| Event | Arm channel | Sticks |
+| --- | --- | --- |
+| Switch on, every condition met | High after 0.3 seconds | Centered |
+| The drone reports armed | High | Free, with Angle and Horizon |
+| Switch off | Low in the next packet | Free. Throttle at minimum from the same packet on, until the app lowers its own |
+| A condition fails, or a stick moves before the drone reports armed | Low in the next packet | Free, throttle at minimum |
+| The drone does not report armed in 2 seconds | Low in the next packet | Free, throttle at minimum |
+| The drone disarms by itself | Low in the next packet | Free, throttle at minimum |
+
+After a refusal the session goes on, and the switch has to go off before the drone can arm again. Each arming needs every condition. While the drone is armed, a weak signal, a low battery, late reports or a pause of the app shorter than 0.28 seconds do not disarm it.
+
+### States of `BENCH65`
 
 | State | Radio of the board | Begins with |
 | --- | --- | --- |
@@ -60,6 +83,8 @@ The ESP8266 ends the session if a command asks to arm.
 | Ended | Off. The ESP32-C3 first sends centered sticks for 0.24 seconds | `BEND` |
 
 ### What ends a session
+
+Both kinds of session end in the same way.
 
 | By | Reason |
 | --- | --- |
@@ -75,7 +100,7 @@ The ESP8266 ends the session if a command asks to arm.
 
 ### Commands
 
-115200 baud, one command per line. Each command waits for its answer. The first one is centered and arrives within 0.28 seconds of `BENCH65 READY 2`.
+115200 baud, one command per line. Each command waits for its answer. The first one arrives within 0.28 seconds of `BENCH65 READY 2` or `DRIVE65 READY 1`. In `BENCH65` it is centered.
 
 ```text
 app    BENCH65
@@ -86,25 +111,42 @@ app    STOP
 board  BEND 960 12 0 60 51
 ```
 
+```text
+app    DRIVE65 1700
+board  DRIVE65 READY 1
+app    B2 00001 1500 1500 1500 1000 0 0
+board  BA2 1 0 0 0 link 0
+app    B2 00151 1500 1500 1500 1000 0 1
+board  BA2 151 1 1 0 ready 0
+app    B2 00180 1620 1480 1500 1350 0 1
+board  BA2 180 1 1 1 armed 1160
+app    B2 00181 1620 1480 1500 1350 0 0
+board  BA2 181 1 0 0 disarm 0
+```
+
 | Line | Fields |
 | --- | --- |
 | `BENCH65` | Starts a session. `ERR bench` without a link profile |
-| `B2` | Number, roll, pitch, yaw, throttle, Horizon, arm. The number goes up by one from `00001` to `99999` |
-| `BA2` | Number, linked, holding, arming, reason, milliseconds of press |
+| `DRIVE65` | Starts a session. The highest throttle, `1100` to `2000`. `ERR bench` without a link profile or with another number |
+| `B2` | Number, roll, pitch, yaw, throttle, Horizon, arm. The number goes up by one from `00001` to `99999`. In `DRIVE65`, `00001` follows |
+| `BA2` | Number, linked, asking to arm, arm channel high, reason, milliseconds since the request |
 | `STOP` | Ends the session |
 | `BEND` | Packets sent, sync packets, missed packets, listening windows, valid replies |
 
 | Reason in `BA2` | What arming waits for |
 | --- | --- |
-| `ready` | Nothing |
+| `ready` | Nothing. With the arm channel high, the report of an armed drone |
+| `armed` | Nothing. The drone reports armed and the sticks are free. Only in `DRIVE65` |
 | `link` | Fresh replies of the paired drone and 60 % of quality |
-| `disarm` | A disarmed report of the drone |
-| `settle` | The rest after the last attempt |
-| `center` | Sticks at rest |
+| `disarm` | A disarmed report of the drone. During a request of `DRIVE65`, the drone disarmed by itself |
+| `settle` | The rest after the last attempt. Only in `BENCH65` |
+| `center` | Sticks at rest, and Angle |
 | `mode` | Angle mode, disarmed and ready |
 | `power` | Two valid battery readings |
-| `slow` | Release of the button after a pause of 0.19 seconds between commands |
-| `limit` | Release of the button after 2 seconds |
+| `slow` | Release of the button or the switch after a pause of 0.19 seconds between commands. In `DRIVE65` only before the arm channel is high |
+| `limit` | Release of the button after 2 seconds. In `DRIVE65`, of the switch, because the drone did not report armed |
+
+A stick of `DRIVE65` arrives at the flight controller as from an ExpressLRS transmitter: 1000, 1500 and 2000 µs are 191, 992 and 1792 in CRSF.
 
 ### Telemetry
 
@@ -123,7 +165,7 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 
 ### Tests
 
-`./radio/test.sh --fast` runs the rules of both firmwares and the commands of the browser on a computer. `./android/build.sh` runs the session of the app against a simulated board and drone.
+`./radio/test.sh --fast` runs the rules of both firmwares, the commands of the browser and whole sessions with a simulated board and drone on a computer. The sessions of `DRIVE65` decode every packet and cover arming, flying, each refusal and each end, also with 10 and 20 % of the packets lost and with pauses of the app. `./android/build.sh` runs the session of the app against a simulated board and drone.
 
 ---
 
@@ -135,9 +177,17 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 | --- | --- | --- |
 | Navegador | Sticks y modo, sin armado | Sticks y modo, sin armado |
 | [Android](phone-apps.md#español) | Sticks, modo y armado | Sticks y modo, sin armado |
+| Sesiones | `BENCH65`, `DRIVE65` | `BENCH65` |
 | Parada física | **BOOT** | **FLASH** |
 | Estado | [Vista previa](usb-radio.md#estado) | [Vista previa](usb-radio.md#estado) |
 | Verificado con | Placa y dron simulados. Una versión anterior armó un BETAFPV Air65 durante 2 segundos | Placa y dron simulados |
+
+| Sesión | Armado | Sticks con el dron armado | Estado | Verificado con |
+| --- | --- | --- | --- | --- |
+| `BENCH65` | Un botón que se mantiene apretado, 2 segundos como máximo | Centrados | Vista previa | Placa y dron simulados |
+| `DRIVE65` | Una llave en la pantalla, sin límite de tiempo | Libres | Vista previa | Placa y dron simulados |
+
+En una sesión `DRIVE65` los motores giran mientras la llave está arriba. Ningún botón de la placa interviene en el armado. **BOOT** detiene los dos tipos de sesión.
 
 La placa no transmite nada hasta que la persona confirma las condiciones del banco e inicia la sesión. Cada sesión necesita una confirmación nueva. El dron necesita el failsafe configurado, porque ve cada parada como un control remoto que se apaga.
 
@@ -145,16 +195,18 @@ La placa no transmite nada hasta que la persona confirma las condiciones del ban
 
 La placa aplica estos límites por sí misma, mande lo que mande la app.
 
-| Límite | Valor |
-| --- | --- |
-| Alabeo, cabeceo y giro | 1300 a 1700 µs |
-| Gas | 1000 a 1193 µs |
-| Silencio máximo de la app | 0,28 segundos, después termina la sesión |
-| Pulsación antes de armar | 0,7 segundos |
-| Tiempo armado | 2 segundos por pulsación |
-| Sticks al armar | Centrados, gas al mínimo |
-| Reposo después de armar | 0,6 segundos y un informe de desarmado del dron |
-| Sesión en la ESP8266 | 10 minutos |
+| Límite | `BENCH65` | `DRIVE65` |
+| --- | --- | --- |
+| Alabeo, cabeceo y giro | 1300 a 1700 µs | 1000 a 2000 µs |
+| Gas | 1000 a 1193 µs | 1000 µs hasta el máximo de la sesión, que va de 1100 a 2000 µs |
+| Silencio máximo de la app | 0,28 segundos, después termina la sesión | 0,28 segundos, después termina la sesión |
+| Pedido antes de armar | 0,7 segundos de pulsación | 0,3 segundos con la llave arriba |
+| Tiempo armado | 2 segundos por pulsación | Hasta que bajás la llave |
+| Sticks al armar | Centrados, gas al mínimo | Centrados, gas al mínimo, en Angle, hasta que el dron informa que armó |
+| Espera máxima del informe de armado | Los 2 segundos de la pulsación | 2 segundos |
+| Reposo después de armar | 0,6 segundos y un informe de desarmado del dron | Un informe de desarmado del dron |
+| Enlace perdido | 0,35 segundos sin respuestas, o 1,66 segundos sin un informe de enlace | 1 segundo sin respuestas |
+| Sesión en la ESP8266 | 10 minutos | No disponible |
 
 La ESP32-C3 le pide al dron que arme solo si se cumple todo esto:
 
@@ -165,7 +217,20 @@ La ESP32-C3 le pide al dron que arme solo si se cumple todo esto:
 
 La ESP8266 termina la sesión si un comando pide armar.
 
-### Estados
+### La llave de armado de `DRIVE65`
+
+| Situación | Canal de armado | Sticks |
+| --- | --- | --- |
+| Subís la llave y se cumplen todas las condiciones | Alto a los 0,3 segundos | Centrados |
+| El dron informa que armó | Alto | Libres, con Angle y Horizon |
+| Bajás la llave | Bajo en el paquete siguiente | Libres. Gas al mínimo desde ese mismo paquete, hasta que la app baja el suyo |
+| Falla una condición, o se mueve un stick antes de que el dron informe que armó | Bajo en el paquete siguiente | Libres, gas al mínimo |
+| El dron no informa que armó en 2 segundos | Bajo en el paquete siguiente | Libres, gas al mínimo |
+| El dron se desarma solo | Bajo en el paquete siguiente | Libres, gas al mínimo |
+
+Después de un rechazo la sesión sigue, y tenés que bajar la llave para que el dron pueda volver a armar. Cada armado necesita todas las condiciones. Con el dron armado, una señal débil, una batería baja, informes atrasados o una pausa de la app de menos de 0,28 segundos no lo desarman.
+
+### Estados de `BENCH65`
 
 | Estado | Radio de la placa | Empieza con |
 | --- | --- | --- |
@@ -178,6 +243,8 @@ La ESP8266 termina la sesión si un comando pide armar.
 | Terminada | Apagada. La ESP32-C3 manda antes sticks centrados durante 0,24 segundos | `BEND` |
 
 ### Qué termina una sesión
+
+Los dos tipos de sesión terminan de la misma manera.
 
 | Quién | Motivo |
 | --- | --- |
@@ -193,7 +260,7 @@ La ESP8266 termina la sesión si un comando pide armar.
 
 ### Comandos
 
-115200 baudios, un comando por línea. Cada comando espera su respuesta. El primero va centrado y llega dentro de los 0,28 segundos posteriores a `BENCH65 READY 2`.
+115200 baudios, un comando por línea. Cada comando espera su respuesta. El primero llega dentro de los 0,28 segundos posteriores a `BENCH65 READY 2` o `DRIVE65 READY 1`. En `BENCH65` va centrado.
 
 ```text
 app    BENCH65
@@ -204,25 +271,42 @@ app    STOP
 placa  BEND 960 12 0 60 51
 ```
 
+```text
+app    DRIVE65 1700
+placa  DRIVE65 READY 1
+app    B2 00001 1500 1500 1500 1000 0 0
+placa  BA2 1 0 0 0 link 0
+app    B2 00151 1500 1500 1500 1000 0 1
+placa  BA2 151 1 1 0 ready 0
+app    B2 00180 1620 1480 1500 1350 0 1
+placa  BA2 180 1 1 1 armed 1160
+app    B2 00181 1620 1480 1500 1350 0 0
+placa  BA2 181 1 0 0 disarm 0
+```
+
 | Línea | Campos |
 | --- | --- |
 | `BENCH65` | Inicia una sesión. `ERR bench` sin perfil de enlace |
-| `B2` | Número, alabeo, cabeceo, giro, gas, Horizon, armado. El número sube de a uno, de `00001` a `99999` |
-| `BA2` | Número, enlazado, pulsando, armando, motivo, milisegundos de pulsación |
+| `DRIVE65` | Inicia una sesión. El gas máximo, de `1100` a `2000`. `ERR bench` sin perfil de enlace o con otro número |
+| `B2` | Número, alabeo, cabeceo, giro, gas, Horizon, armado. El número sube de a uno, de `00001` a `99999`. En `DRIVE65` sigue `00001` |
+| `BA2` | Número, enlazado, pidiendo armar, canal de armado alto, motivo, milisegundos desde el pedido |
 | `STOP` | Termina la sesión |
 | `BEND` | Paquetes enviados, paquetes de sincronía, paquetes perdidos, ventanas de escucha, respuestas válidas |
 
 | Motivo en `BA2` | Qué falta para armar |
 | --- | --- |
-| `ready` | Nada |
+| `ready` | Nada. Con el canal de armado alto, el informe de que el dron armó |
+| `armed` | Nada. El dron informa que armó y los sticks están libres. Solo en `DRIVE65` |
 | `link` | Respuestas recientes del dron vinculado y 60 % de calidad |
-| `disarm` | Un informe de desarmado del dron |
-| `settle` | El reposo después del último intento |
-| `center` | Sticks en reposo |
+| `disarm` | Un informe de desarmado del dron. Durante un pedido de `DRIVE65`, el dron se desarmó solo |
+| `settle` | El reposo después del último intento. Solo en `BENCH65` |
+| `center` | Sticks en reposo, y Angle |
 | `mode` | Modo Angle, desarmado y listo |
 | `power` | Dos lecturas válidas de batería |
-| `slow` | Soltar el botón, después de una pausa de 0,19 segundos entre comandos |
-| `limit` | Soltar el botón, después de 2 segundos |
+| `slow` | Soltar el botón o bajar la llave, después de una pausa de 0,19 segundos entre comandos. En `DRIVE65`, solo antes de que suba el canal de armado |
+| `limit` | Soltar el botón, después de 2 segundos. En `DRIVE65`, bajar la llave, porque el dron no informó que armó |
+
+Un stick de `DRIVE65` llega a la controladora de vuelo como desde un transmisor ExpressLRS: 1000, 1500 y 2000 µs son 191, 992 y 1792 en CRSF.
 
 ### Telemetría
 
@@ -241,4 +325,4 @@ La placa escucha en uno de cada 16 turnos de paquete y manda cada respuesta vál
 
 ### Pruebas
 
-`./radio/test.sh --fast` ejecuta en una computadora las reglas de los dos firmwares y los comandos del navegador. `./android/build.sh` ejecuta la sesión de la app contra una placa y un dron simulados.
+`./radio/test.sh --fast` ejecuta en una computadora las reglas de los dos firmwares, los comandos del navegador y sesiones completas con una placa y un dron simulados. Las sesiones de `DRIVE65` decodifican cada paquete y cubren el armado, el vuelo, cada rechazo y cada final, también con el 10 y el 20 % de los paquetes perdidos y con pausas de la app. `./android/build.sh` ejecuta la sesión de la app contra una placa y un dron simulados.
