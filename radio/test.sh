@@ -29,6 +29,8 @@ for name in lora_send control_command bench_session drive_session drive_random; 
     "${CC:-cc}" "${common[@]}" "tests/firmware/$name.c" "${radio[@]}" -o "$tmp/$name"
     "$tmp/$name"
 done
+"${CC:-cc}" "${common[@]}" -Itests/firmware/esp_idf tests/firmware/usb_ready.c -o "$tmp/usb_ready"
+"$tmp/usb_ready"
 "${CC:-cc}" "${common[@]}" tests/drive_page.c "${radio[@]}" -o "$tmp/drive_page"
 node tests/drive_page.mjs "$tmp/drive_page"
 if [[ ${1:-} != --fast ]]; then
