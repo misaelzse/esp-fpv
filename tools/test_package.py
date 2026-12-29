@@ -1,5 +1,6 @@
 """No USB or built APK needed. Run with python3 -B tools/test_package.py."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -55,7 +56,8 @@ class BundleChecks(unittest.TestCase):
         names=set(package.sources())
         required={'web/display.css','web/display.mjs','web/display-media.mjs','web/display-link.mjs',
                   'web/tests/display-modes.cjs','web/tests/display-media.test.mjs',
-                  'web/tests/display-screens.cjs','docs/c5-lcd.md',
+                  'web/tests/display-screens.cjs','docs/c5-lcd.md','docs/media/lcd147-menu.png',
+                  'video/firmware/tests/lcd_options.c','docs/lcd147/measurements.json',
                   'tools/lcd-art.mjs','video/firmware/lcd/assemble.sh','video/firmware/lcd/target.py',
                   'video/firmware/lcd/partitions.csv','video/firmware/lcd/sdkconfig.defaults',
                   'video/firmware/lcd/CMakeLists.txt','video/firmware/lcd/main/CMakeLists.txt',
@@ -76,6 +78,23 @@ class BundleChecks(unittest.TestCase):
                 image=source[f'docs/media/lcd147-{name}-{lang}.png']
                 self.assertTrue(image.startswith(b'\x89PNG\r\n\x1a\n'))
                 self.assertNotEqual(image,source[f"docs/media/lcd147-{name}-{'es' if lang=='en' else 'en'}.png"])
+
+    def test_lcd_row_counts_in_the_package_match_the_bench_table(self):
+        source=package.sources()
+        data=json.loads(source['docs/lcd147/measurements.json'])
+        guide=source['video/firmware/lcd/USB.md'].decode()
+        versions=('tint','v1','mix')
+        for version in versions:
+            self.assertEqual([r['scene'] for r in data[version]],['fit','drift','night','text','wide','fit'])
+        for runs in zip(*(data[v] for v in versions),strict=True):
+            cells=[]
+            for r in runs:
+                self.assertEqual(r['rows_needed'],172*r['target'])
+                loss=100*r['lost']/r['rows_needed']
+                self.assertEqual(round(loss,4),r['lost_pct'])
+                self.assertEqual(round(1000*r['ok']/r['ms'],3),r['fps'])
+                cells.append(f"{loss:.3f}%")
+            self.assertIn('| '+' | '.join(cells)+' |',guide)
 
     def test_guides_in_the_package_link_only_to_files_in_the_package(self):
         names=set(package.sources())

@@ -4,9 +4,9 @@
 
 ## English
 
-These screenshots show the ESP-FPV web viewer using a simulated USB port. The signal, picture, counters and recording names are examples. The [bench measurements](../video/firmware/lcd/USB.md#measurements--mediciones) come from separate tests.
+These screenshots show the ESP-FPV web viewer using a simulated USB port. The signal, picture, counters and recording names are examples. The [bench measurements](../video/firmware/lcd/USB.md#row-loss--pérdida-de-filas) come from separate tests.
 
-[Connect](#connect) · [Control](#receiver-settings) · [Scan](#scan) · [Video](#video-test) · [Diagnostics](#diagnostics) · [Record](#record) · [Files](#files) · [BOOT](#boot-button) · [microSD](#card-setup)
+[Connect](#connect) · [Control](#receiver-settings) · [Scan](#scan) · [Video](#video-test) · [Diagnostics](#diagnostics) · [Record](#record) · [Files](#files) · [BOOT](#boot-button) · [LCD menu](#lcd-menu) · [microSD](#card-setup)
 
 ### Connect
 
@@ -60,6 +60,24 @@ With USB power alone, use single taps, double taps and holds. Open **Using BOOT 
 
 ![BOOT shortcuts for scanning, manual tuning, the menu and recording](media/lcd147-boot-en.png)
 
+#### LCD menu
+
+Double-tap BOOT to open the menu. Tap to advance, hold to select, or double-tap to return. The yellow row shows the current option. The firmware renders these nine screens in order, from left to right.
+
+![The nine settings as drawn by the C5 firmware](media/lcd147-menu.png)
+
+| LCD label | Hold BOOT to |
+| --- | --- |
+| Canal | Enter manual tuning. Tap to step one channel or double-tap to step one band. |
+| Buscar | Start scanning the 48 channels. |
+| Vista | Switch between 4:3 and wide. |
+| Color | Switch between color and grayscale. |
+| Búsqueda auto. | Enable or disable automatic scanning. |
+| Barra de señal | Show or hide the side indicators. |
+| Guardar | Save preferences to the microSD. |
+| Preparar SD | Open the erase warning. A tap cancels. |
+| Volver | Return to the receiver. |
+
 ### Card setup
 
 **Formatting erases the card.** Back up the contents first. Stop scanning and recording, close the menu, and turn off the video source. **Review card** starts the confirmation process for a compatible card. The example stops before confirmation.
@@ -68,9 +86,9 @@ With USB power alone, use single taps, double taps and holds. Open **Using BOOT 
 
 ## Español
 
-Estas capturas muestran el visor web de ESP-FPV con un puerto USB simulado. La señal, la imagen, los contadores y los nombres de las grabaciones son de ejemplo. Las [mediciones de banco](../video/firmware/lcd/USB.md#measurements--mediciones) se hicieron por separado.
+Estas capturas muestran el visor web de ESP-FPV con un puerto USB simulado. La señal, la imagen, los contadores y los nombres de las grabaciones son de ejemplo. Las [mediciones de banco](../video/firmware/lcd/USB.md#row-loss--pérdida-de-filas) se hicieron por separado.
 
-[Conectar](#conectar) · [Control](#ajustes-del-receptor) · [Buscar](#buscar) · [Video](#prueba-de-video) · [Diagnóstico](#diagnóstico) · [Grabar](#grabar) · [Archivos](#archivos) · [BOOT](#botón-boot) · [microSD](#preparar-la-tarjeta)
+[Conectar](#conectar) · [Control](#ajustes-del-receptor) · [Buscar](#buscar) · [Video](#prueba-de-video) · [Diagnóstico](#diagnóstico) · [Grabar](#grabar) · [Archivos](#archivos) · [BOOT](#botón-boot) · [Menú de la placa](#menú-de-la-placa) · [microSD](#preparar-la-tarjeta)
 
 ### Conectar
 
@@ -124,6 +142,24 @@ Con alimentación USB podés usar un toque, dos toques o una pulsación larga. D
 
 ![Atajos de BOOT para buscar, sintonizar, abrir el menú y grabar](media/lcd147-boot-es.png)
 
+#### Menú de la placa
+
+Tocá BOOT dos veces para abrir el menú. Un toque avanza, una pulsación larga elige y dos toques vuelven al video. La franja amarilla marca la opción actual. Estas son las nueve pantallas que dibuja el firmware, en orden de izquierda a derecha.
+
+![Las nueve opciones del menú dibujadas por el firmware de la C5](media/lcd147-menu.png)
+
+| Opción | Qué hace al mantener BOOT |
+| --- | --- |
+| Canal | Entra en sintonía manual. Un toque cambia de canal y dos de banda. |
+| Buscar | Inicia el barrido de 48 canales. |
+| Vista | Cambia entre 4:3 y Ancho. |
+| Color | Cambia entre color y escala de grises. |
+| Búsqueda auto. | Activa o desactiva la búsqueda automática. |
+| Barra de señal | Muestra u oculta los indicadores laterales. |
+| Guardar | Guarda los ajustes en la microSD. |
+| Preparar SD | Abre el aviso de borrado. Un toque cancela. |
+| Volver | Vuelve al receptor. |
+
 ### Preparar la tarjeta
 
 **Formatear borra toda la tarjeta.** Hacé una copia antes. Frená la búsqueda y la grabación, cerrá el menú y apagá la fuente de video. **Revisar tarjeta** inicia la confirmación para tarjetas compatibles. La captura llega hasta el aviso previo.
@@ -138,4 +174,16 @@ Con Playwright y Chromium instalados, ejecutá el comando desde la raíz del rep
 
 ```sh
 node web/tests/display-screens.cjs
+```
+
+The menu preview uses the firmware's [drawing code](../video/firmware/lcd/main/drawing.c). Build it locally with a C11 compiler and ImageMagick. The example values stay on the computer.
+
+La vista del menú usa el [código de dibujo de la placa](../video/firmware/lcd/main/drawing.c). Podés generarla con un compilador de C11 e ImageMagick. Los valores de ejemplo quedan en la computadora.
+
+```sh
+mkdir -p build/lcd147
+d=video/firmware
+cc -std=c11 -I"$d/lcd/main" "$d/tests/lcd_options.c" "$d/lcd/main/drawing.c" -o build/lcd147/options
+build/lcd147/options >build/lcd147/options.ppm
+magick build/lcd147/options.ppm -strip build/lcd147/lcd147-menu.png
 ```

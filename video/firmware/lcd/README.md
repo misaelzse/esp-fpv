@@ -73,7 +73,7 @@ Stop recording and wait for **Guardado** before changing modes. Leave the C5 pow
 
 The [native USB Serial/JTAG controller](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-guides/usb-serial-jtag-console.html) has a fixed function. Files transfers recordings over serial. To mount the card as a disk, turn the board off and use a card reader. See the [USB protocol and test notes](USB.md).
 
-[All 10 screens and settings](../../../docs/c5-lcd.md#english) · [Test pattern from a physical C5](../../../docs/media/lcd147-modes.png)
+[All 10 screens and settings](../../../docs/c5-lcd.md#english) · [Nine LCD menu options](../../../docs/c5-lcd.md#lcd-menu) · [Test pattern from a physical C5](../../../docs/media/lcd147-modes.png)
 
 [![Example of the viewer with a simulated port and picture diagnostics open](../../../docs/media/lcd147-diagnostics-en.png)](../../../docs/c5-lcd.md#diagnostics)
 
@@ -152,7 +152,7 @@ Para cambiar de modo mientras grabás, primero detené la grabación y esperá *
 
 El [USB Serial/JTAG nativo](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-guides/usb-serial-jtag-console.html) tiene funciones fijas. Archivos copia las grabaciones por serie. Si necesitás ver la tarjeta como disco, apagá la placa y usá un lector de microSD. Consultá el [protocolo USB y las pruebas](USB.md#español).
 
-[Las 10 capturas y sus opciones](../../../docs/c5-lcd.md#español) · [Carta de prueba de una C5 física](../../../docs/media/lcd147-modes.png)
+[Las 10 capturas y sus opciones](../../../docs/c5-lcd.md#español) · [Las nueve opciones del menú](../../../docs/c5-lcd.md#menú-de-la-placa) · [Carta de prueba de una C5 física](../../../docs/media/lcd147-modes.png)
 
 [![Ejemplo del visor con un puerto simulado y el diagnóstico de imagen abierto](../../../docs/media/lcd147-diagnostics-es.png)](../../../docs/c5-lcd.md#diagnóstico)
 
@@ -205,8 +205,8 @@ Mediciones de una placa. La carta se inyecta después de demodular. El tiempo US
 | Automatic close on end of pattern / Cierre al terminar la carta | 193 frames / cuadros · 10.578 s · 18.25 fps |
 | Earlier NTSC reception, B1 / Recepción NTSC anterior, B1 | 888 frames / cuadros · 31.3 s · 28.3 fps |
 
-The last row predates the revised field handling. A new RF trial is needed to assess horizontal lines with that change. The final card trial used synthetic video. PAL passed simulated line tests. The 60 MHz display clock is a configuration target, with 40 MHz fallback if the source cannot be enabled. Card transactions keep their own clock. Recheck the driver callbacks when changing ESP-IDF. The preview above comes from `tests/display.c`. Run `node tools/lcd-art.mjs` with librsvg and ImageMagick to regenerate the labels and logo only when editing them.
+The last row predates the revised field handling. In a later visual check on B1, the observer reported an improved picture with no visible streaks. See the [separate row-loss tests](USB.md#row-loss--pérdida-de-filas). The final card trial used synthetic video. PAL passed simulated line tests. The 60 MHz display clock is a configuration target, with 40 MHz fallback if the source cannot be enabled. Card transactions keep their own clock. Recheck the driver callbacks when changing ESP-IDF. The preview above comes from `tests/display.c`. Run `node tools/lcd-art.mjs` with librsvg and ImageMagick to regenerate the labels and logo only when editing them.
 
-La última fila corresponde al firmware anterior a la corrección de campos. Falta otra prueba por radio para evaluar las franjas horizontales con ese cambio. La última grabación usó video sintético. PAL pasó las pruebas de líneas simuladas. La pantalla apunta a 60 MHz y usa 40 MHz si falla la activación de esa fuente. La tarjeta mantiene su reloj propio. Si cambiás de ESP-IDF, revisá las funciones del controlador SPI. La vista previa se genera con `tests/display.c`. Para modificar rótulos o logo regenerá los recursos con `node tools/lcd-art.mjs`, librsvg e ImageMagick.
+La última fila corresponde al firmware anterior a la corrección de campos. En una prueba visual posterior en B1 se observó una mejora y no se vieron rayitas. Consultá las [pruebas de pérdida de filas](USB.md#row-loss--pérdida-de-filas) que se hicieron por separado. La última grabación usó video sintético. PAL pasó las pruebas de líneas simuladas. La pantalla apunta a 60 MHz y usa 40 MHz si falla la activación de esa fuente. La tarjeta mantiene su reloj propio. Si cambiás de ESP-IDF, revisá las funciones del controlador SPI. La vista previa se genera con `tests/display.c`. Para modificar rótulos o logo regenerá los recursos con `node tools/lcd-art.mjs`, librsvg e ImageMagick.
 
 [Board / Placa](https://docs.waveshare.com/ESP32-C5-LCD-1.47/Resources-And-Documents) · [SD example / Ejemplo SD](https://github.com/waveshareteam/esp32-c5-lcd-1.47/tree/main/examples/esp-idf/05_sdcard_rw) · [ST7789V3 timing / Temporización](https://files.waveshare.com/wiki/common/ST7789V3_V0.1.pdf#page=38)

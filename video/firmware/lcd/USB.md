@@ -39,7 +39,7 @@ Cada línea `LCD_DATA` lleva hasta 512 bytes. Los cuatro números se escriben co
 
 ## Local 4:3 color / Color local en 4:3
 
-Receiver `6770e4d` · Waveshare C5 LCD 1.47 · 2026-12-29
+Waveshare C5 LCD 1.47 · [LCD firmware 5.0.0-lcd1](image/SHA256SUMS) · 2026-12-29
 
 For direct viewing, select **Control**, **4:3** and **Color**. The LCD smooths the two color components over a 3 × 3 neighborhood of color cells within the same field. It keeps the original brightness samples for text and thin lines. A missing color burst stays uncolored. Wide, gray, the test card, USB Video and recording bypass this filter. Comparing Control with Video changes both the color filter and the thin-stroke processing.
 
@@ -68,6 +68,31 @@ The start-up test uses the saved B1 profile. A separate USB test used a local br
 
 La prueba de arranque usa el perfil guardado B1. La prueba USB usó un puente local entre Chromium y la placa real. La copia lee una carta de prueba grabada antes. Se puede repetir sin formatear ni iniciar otra grabación. El video analógico en vivo se comprobó a la vista en la pantalla. Esta página no tiene mediciones de alcance ni de sensibilidad.
 
+## Row loss / Pérdida de filas
+
+**Why the shipped version stayed.** Three instrumented versions ran the same generated NTSC lines in RAM on one C5, paced by the board's DMA. The shipped processing path lost the fewest rows in every pass. In the first 4:3 pass it lost 301 of 56,416 expected rows at 29.968 fps. Rebuilt rows can count toward a completed frame, so frame rate alone can hide missing detail.
+
+**Por qué conservamos esta versión.** Probamos tres versiones instrumentadas con las mismas líneas NTSC generadas en RAM en una C5, al ritmo del DMA de la placa. La versión elegida perdió menos filas en las seis pasadas. En la primera prueba en 4:3 faltaron 301 de las 56.416 filas esperadas a 29,968 fps. Un cuadro completo puede contener filas reconstruidas. Por eso, mirar solo los cuadros por segundo puede ocultar pérdidas de detalle.
+
+| Input / Entrada | Shipped / Publicada (`tint`) | Trial 1 / Prueba 1 (`v1`) | Trial 2 / Prueba 2 (`mix`) |
+| --- | ---: | ---: | ---: |
+| 4:3 | 0.534% | 5.127% | 3.821% |
+| Drift / Deriva | 0.549% | 15.236% | 3.721% |
+| Dark / Oscura | 0.657% | 9.308% | 4.867% |
+| Stripes / Franjas · 145 IRE | 0.517% | 24.675% | 23.771% |
+| Wide / Ancho | 1.301% | 32.680% | 31.678% |
+| 4:3 repeat / Repetición | 0.708% | 6.171% | 5.535% |
+
+[18 sets of counters / 18 series de contadores](../../../docs/lcd147/measurements.json) · [Picture diagnostics](../../../docs/c5-lcd.md#diagnostics) · [Diagnóstico de imagen](../../../docs/c5-lcd.md#diagnóstico)
+
+Each 12-second pass excludes the first partial interval. The percentages use totals over the remaining 8 or 9 complete intervals, before interpolation, calculated as `100 × lost / (172 × target)`. No SPI errors or overruns appeared in these intervals. The bench test covers processing and display timing. It excludes RF lock, USB video and recording. Separately, the observer saw a clearer picture without visible streaks during a short B1 check in 4:3. That observation does not establish performance under other signal conditions.
+
+Cada pasada duró 12 segundos. Se descartó el primer intervalo parcial y se sumaron los 8 o 9 intervalos completos restantes. Los porcentajes se calculan antes de interpolar mediante `100 × lost / (172 × target)`. En esos intervalos no se registraron errores SPI ni desbordes. La prueba cubre el procesamiento y los tiempos de pantalla. Quedan fuera el sincronismo por radio, el video USB y la grabación. En otra prueba visual breve en B1 y 4:3 se vio la imagen más clara y sin rayitas. Falta comprobar cómo se ve con otras condiciones de señal.
+
+**Scan recovery.** If a candidate such as E7 arrives without the intermediate USB messages, the viewer clears the previous channel's signal bar and waits for fresh video lock before enabling Record. The [simulated port test](../../../web/tests/display.cjs) also covers the return to B1.
+
+**Al terminar una búsqueda.** Si llega un candidato como E7 sin avisos USB intermedios, el visor borra la barra del canal anterior y espera una nueva confirmación de video antes de habilitar Grabar. La [prueba con puerto simulado](../../../web/tests/display.cjs) también cubre el regreso a B1.
+
 ## Measurements / Mediciones
 
 Waveshare C5 LCD 1.47 · ESP-IDF `25fe69f9` · 2026-12-29 · receiver `27fa8ed`
@@ -85,7 +110,7 @@ Waveshare C5 LCD 1.47 · ESP-IDF `25fe69f9` · 2026-12-29 · receiver `27fa8ed`
 
 **Test limits.** The test card runs after demodulation. The two LCD runs cover about 10.8 s each, with zero SPI errors. The USB run is separate. Chromium used a local serial test adapter with real board data. The download used a previously recorded test pattern. The timing numbers describe this bench only. They do not measure radio latency or confirm the appearance of live RF video.
 
-**Límites de la prueba.** La carta se genera después de demodular. Las dos mediciones de la pantalla duraron unos 10,8 s cada una, con cero errores SPI. La prueba USB fue independiente. Chromium usó un adaptador serie local de prueba con datos de la C5 física. La descarga usó una carta grabada previamente. Los tiempos corresponden a este banco. Falta evaluar la latencia por radio y las rayitas en la imagen real.
+**Límites de la prueba.** La carta se genera después de demodular. Las dos mediciones de la pantalla duraron unos 10,8 s cada una, con cero errores SPI. La prueba USB fue independiente. Chromium usó un adaptador serie local de prueba con datos de la C5 física. La descarga usó una carta grabada previamente. Los tiempos corresponden a este banco. Estos tiempos no miden la latencia por radio ni la apariencia de la imagen real.
 
 The receiver now samples the same field grid on every capture, blends neighboring horizontal samples in 4:3 and interpolates short gaps within one field. A separate probe for thin white strokes runs only on direct NTSC 4:3. Wide, PAL, USB and recording skip that probe. Compare on the same channel in Control first, then Video. A phone camera filming the panel introduces a second refresh cycle.
 

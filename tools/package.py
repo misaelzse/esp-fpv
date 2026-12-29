@@ -90,7 +90,7 @@ def sources():
     # Only build inputs and checked-in examples. Do not traverse arbitrary build,
     # reference, project history, signing, cache or captured-data directories.
     include = [
-        *LEGAL,'README.md','.gitignore','docs/*.md','tools/fetch_references.sh','tools/references.txt',
+        *LEGAL,'README.md','.gitignore','docs/*.md','docs/lcd147/measurements.json','tools/fetch_references.sh','tools/references.txt',
         'tools/package.py','tools/test_package.py','android/.gitignore','android/build.sh',
         'android/gradlew','android/gradlew.bat','android/gradle.properties','android/*.gradle',
         'android/gradle/wrapper/gradle-wrapper.jar','android/gradle/wrapper/gradle-wrapper.properties',
