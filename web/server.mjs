@@ -3,10 +3,10 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 
-const types = {jpg: 'image/jpeg', html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', stream: 'application/octet-stream'};
+const types = {html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8', js: 'text/javascript; charset=utf-8', stream: 'application/octet-stream'};
 const files = new Set(['index.html', 'viewer.css', 'app.mjs', 'stream.mjs', 'usb.mjs', 'capture.mjs', 'sample.stream', 'capturadora.html', 'camera.mjs', 'monitor.mjs', 'tuner.mjs', 'channel-ui.mjs', 'look.mjs', 'objects.mjs', 'objects.stream', 'coco.worker.js',
   'radio/panel.mjs','radio/layout.mjs','radio/sticks.mjs','radio/link.mjs','radio/protocol.mjs','radio/profile.mjs',
-  'radio/transmitter.mjs','radio/bench.mjs','radio/literadio-3.jpg','radio/flight.css']);
+  'radio/transmitter.mjs','radio/bench.mjs','radio/flight.css']);
 
 export function server() {
   return createServer(async (req, res) => {

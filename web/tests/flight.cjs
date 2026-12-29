@@ -53,13 +53,24 @@ async function exercise(engine,base) {
     assert.deepEqual(await log(),[]);
     assert.equal(await page.evaluate(()=>fixture.calls.length),0);
     await fit(390,844,'before');
+    const marks=page.locator('#flightPhoto [visibility="visible"]');
+    assert.equal(await marks.count(),0);
     await ui('Connect').click();
     await wait(()=>document.querySelector('#flightMode').textContent==='ANGL*');
     assert.match(await state(),/en línea/);
     assert.deepEqual(await log(),['\nID?\n','ELRSUID?\n','WATCH 600\n']);
     assert.equal(await ui('Power').textContent(),'3,89 V');
     assert.match(await ui('Switches').textContent(),/1503/);
-    assert.ok(await page.locator('#flightPhoto img').evaluate(img=>img.complete&&img.naturalWidth>300));
+    assert.equal(await marks.count(),6);
+    // The C6 fixture reports Mode 2, with throttle low and roll to the right.
+    const positions=await marks.evaluateAll(els=>els.map(el=>{
+      const {e,f}=el.transform.baseVal.getItem(0).matrix;
+      return [el.id||el.dataset.toggle,e,f];
+    }));
+    assert.deepEqual(positions,[
+      ['rcLeft',-3.90625,40],['rcRight',12.5,10.9375],
+      ['SA',0,11],['SB',0,0],['SC',0,-11],['SD',0,11],
+    ]);
     await fit(390,844,'monitor');
     await fit(360,640,'compact');
     await fit(320,568,'tiny');
@@ -77,6 +88,7 @@ async function exercise(engine,base) {
     assert.match(await state(),/Buscando/);
     await ui('Stop').click();
     await ui('Connect').waitFor();
+    assert.equal(await marks.count(),0);
     assert.equal((await log()).at(-1),'\n');
     for (const board of ['c6','c3']) {
       await set({kind:board,paired:false,answer:true});

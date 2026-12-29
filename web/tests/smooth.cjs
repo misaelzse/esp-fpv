@@ -153,8 +153,6 @@ async function run(engine){
       reducedMotion:'reduce',viewport:{width:390,height:844},locale:'es-AR',deviceScaleFactor:1});
     await context.route('**/*',async route=>{
       const url=new URL(route.request().url()), key=url.pathname.slice(1)||'index.html';
-      if(url.origin===origin&&key==='radio/literadio-3.jpg')
-        return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'});
       if(url.origin===origin&&key==='sample.stream')
         return route.fulfill({contentType:'application/octet-stream',body:frame(crc16,160,120,0)});
       if(url.origin!==origin||!(/^(radio\/)?[a-z-]+\.(css|mjs)$/.test(key)||key==='index.html')){

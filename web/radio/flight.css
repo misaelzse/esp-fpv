@@ -56,12 +56,8 @@ body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadg
 #flightSave {background:var(--control); color:var(--on-control); min-height:48px; font-weight:650}
 #flightData {display:grid; gap:14px; margin-bottom:15px}
 #flightReceiver,#flightReadings {min-width:0}
-#flightPhoto {width:100%; aspect-ratio:1.73; position:relative; overflow:hidden; border-radius:14px; background:white}
-#flightPhoto img {position:absolute; width:110%; height:auto; left:-5%; top:-49.4%; user-select:none}
-#flightPhoto i {
-  position:absolute; width:5%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%;
-  border:2px solid white; background:#fcad30; box-shadow:0 0 0 5px #e69a294a; pointer-events:none;
-}
+#flightPhoto {width:100%; aspect-ratio:520/300; user-select:none; pointer-events:none}
+#flightPhoto svg {display:block; width:100%; height:100%; fill:none; stroke:none}
 #flightSwitches,#flightChannels,#flightMeters {display:grid; gap:7px; grid-template-columns:repeat(4,minmax(0,1fr))}
 #flightSwitches {margin-bottom:9px; text-align:center}
 #flightSwitches div {background:#17212c; border-radius:12px; padding:6px 0; font-size:14px}

@@ -28,8 +28,7 @@ for (const [page,entry,styles] of [['index.html','app.mjs',['viewer.css','radio/
     .replace(/  <link rel="stylesheet" href="[^"]+">\s*/g,'')
     .replace(/<link rel="stylesheet" href="[^"]+">\s*/g,'')
     .replace(/<script src="[^"]+" type="module"><\/script>/,()=>'<style>'+css+'</style>');
-  const radio = await readFile(new URL('radio/literadio-3.jpg',root));
-  let sample = '<template id="packedRadio">'+radio.toString('base64')+'</template>';
+  let sample = '';
   if (page === 'index.html') {
     const data = await readFile(new URL('sample.stream',root));
     sample += '<template id="packedSample">'+data.toString('base64')+'</template>';

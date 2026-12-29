@@ -1,4 +1,51 @@
 // Static trusted markup. Board messages are always written with textContent.
+// Stick and switch positions share the drawing's coordinate system at any panel size.
+export function radioDrawing() {
+  const stick=(id,x)=>`
+    <g transform="translate(${x} 155)">
+      <circle r="78" fill="#9aa6b0"/>
+      <circle r="74" fill="#293547" stroke="#fff" stroke-width="2"/>
+      <circle r="68" fill="#101b29" stroke="#708094" stroke-width="4" stroke-dasharray="1.5 7.4"/>
+      <rect x="-57" y="-57" width="114" height="114" rx="18" fill="url(#rcCup)" stroke="#526174" stroke-width="2"/>
+      <path d="M-50 0H50M0-50V50" stroke="#65788a" stroke-width="1.5"/>
+      <path d="M-36 -4v8M-18 -4v8M18 -4v8M36 -4v8M-4 -36h8M-4 -18h8M-4 18h8M-4 36h8" stroke="#91a3b6" stroke-width="2"/>
+      <g id="${id}" visibility="hidden">
+        <circle r="21" fill="#ffb138" fill-opacity=".2"/>
+        <circle r="15" fill="#091623" stroke="#ffb33d" stroke-width="3"/>
+        <circle r="9" fill="#ffc45a" stroke="#fff" stroke-width="2"/>
+      </g>
+    </g>`;
+  const toggle=(name,x)=>`
+    <g transform="translate(${x} 50)">
+      <text y="-27" text-anchor="middle" font-size="22" font-weight="700" fill="#dee7f2">${name}</text>
+      <rect x="-16" y="-21" width="32" height="44" rx="13" fill="#a5b5c2"/>
+      <rect x="-10" y="-18" width="20" height="38" rx="10" fill="#162332"/>
+      <rect data-toggle="${name}" x="-12" y="-5" width="24" height="12" rx="5"
+        fill="#ffc45a" stroke="#553619" stroke-width="1.5" visibility="hidden"/>
+    </g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" fill="none"
+    stroke-linejoin="round" stroke-linecap="round" font-family="sans-serif" aria-hidden="true">
+    <defs>
+      <linearGradient id="rcBody" x2="0" y2="1">
+        <stop stop-color="#f6f9fd"/><stop offset=".6" stop-color="#dce4eb"/><stop offset="1" stop-color="#aebbc7"/>
+      </linearGradient>
+      <radialGradient id="rcCup">
+        <stop stop-color="#293a4d"/><stop offset="1" stop-color="#101925"/>
+      </radialGradient>
+    </defs>
+    <path fill="#3d4b5b" d="M48 140Q12 166 13 249Q12 291 47 296H80L116 231H404L440 296H473Q508 291 507 249Q508 166 472 140Z"/>
+    <path fill="url(#rcBody)" stroke="#d8e1eb" stroke-width="2"
+      d="M87 58H184L215 70H305L336 58H433Q473 58 485 119L503 237Q508 290 462 290Q437 290 415 265L390 239H130L105 265Q83 290 58 290Q12 290 17 237L35 119Q47 58 87 58Z"/>
+    <path d="M251 69V24Q260 16 269 24V69" fill="#98a7b4"/>
+    <path d="M219 90H301L291 111H229Z" fill="#9aa9b8"/>
+    <circle cx="260" cy="152" r="24" fill="#101b29" stroke="#9aa9b8" stroke-width="3"/>
+    <path d="M260 139v12m-8-8a12 12 0 1 0 16 0" stroke="#becbd8" stroke-width="4"/>
+    <path d="M242 201h36m-32 8h28m-23 8h18" stroke="#8594a2" stroke-width="4"/>
+    ${stick('rcLeft',130)}${stick('rcRight',390)}
+    ${toggle('SA',90)}${toggle('SB',181)}${toggle('SC',339)}${toggle('SD',430)}
+  </svg>`;
+}
+
 export function layout() {
   const icon = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 6-2-3m10 3 2-3M7 6h10q3 0 4 4l1 8q0 4-3 3l-4-4H9l-4 4q-3 1-3-3l1-8q1-4 4-4Z"/><circle cx="8" cy="12" r="1.8"/><circle cx="16" cy="12" r="1.8"/></svg>';
   function trigger(id, target) {
@@ -35,7 +82,7 @@ export function layout() {
     <div id="flightData">
       <div id="flightReceiver">
         <div id="flightSwitches"></div>
-        <div id="flightPhoto"><img alt="BETAFPV LiteRadio 3" draggable="false"><i id="rcLeft" hidden></i><i id="rcRight" hidden></i></div>
+        <div id="flightPhoto">${radioDrawing()}</div>
         <div id="flightChannels"></div>
       </div>
       <div id="flightReadings">
@@ -74,9 +121,6 @@ export function layout() {
       <button class="action" id="flightStop" hidden></button>
     </div>`;
   screen.append(panel);
-  const image=panel.querySelector('img');
-  const packed=document.getElementById('packedRadio');
-  image.src=packed ? 'data:image/jpeg;base64,'+packed.content.textContent : 'radio/literadio-3.jpg';
   const switches=panel.querySelector('#flightSwitches');
   for (const name of ['SA','SB','SC','SD']) {
     const block=document.createElement('div');
@@ -106,7 +150,8 @@ export function receiverView(panel) {
     ({flag:el.querySelector('i'),value:el.querySelector('small')}));
   const channels=Array.from(panel.querySelectorAll('#flightChannels div'),el =>
     ({bar:el.querySelector('b'),value:el.querySelector('output')}));
-  const marks=[panel.querySelector('#rcLeft'),panel.querySelector('#rcRight')];
+  const toggles=panel.querySelectorAll('[data-toggle]');
+  const sticks=[[panel.querySelector('#rcLeft'),3,2],[panel.querySelector('#rcRight'),0,1]];
   const plot=panel.querySelector('#flightHistory'), ctx=plot.getContext('2d');
   let last;
   return function paint(values, history, now) {
@@ -115,18 +160,22 @@ export function receiverView(panel) {
       switches.forEach(({flag,value},i) => {
         const v=values?.[4+i];
         value.textContent=v ? v+' µs' : '—';
-        flag.textContent=!v ? '—' : v < 1244 ? '↓' : v > 1756 ? '↑' : '●';
+        const position=v < 1244 ? 1 : v > 1756 ? -1 : 0;
+        flag.textContent=!v ? '—' : position===1 ? '↓' : position===-1 ? '↑' : '●';
+        toggles[i].setAttribute('visibility',v ? 'visible' : 'hidden');
+        if (v) toggles[i].setAttribute('transform','translate(0 '+position*11+')');
       });
       channels.forEach(({bar,value},i) => {
         const v=values?.[i];
         value.textContent=v ? v+' µs' : '—';
         bar.style.width=(v ? norm(v)*100 : 0)+'%';
       });
-      for (const [dot,cx,x,y] of [[marks[0],27.1,3,2],[marks[1],72.75,0,1]]) {
-        dot.hidden=!values;
-        if (!values) continue;
-        dot.style.left=cx+(norm(values[x])-.5)*14+'%';
-        dot.style.top=38-(norm(values[y])-.5)*23.5+'%';
+      for (const [dot,x,y] of sticks) {
+        const hasAxes=values?.[x] && values[y];
+        dot.setAttribute('visibility',hasAxes ? 'visible' : 'hidden');
+        if (!hasAxes) continue;
+        const dx=(norm(values[x])-.5)*80, dy=(.5-norm(values[y]))*80;
+        dot.setAttribute('transform','translate('+dx+' '+dy+')');
       }
     }
     const {width:w,height:h}=plot;

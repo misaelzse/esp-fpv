@@ -506,8 +506,6 @@ async function exercise(engine,kind,seconds){
       reducedMotion:'reduce',viewport:{width:390,height:844},locale:'es-AR',deviceScaleFactor:1});
     await context.route('**/*',async route=>{
       const url=new URL(route.request().url()), key=url.pathname.slice(1)||'index.html';
-      if(url.origin===origin&&key==='radio/literadio-3.jpg')
-        return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'});
       if(url.origin!==origin||!(/^(radio\/)?[a-z-]+\.(css|mjs)$/.test(key)||key==='index.html')){
         issues.push('Blocked non-fixture '+key);return route.abort();
       }
