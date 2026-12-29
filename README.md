@@ -1,4 +1,7 @@
-# esp-fpv
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/wordmark-dark.svg">
+  <img src="docs/media/wordmark.svg" alt="esp-fpv" width="364">
+</picture>
 
 **An early experiment towards flying a drone with ESP boards, from the web browser and native apps, over a USB or OTG cable.**
 
@@ -161,7 +164,7 @@ Improve row coverage, bring color to Android, share the picture with an iPhone a
 
 [GPL-3.0](LICENSE) applies to the project. The [notices](NOTICE) and [component licenses](docs/sources.md) list separate terms, including the transmit sequence.
 
-[USB packet format](docs/usb-video.md)
+[USB packet format](docs/usb-video.md) · [Rebuild the artwork](tools/draw-mark.mjs)
 
 ---
 
@@ -315,4 +318,4 @@ Mejorar la cantidad de filas recibidas, llevar el color a Android, compartir la 
 
 El proyecto usa [GPL-3.0](LICENSE). Los [avisos](NOTICE) y las [licencias de los componentes](docs/sources.md#español) detallan las condiciones particulares, incluidas las de la secuencia de transmisión.
 
-[Formato de los paquetes USB](docs/usb-video.md#español)
+[Formato de los paquetes USB](docs/usb-video.md#español) · [Regenerar los gráficos](tools/draw-mark.mjs)
