@@ -112,7 +112,7 @@ stream.push(bytes);                                    // Uint8Array, in pieces 
 
 ### Whole signal lines
 
-With `r`, `q` or `w` the board sends lines of the received signal instead of rows, for a decoder on the computer. They hold brightness at the full rate, the color carrier and the burst. The board starts in rows. In the [desktop viewer](../web/README.md#whole-signal-lines) use **Image → USB video** to request signal lines. Select rows to return.
+With `r`, `q` or `w` the board sends lines of the received signal instead of rows, for a decoder on the computer. These packets include the color burst. For each transmitted line, `r` and `q` carry 464 phase values derived from 2,320 samples. Only `w` carries all 2,720 I/Q samples of a selected line. The USB link cannot carry every line at 40 million samples per second. The viewer combines lines acquired at different times. The board starts in rows. In the [desktop viewer](../web/README.md#whole-signal-lines) use **Image → USB video** to request signal lines. Select rows to return.
 
 | Key | A line carries | Bytes, typical | Lines per second |
 | --- | --- | ---: | ---: |
@@ -279,7 +279,7 @@ stream.push(bytes);                                    // Uint8Array, en partes 
 
 ### Líneas completas de la señal
 
-Con `r`, `q` o `w` la placa manda líneas de la señal recibida en vez de filas, para un decodificador en la computadora. Traen el brillo a la velocidad completa, la portadora de color y la ráfaga. La placa arranca en filas. En el [visor de escritorio](../web/README.md#líneas-completas-de-la-señal) elegí **Imagen → Video por USB** para pedir líneas de señal. Para volver elegí filas.
+Con `r`, `q` o `w` la placa manda líneas de la señal recibida en vez de filas, para un decodificador en la computadora. Los paquetes incluyen la ráfaga de referencia del color. Por cada línea transmitida, `r` y `q` entregan 464 valores de fase calculados a partir de 2.320 muestras. Solo `w` entrega las 2.720 muestras I/Q de una línea seleccionada. La conexión USB no alcanza para enviar todas las líneas a 40 millones de muestras por segundo. El visor reúne líneas recibidas en distintos momentos. La placa arranca en filas. En el [visor de escritorio](../web/README.md#líneas-completas-de-la-señal) elegí **Imagen → Video por USB** para pedir líneas de señal. Para volver elegí filas.
 
 | Tecla | Una línea lleva | Bytes, típico | Líneas por segundo |
 | --- | --- | ---: | ---: |
