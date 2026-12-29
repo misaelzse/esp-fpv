@@ -58,7 +58,7 @@ bool tx_slot(unsigned n, int64_t now, bench_slot_t *out) {
     else {
         const bench_controls_t c = bench.request;
         const uint16_t sticks[4] = {c.roll-988, c.pitch-988, c.throttle == 1000 ? 0 : c.throttle-988, c.yaw-988};
-        elrs_bench_sticks(model, (uint8_t)n, sticks, false, c.horizon, bench.tlm.confirm, packet);
+        elrs_bench_sticks(model, (uint8_t)n, sticks, false, c.mode, bench.tlm.confirm, packet);
         if (packet[6] & 0x80) { bench_cancel(&bench); return false; }
     }
     static const uint8_t prefix[21] = {[14]=8, 16, 64, 64, 65, 1, 1};

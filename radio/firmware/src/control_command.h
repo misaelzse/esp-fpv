@@ -1,6 +1,7 @@
 /* The USB commands of the control board. Included by receiver.c after elrs_receiver.h.
  *
  *   CONTROLS?    CONTROLS 1, which tells an app that this is the control board
+ *   MODES?       MODES 3, the positions of the mode switch: 0 Angle, 1 Horizon, 2 Air
  *   CONTROLREAD  report the sticks of the radio with the stored link for up to 180 seconds (elrs_receiver.h)
  *   BENCH65      a control session with the stored link (bench_radio.h) that arms while a button is held, for 2 seconds
  *   DRIVE65 1700 the same with an arm switch, free sticks while armed, and this highest throttle, 1100 to 2000
@@ -37,6 +38,7 @@ static const char *control_drive(const char *line) {
 static bool control_command(const char *line) {
     const char *answer;
     if (!strcmp(line, "CONTROLS?")) answer = burst_serial_port() == BURST_SERIAL_USB ? "CONTROLS 1\n" : "ERR usb\n";
+    else if (!strcmp(line, "MODES?")) answer = "MODES 3\n";
     else if (!strcmp(line, "CONTROLREAD")) answer = control_read();
     else if (!strcmp(line, "BENCH65")) answer = control_session(0);
     else if (!strncmp(line, "DRIVE65", 7)) answer = control_drive(line);

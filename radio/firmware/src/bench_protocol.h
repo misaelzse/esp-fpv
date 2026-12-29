@@ -16,10 +16,11 @@
 
 typedef struct {
     uint16_t roll, pitch, yaw, throttle;
-    bool horizon, arm;
+    elrs_mode_t mode;
+    bool arm;
 } bench_controls_t;
 
-static const bench_controls_t bench_idle = {1500, 1500, 1500, 1000, false, false};
+static const bench_controls_t bench_idle = {1500, 1500, 1500, 1000, ELRS_ANGLE, false};
 
 typedef struct {
     bench_telemetry_t tlm;
@@ -34,9 +35,10 @@ typedef struct {
     bool throttle_cut;
 } bench_state_t;
 
-static bool bench_centered(bench_controls_t c) {
-    return c.roll == 1500 && c.pitch == 1500 && c.yaw == 1500 && c.throttle == 1000 && !c.horizon;
+static bool bench_at_rest(bench_controls_t c) {
+    return c.roll == 1500 && c.pitch == 1500 && c.yaw == 1500 && c.throttle == 1000;
 }
+static bool bench_centered(bench_controls_t c) { return bench_at_rest(c) && c.mode == ELRS_ANGLE; }
 
 static bool bench_live(const bench_telemetry_t *t, int64_t now) {
     return t->model_match && t->links >= 2 && t->lq > 0 && t->link_at > 0 && now >= t->link_at &&
@@ -44,8 +46,19 @@ static bool bench_live(const bench_telemetry_t *t, int64_t now) {
            now >= t->response_at && now - t->response_at < BENCH_RESPONSE_US;
 }
 
-/* One set of checks serves both the radio and the human-readable hint. */
-static const char *bench_gate(const bench_state_t *b, int64_t now) {
+/* Whether the drone flies, or would fly, in a mode of the switch and reports it with this mark: * ready, ! blocked, none armed. */
+static bool bench_mode_is(const char *mode, const char *mark) {
+    static const char *const names[] = {"ANGL", "HOR", "ACRO", "AIR"};
+    for (unsigned i = 0; i < sizeof(names) / sizeof(*names); i++) {
+        const size_t length = strlen(names[i]);
+        if (!strncmp(mode, names[i], length) && !strcmp(mode + length, mark)) return true;
+    }
+    return false;
+}
+
+/* One set of checks serves both the radio and the human-readable hint. `mode_ok` is what a session thinks of the mode that
+ * the drone reports. */
+static const char *bench_gate_for(const bench_state_t *b, int64_t now, bool mode_ok) {
     const bench_telemetry_t *t = &b->tlm;
     if (b->stopped || !bench_live(t, now)) return "link";
     if (b->refused) return b->refused;
@@ -53,15 +66,17 @@ static const char *bench_gate(const bench_state_t *b, int64_t now) {
     if (t->lq < 60) return "link";
     if (now < b->cooldown_until) return "settle";
     if (!b->neutral_since || now - b->neutral_since < 300000) return "center";
-    /* Once the FC reports armed, any reversal ends this press. */
-    const bool mode_ok = (!b->arm_confirmed && !strcmp(t->mode, "ANGL*")) ||
-                         (b->armed_request && !strcmp(t->mode, "ANGL"));
     if (!mode_ok || !t->mode_at || now < t->mode_at || now - t->mode_at >= BENCH_MODE_US ||
         (t->disable_flags && t->status_at >= t->mode_at))
         return "mode";
     if (t->batteries < 2 || !t->power_profile || t->battery_at <= 0 || now < t->battery_at ||
         now - t->battery_at >= BENCH_BATTERY_US) return "power";
     return NULL;
+}
+static const char *bench_gate(const bench_state_t *b, int64_t now) {
+    /* Once the FC reports armed, any reversal ends this press. */
+    return bench_gate_for(b, now, (!b->arm_confirmed && !strcmp(b->tlm.mode, "ANGL*")) ||
+                                  (b->armed_request && !strcmp(b->tlm.mode, "ANGL")));
 }
 
 static inline bool bench_ready(const bench_state_t *b, int64_t now) {
@@ -72,12 +87,12 @@ static inline bool bench_ready(const bench_state_t *b, int64_t now) {
  * A recent blocked report can prompt a diagnostic if power is already known. */
 static bool bench_query(bench_state_t *b, int64_t now) {
     bench_telemetry_t *t = &b->tlm;
-    if (b->stopped || b->holding || !bench_centered(b->request) ||
+    if (b->stopped || b->holding || !bench_at_rest(b->request) ||
         !bench_live(t, now) || t->links < 4 || now < t->query_after) return false;
     if (t->request_waiting || t->request_final) return true;
     const bool recent_power = t->battery_at > 0 && now - t->battery_at <= 1500000;
     t->query_status = recent_power && t->mode_at > 0 && now - t->mode_at < BENCH_MODE_US &&
-                      !strcmp(t->mode, "ANGL!") && (!t->status_at || now - t->status_at >= 1500000);
+                      bench_mode_is(t->mode, "!") && (!t->status_at || now - t->status_at >= 1500000);
     return t->query_status || !recent_power || t->from_msp;
 }
 
@@ -130,7 +145,7 @@ static bool bench_input(bench_state_t *b, unsigned seq, bench_controls_t c, int6
     if (b->stopped || now < b->last_usb || now - b->last_usb >= BENCH_USB_US ||
         seq != b->sequence+1 || seq > 99999 ||
         c.roll < 1300 || c.roll > 1700 || c.pitch < 1300 || c.pitch > 1700 ||
-        c.yaw < 1300 || c.yaw > 1700 || c.throttle < 1000 || c.throttle > 1193 ||
+        c.yaw < 1300 || c.yaw > 1700 || c.throttle < 1000 || c.throttle > 1193 || c.mode == ELRS_AIR ||
         (!bench_centered(c) && (!bench_live(&b->tlm, now) || seq == 1 || b->holding || b->refused ||
                                 b->await_disarm_since || now < b->cooldown_until)) ||
         (c.arm && (seq == 1 || !bench_centered(c) || !bench_live(&b->tlm, now)))) {
@@ -172,14 +187,14 @@ static bool bench_digits(const char **line, unsigned count, unsigned *value) {
     return true;
 }
 
-/* B2 00001 1500 1500 1500 1000 0 0. Only canonical, complete lines. */
+/* B2 00001 1500 1500 1500 1000 0 0: number, roll, pitch, yaw, throttle, mode, arm. Only canonical, complete lines. */
 static bool bench_parse(const char *line, unsigned *seq, bench_controls_t *c) {
     static const uint8_t digits[] = {5,4,4,4,4,1,1};
     unsigned v[7];
     if (*line++ != 'B' || *line++ != '2') return false;
     for (unsigned i = 0; i < 7; i++)
         if (*line++ != ' ' || !bench_digits(&line, digits[i], &v[i])) return false;
-    if (*line || v[5] > 1 || v[6] > 1) return false;
+    if (*line || v[5] > ELRS_AIR || v[6] > 1) return false;
     *seq = v[0];
     *c = (bench_controls_t){v[1],v[2],v[3],v[4],v[5],v[6]};
     return true;
@@ -206,5 +221,5 @@ static inline void bench_ack(const bench_state_t *b, int64_t now, char line[64])
 static inline void bench_sticks(const bench_state_t *b, const uint8_t uid[4], uint8_t counter, uint8_t data[LORA_BYTES]) {
     const bench_controls_t c = b->request;
     const uint16_t sticks[4] = {c.roll - 988, c.pitch - 988, c.throttle == 1000 ? 0 : c.throttle - 988, c.yaw - 988};
-    elrs_bench_sticks(uid, counter, sticks, b->armed_request, c.horizon, b->tlm.confirm, data);
+    elrs_bench_sticks(uid, counter, sticks, b->armed_request, c.mode, b->tlm.confirm, data);
 }

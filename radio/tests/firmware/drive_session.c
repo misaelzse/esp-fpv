@@ -63,7 +63,7 @@ static bench_controls_t flying(int64_t us) {
     const double t = (double)us / 1e6;
     return (bench_controls_t){(uint16_t)lrint(1500 + 500 * sin(3 * t)), (uint16_t)lrint(1500 + 500 * cos(5 * t)),
                               (uint16_t)lrint(1500 - 500 * sin(7 * t)), (uint16_t)lrint(1400 - 400 * cos(2 * t)),
-                              fmod(t, 4) > 2, true};
+                              (elrs_mode_t)fmod(t, 3), true};
 }
 static int64_t release_time(void) {
     const int64_t us = now_us() + script.fly_us, visits = (us - packets[0].start_us) / (SYNC_SLOTS * SLOT_US);
@@ -108,7 +108,7 @@ static int write_command(char *line, size_t size) {
     assert(given < LONGEST);
     commands[given].at_us = now_us();
     commands[given++].controls = c;
-    return snprintf(line, size, "B2 %05u %u %u %u %u %u %u", ++app.number, c.roll, c.pitch, c.yaw, c.throttle, c.horizon,
+    return snprintf(line, size, "B2 %05u %u %u %u %u %u %u", ++app.number, c.roll, c.pitch, c.yaw, c.throttle, c.mode,
                     c.arm) > 0;
 }
 static bool is_silent(void) { return app.armed_us && (now_us() - app.armed_us) % 2000000 >= 2000000 - script.silent_us; }
@@ -242,7 +242,8 @@ static void two_flights(void) {
     run_session();
     assert(app.flights == 2 && !app.refusals && drone.arm_count == 2 && !drone.armed);
     assert(arm_high_us() > 6000000 && arm_high_us() < 10000000);
-    assert(strstr(output, "BF ANGL\n") && strstr(output, "BF HOR\n") && strstr(output, "BF ANGL*\n"));
+    assert(strstr(output, "BF ANGL\n") && strstr(output, "BF HOR\n") && strstr(output, "BF AIR\n") &&
+           strstr(output, "BF ANGL*\n"));
     assert(still_sending_us() <= SLOT_US);
 }
 /* The switch goes low before a slot that is due for a sync packet, or for a question to a drone without news of its battery. */

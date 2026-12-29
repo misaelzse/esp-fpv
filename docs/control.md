@@ -42,7 +42,7 @@ The board applies these limits by itself, whatever the app sends.
 | Longest silence of the app | 0.28 seconds, then the session ends | 0.28 seconds, then the session ends |
 | Request before arming | 0.7 seconds of press | 0.3 seconds with the switch on, without a pause of 0.19 seconds in the commands |
 | Time armed | 2 seconds per press | Until the switch goes off |
-| Sticks while arming | Centered, throttle at minimum | Centered, throttle at minimum, in Angle, until the drone reports armed |
+| Sticks while arming | Centered, throttle at minimum, in Angle | Centered, throttle at minimum, in any mode, until the drone reports armed |
 | Longest wait for a drone that reports armed | The 2 seconds of the press | 2 seconds |
 | Rest after arming | 0.6 seconds and a disarmed report of the drone | A disarmed report of the drone, 0.3 seconds or more after the switch goes off |
 | Lost link | 0.35 seconds without a reply, or 1.66 seconds without a link report | 1 second without a reply |
@@ -53,7 +53,7 @@ A link report with 0 % of quality or of another model is a lost link too.
 The ESP32-C3 asks the drone to arm only if all of this is true:
 
 - Link quality of 60 % or better, a reply in the last 0.35 seconds and a link report in the last 1.66 seconds.
-- Betaflight reports Angle mode, disarmed and ready, in the last 1.6 seconds, and no reason against arming.
+- Betaflight reports disarmed and ready in the last 1.6 seconds, and no reason against arming. The mode is Angle in `BENCH65`, and Angle, Horizon, Acro or Air in `DRIVE65`.
 - Two battery readings in a row, at most 2.4 seconds apart, show one cell from 3.5 to 4.4 V or a drone without battery on USB power.
 - The sticks have been at rest for 0.3 seconds.
 
@@ -65,7 +65,7 @@ The ESP8266 ends the session if a command asks to arm.
 | --- | --- | --- |
 | The session starts | Low | Free. Throttle at minimum until the drone reports disarmed |
 | Switch on, every condition met | High after 0.3 seconds | Centered |
-| The drone reports armed | High | Free, with Angle and Horizon |
+| The drone reports armed | High | Free, in every mode |
 | Switch off | Low in the next packet | Free. Throttle at minimum from the same packet on, until the app lowers its own and the drone reports disarmed |
 | A condition fails, or a stick moves before the drone reports armed | Low in the next packet | As with the switch off |
 | The drone does not report armed in 2 seconds | Low in the next packet | As with the switch off |
@@ -132,7 +132,7 @@ board  BA2 181 1 0 0 disarm 0
 | --- | --- |
 | `BENCH65` | Starts a session. `ERR bench` without a link profile |
 | `DRIVE65` | Starts a session. The highest throttle, `1100` to `2000`. `ERR bench` without a link profile or with another number |
-| `B2` | Number, roll, pitch, yaw, throttle, Horizon, arm. The number goes up by one from `00001` to `99999`. In `DRIVE65`, `00001` follows |
+| `B2` | Number, roll, pitch, yaw, throttle, mode, arm. The mode is `0` for Angle, `1` for Horizon and, in `DRIVE65`, `2` for Air: AUX2 low, middle or high. Another value ends the session. The number goes up by one from `00001` to `99999`. In `DRIVE65`, `00001` follows |
 | `BA2` | Number, linked, asking to arm, arm channel high, reason, milliseconds since the request |
 | `STOP` | Ends the session |
 | `BEND` | Packets sent, sync packets, missed packets, listening windows, valid replies |
@@ -144,8 +144,8 @@ board  BA2 181 1 0 0 disarm 0
 | `link` | Fresh replies of the paired drone and 60 % of quality |
 | `disarm` | A disarmed report of the drone. With the switch on in `DRIVE65`, the drone disarmed by itself |
 | `settle` | The rest after the last attempt. Only in `BENCH65` |
-| `center` | Sticks at rest, and Angle |
-| `mode` | Angle mode, disarmed and ready |
+| `center` | Sticks at rest. In `BENCH65`, Angle too |
+| `mode` | A report of the drone, disarmed and ready. In `BENCH65`, in Angle mode |
 | `power` | Two valid battery readings |
 | `slow` | Release of the button after a pause of 0.19 seconds between commands. Only in `BENCH65` |
 | `limit` | Release of the button after 2 seconds. In `DRIVE65`, of the switch, because the drone did not report armed |
@@ -206,7 +206,7 @@ La placa aplica estos límites por sí misma, mande lo que mande la app.
 | Silencio máximo de la app | 0,28 segundos, después termina la sesión | 0,28 segundos, después termina la sesión |
 | Pedido antes de armar | 0,7 segundos de pulsación | 0,3 segundos con la llave arriba, sin una pausa de 0,19 segundos en los comandos |
 | Tiempo armado | 2 segundos por pulsación | Hasta que bajás la llave |
-| Sticks al armar | Centrados, gas al mínimo | Centrados, gas al mínimo, en Angle, hasta que el dron informa que armó |
+| Sticks al armar | Centrados, gas al mínimo, en Angle | Centrados, gas al mínimo, en cualquier modo, hasta que el dron informa que armó |
 | Espera máxima del informe de armado | Los 2 segundos de la pulsación | 2 segundos |
 | Reposo después de armar | 0,6 segundos y un informe de desarmado del dron | Un informe de desarmado del dron, 0,3 segundos o más después de bajar la llave |
 | Enlace perdido | 0,35 segundos sin respuestas, o 1,66 segundos sin un informe de enlace | 1 segundo sin respuestas |
@@ -217,7 +217,7 @@ Un informe de enlace con 0 % de calidad o de otro modelo también es un enlace p
 La ESP32-C3 le pide al dron que arme solo si se cumple todo esto:
 
 - Calidad de enlace de 60 % o más, una respuesta en los últimos 0,35 segundos y un informe de enlace en los últimos 1,66 segundos.
-- Betaflight informa modo Angle, desarmado y listo, en los últimos 1,6 segundos, y ningún motivo para no armar.
+- Betaflight informa desarmado y listo en los últimos 1,6 segundos, y ningún motivo para no armar. El modo es Angle en `BENCH65`, y Angle, Horizon, Acro o Air en `DRIVE65`.
 - Dos lecturas de batería seguidas, separadas por 2,4 segundos como máximo, muestran una celda de 3,5 a 4,4 V o un dron sin batería alimentado por USB.
 - Los sticks llevan 0,3 segundos en reposo.
 
@@ -229,7 +229,7 @@ La ESP8266 termina la sesión si un comando pide armar.
 | --- | --- | --- |
 | Empieza la sesión | Bajo | Libres. Gas al mínimo hasta que el dron informa que está desarmado |
 | Subís la llave y se cumplen todas las condiciones | Alto a los 0,3 segundos | Centrados |
-| El dron informa que armó | Alto | Libres, con Angle y Horizon |
+| El dron informa que armó | Alto | Libres, en todos los modos |
 | Bajás la llave | Bajo en el paquete siguiente | Libres. Gas al mínimo desde ese mismo paquete, hasta que la app baja el suyo y el dron informa que está desarmado |
 | Falla una condición, o se mueve un stick antes de que el dron informe que armó | Bajo en el paquete siguiente | Como al bajar la llave |
 | El dron no informa que armó en 2 segundos | Bajo en el paquete siguiente | Como al bajar la llave |
@@ -296,7 +296,7 @@ placa  BA2 181 1 0 0 disarm 0
 | --- | --- |
 | `BENCH65` | Inicia una sesión. `ERR bench` sin perfil de enlace |
 | `DRIVE65` | Inicia una sesión. El gas máximo, de `1100` a `2000`. `ERR bench` sin perfil de enlace o con otro número |
-| `B2` | Número, alabeo, cabeceo, giro, gas, Horizon, armado. El número sube de a uno, de `00001` a `99999`. En `DRIVE65` sigue `00001` |
+| `B2` | Número, alabeo, cabeceo, giro, gas, modo, armado. El modo es `0` para Angle, `1` para Horizon y, en `DRIVE65`, `2` para Air: AUX2 bajo, medio o alto. Otro valor termina la sesión. El número sube de a uno, de `00001` a `99999`. En `DRIVE65` sigue `00001` |
 | `BA2` | Número, enlazado, pidiendo armar, canal de armado alto, motivo, milisegundos desde el pedido |
 | `STOP` | Termina la sesión |
 | `BEND` | Paquetes enviados, paquetes de sincronía, paquetes perdidos, ventanas de escucha, respuestas válidas |
@@ -308,8 +308,8 @@ placa  BA2 181 1 0 0 disarm 0
 | `link` | Respuestas recientes del dron vinculado y 60 % de calidad |
 | `disarm` | Un informe de desarmado del dron. Con la llave arriba en `DRIVE65`, el dron se desarmó solo |
 | `settle` | El reposo después del último intento. Solo en `BENCH65` |
-| `center` | Sticks en reposo, y Angle |
-| `mode` | Modo Angle, desarmado y listo |
+| `center` | Sticks en reposo. En `BENCH65`, también Angle |
+| `mode` | Un informe del dron, desarmado y listo. En `BENCH65`, en modo Angle |
 | `power` | Dos lecturas válidas de batería |
 | `slow` | Soltar el botón, después de una pausa de 0,19 segundos entre comandos. Solo en `BENCH65` |
 | `limit` | Soltar el botón, después de 2 segundos. En `DRIVE65`, bajar la llave, porque el dron no informó que armó |

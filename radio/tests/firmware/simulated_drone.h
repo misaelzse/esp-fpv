@@ -41,8 +41,8 @@ static void drone_begin(void) {
 static const char *drone_mode(void) {
     static char mode[8];
     if (drone.failsafe) return "!FS!";
-    const bool horizon = drone.channels[5] > 1300;
-    strcpy(mode, !horizon ? "ANGL" : drone.horizon_unmapped ? "AIR" : "HOR");
+    const uint16_t aux2 = drone.channels[5];
+    strcpy(mode, aux2 < 1300 ? "ANGL" : aux2 < 1700 && !drone.horizon_unmapped ? "HOR" : "AIR");
     if (!drone.armed) strcat(mode, drone.arming_refused ? "!" : "*");
     return mode;
 }

@@ -40,7 +40,7 @@ static bool transmits(const char *line) {
 }
 static void no_other_line_transmits(void) {
     static const char *const others[] = {
-        "", "BENCH65 ", " BENCH65", "bench65", "BENCH6", "BENCH650", "BENCH65 1", "BENCH65\r", "STOP", "CONTROLS?", "CONTROLREAD",
+        "", "BENCH65 ", " BENCH65", "bench65", "BENCH6", "BENCH650", "BENCH65 1", "BENCH65\r", "STOP", "CONTROLS?", "MODES?", "CONTROLREAD",
         "B2 00001 1500 1500 1500 1000 0 0", "B2 00001 1500 1500 1500 1000 0 1", "ELRSTX", "ELRSTX 1", "ELRSTXFIXED 1",
         "ELRSTXTONE 1", "ELRSDEMO 1", "LORAHOPTX", "LORAHOPTX 1", "LORAHOPRX", " DRIVE65 1700", "drive65 1700", "DRIVE6 1700",
     };
@@ -63,6 +63,11 @@ static void drive_needs_a_limit(void) {
     for (unsigned i = 0; i < sizeof(wrong) / sizeof(*wrong); i++) assert(!transmits(wrong[i]) && !strcmp(output, "ERR bench\n"));
 }
 
+static void questions_are_answered(void) {
+    assert(!transmits("CONTROLS?") && !strcmp(output, "CONTROLS 1\n"));
+    assert(!transmits("MODES?") && !strcmp(output, "MODES 3\n"));
+}
+
 /* `ready` is how the board begins a session after `line`. */
 static void a_session_needs_a_link_controls_and_usb(const char *line, const char *ready) {
     assert(transmits(line) && !strncmp(output, ready, strlen(ready)));
@@ -79,6 +84,7 @@ int main(void) {
     host_sends = host;
     packet_begins = packet;
     link_stored = gives_controls = true;
+    questions_are_answered();
     no_other_line_transmits();
     assert(listened == 1);
     drive_needs_a_limit();

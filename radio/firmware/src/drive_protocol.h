@@ -41,19 +41,20 @@ static bool drive_linked(const bench_state_t *b, int64_t now) {
 /* What the last reports of the drone change. */
 static void drive_hear(bench_state_t *b, int64_t now) {
     if (bench_live(&b->tlm, now)) b->had_link = true;
-    if (b->armed_request && !strcmp(b->tlm.mode, "ANGL")) b->arm_confirmed = true;
+    if (b->armed_request && bench_mode_is(b->tlm.mode, "")) b->arm_confirmed = true;
     if (b->tlm.mode_at - b->await_disarm_since >= DRIVE_REPORT_US && drive_disarmed(&b->tlm)) b->await_disarm_since = 0;
 }
 
-/* What stands against asking to arm, or against staying armed. Low battery, a weak link or late reports do not disarm. */
+/* What stands against asking to arm, or against staying armed. The switch arms in every mode, and the mode may change.
+ * Low battery, a weak link or late reports do not disarm. */
 static const char *drive_objection(const bench_state_t *b, int64_t now) {
     if (b->arm_confirmed) return drive_disarmed(&b->tlm) ? "disarm" : NULL;
     if (b->armed_request) {
         if (!b->neutral_since) return "center";
-        if (strcmp(b->tlm.mode, "ANGL*")) return "mode";
+        if (!bench_mode_is(b->tlm.mode, "*")) return "mode";
         return now - b->arm_since >= DRIVE_CONFIRM_US ? "limit" : NULL;
     }
-    return bench_gate(b, now);
+    return bench_gate_for(b, now, bench_mode_is(b->tlm.mode, "*"));
 }
 
 static void drive_lower(bench_state_t *b, int64_t now) {
@@ -114,7 +115,7 @@ static bool drive_input(bench_state_t *b, unsigned seq, bench_controls_t c, int6
         return false;
     }
     drive_hear(b, now);
-    if (!bench_centered(c)) b->neutral_since = 0;
+    if (!bench_at_rest(c)) b->neutral_since = 0;
     else if (!b->neutral_since) b->neutral_since = now;
     if (c.arm) drive_switch_high(b, now);
     else drive_switch_low(b, now, c.throttle);
@@ -141,5 +142,5 @@ static void drive_ack(const bench_state_t *b, int64_t now, char line[64]) {
 static void drive_sticks(const bench_state_t *b, const uint8_t uid[4], uint8_t counter, uint8_t data[LORA_BYTES]) {
     const bench_controls_t *c = &b->request;
     const uint16_t sticks[4] = {elrs_stick(c->roll), elrs_stick(c->pitch), elrs_stick(c->throttle), elrs_stick(c->yaw)};
-    elrs_drive_sticks(uid, counter, sticks, b->armed_request, c->horizon, b->tlm.confirm, data);
+    elrs_drive_sticks(uid, counter, sticks, b->armed_request, c->mode, b->tlm.confirm, data);
 }

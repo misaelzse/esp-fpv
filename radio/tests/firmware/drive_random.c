@@ -67,7 +67,7 @@ static void read_lines(void) {
         } else if (!strncmp(line, "BF ", 3) && seen.high && app.controls.arm) {
             const bool disarmed = strcspn(line, "*!?") < (size_t)(next - line);
             if (disarmed && seen.confirmed) seen.may_not_arm = true;
-            else if (!strncmp(line, "BF ANGL\n", 8)) seen.confirmed = true;
+            else if (!disarmed) seen.confirmed = true;
         }
     }
     seen.read = output_size;
@@ -76,7 +76,7 @@ static void read_lines(void) {
 
 static bench_controls_t moved_sticks(void) {
     return (bench_controls_t){(uint16_t)between(1000, 2000), (uint16_t)between(1000, 2000), (uint16_t)between(1000, 2000),
-                              (uint16_t)between(1000, LIMIT), chance(.3), false};
+                              (uint16_t)between(1000, LIMIT), (elrs_mode_t)between(0, 2), false};
 }
 /* Mostly what gets as far as a flight, so that there is something to go wrong. */
 static void choose_controls(void) {
@@ -99,7 +99,7 @@ static int write_command(char *line, size_t size) {
     seen.command_us = now;
     app.next_us = now + pause_us();
     app.number = app.number % 99999 + 1;
-    return snprintf(line, size, "B2 %05u %u %u %u %u %u %u", app.number, c.roll, c.pitch, c.yaw, c.throttle, c.horizon,
+    return snprintf(line, size, "B2 %05u %u %u %u %u %u %u", app.number, c.roll, c.pitch, c.yaw, c.throttle, c.mode,
                     c.arm) > 0;
 }
 /* The drone may miss everything from here on, and stay armed until the next session. */

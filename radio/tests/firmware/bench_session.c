@@ -49,7 +49,7 @@ static int host(char *line, size_t size) {
     }
     const bench_controls_t c = at_us >= script.controls_from_us ? script.controls : bench_idle;
     last_line_us = now_us();
-    snprintf(line, size, "B2 %05u %u %u %u %u %u %u", host_lines, c.roll, c.pitch, c.yaw, c.throttle, c.horizon,
+    snprintf(line, size, "B2 %05u %u %u %u %u %u %u", host_lines, c.roll, c.pitch, c.yaw, c.throttle, c.mode,
              at_us >= script.arm_from_us);
     return over && script.end == LONG_LINE ? -1 : 1; /* the start of a line that is too long can look right */
 }

@@ -37,7 +37,7 @@ if m['extra_esptool_args']['chip'] != 'esp32c3' or sorted(files) != [0,0x8000,0x
     raise SystemExit("Unexpected target or partition map")
 app=files[0x10000].read_bytes()
 if (len(app)>0x100000 or app[0]!=0xe9 or
-        not all(s in app for s in [b'CONTROLS 1', b'BENCH65 READY 2', b'DRIVE65 READY 1', b'ELRSUID SET']) or
+        not all(s in app for s in [b'CONTROLS 1', b'MODES 3', b'BENCH65 READY 2', b'DRIVE65 READY 1', b'ELRSUID SET']) or
         'C3_BENCH_PROFILE:BOOL=ON' not in (p/'CMakeCache.txt').read_text()):
     raise SystemExit("Unexpected bench profile")
 for offset,f in files.items():

@@ -39,7 +39,7 @@ static void wait_us(int64_t us) {
 static bool send(const char *line) { return drive_line(board, line, desk.now); }
 static const char *written(unsigned number, bench_controls_t c) {
     static char line[64];
-    snprintf(line, sizeof(line), "B2 %05u %04u %04u %04u %04u %u %u", number, c.roll, c.pitch, c.yaw, c.throttle, c.horizon,
+    snprintf(line, sizeof(line), "B2 %05u %04u %04u %04u %04u %u %u", number, c.roll, c.pitch, c.yaw, c.throttle, c.mode,
              c.arm);
     return line;
 }
@@ -144,11 +144,33 @@ static void the_switch_arms(void) {
     assert(answers("1 1 1 armed"));
 }
 
+/* As with a remote control, the position of the mode switch does not matter. */
+static void the_switch_arms_in_every_mode(void) {
+    static const struct { elrs_mode_t wanted; const char *ready, *armed; } modes[] = {
+        {ELRS_ANGLE, "ANGL*", "ANGL"}, {ELRS_HORIZON, "HOR*", "HOR"}, {ELRS_AIR, "AIR*", "AIR"}, {ELRS_AIR, "ACRO*", "ACRO"},
+    };
+    for (unsigned i = 0; i < sizeof(modes) / sizeof(*modes); i++) {
+        open_desk();
+        desk.app.mode = modes[i].wanted;
+        desk.mode = modes[i].ready;
+        command_after(COMMAND_US);
+        assert(answers("1 0 0 ready"));
+        raise_arm();
+        desk.mode = modes[i].armed;
+        command_after(COMMAND_US);
+        assert(answers("1 1 1 armed") && board->request.mode == modes[i].wanted);
+        desk.mode = modes[i].ready;
+        release();
+        commands(400000);
+        assert(answers("1 0 0 ready"));
+    }
+}
+
 /* Everything has to be right before the switch is moved. What is wrong refuses until the switch has been low. */
 static void link_too_weak(void) { board->tlm.lq = 59; }
 static void link_too_new(void) { board->tlm.links = 1; }
 static void drone_blocked(void) { desk.mode = "ANGL!"; }
-static void drone_in_horizon(void) { desk.mode = "HOR*"; }
+static void other_mode(void) { desk.mode = "ALTH*"; }
 static void drone_waits_for_gps(void) { desk.mode = "ANGL?"; }
 static void drone_armed_already(void) { desk.mode = "ANGL"; }
 static void mode_too_old(void) { desk.mode_silent = true; }
@@ -160,18 +182,16 @@ static void roll_moved(void) { desk.app.roll = 1501; }
 static void pitch_moved(void) { desk.app.pitch = 1499; }
 static void yaw_moved(void) { desk.app.yaw = 2000; }
 static void throttle_moved(void) { desk.app.throttle = 1001; }
-static void horizon_wanted(void) { desk.app.horizon = true; }
 
 static const struct {
     void (*spoil)(void);
     const char *reason;
 } spoils[] = {
     {link_too_weak, "link"},     {link_too_new, "link"},        {drone_blocked, "mode"},
-    {drone_in_horizon, "mode"},  {drone_waits_for_gps, "mode"}, {drone_armed_already, "mode"},
+    {other_mode, "mode"},        {drone_waits_for_gps, "mode"}, {drone_armed_already, "mode"},
     {mode_too_old, "mode"},      {reasons_reported, "mode"},    {battery_once, "power"},
     {battery_unknown, "power"},  {battery_too_old, "power"},    {roll_moved, "center"},
     {pitch_moved, "center"},     {yaw_moved, "center"},         {throttle_moved, "center"},
-    {horizon_wanted, "center"},
 };
 static void repair(void) {
     const bool arm = desk.app.arm;
@@ -228,8 +248,8 @@ static void the_switch_may_not_start_high(void) {
 
 /* Between the request and the report of an armed drone. */
 static void sticks_rest_until_the_drone_confirms(void) {
-    void (*const moves[])(void) = {roll_moved, pitch_moved, yaw_moved, throttle_moved, horizon_wanted};
-    for (unsigned i = 0; i < 5; i++) {
+    void (*const moves[])(void) = {roll_moved, pitch_moved, yaw_moved, throttle_moved};
+    for (unsigned i = 0; i < 4; i++) {
         open_desk();
         raise_arm();
         moves[i]();
@@ -250,7 +270,7 @@ static void a_drone_that_does_not_confirm_is_refused(void) {
     command_after(COMMAND_US);
     assert(refused("limit"));
 
-    static const char *const others[] = {"ANGL!", "ANGL?", "HOR", "AIR*", "ACRO"};
+    static const char *const others[] = {"ANGL!", "ANGL?", "HOR!", "AIR!", "ALTH", "WAIT", ""};
     for (unsigned i = 0; i < sizeof(others) / sizeof(*others); i++) {
         open_desk();
         raise_arm();
@@ -264,7 +284,7 @@ static void sticks_are_free_while_armed(void) {
     open_armed();
     static const char *const modes[] = {"ANGL", "HOR", "ACRO", "AIR", "ALTH", "ANGL"};
     for (unsigned i = 0; i < 600; i++) {
-        desk.app = (bench_controls_t){1000 + i % 1001, 2000 - i % 1001, 1000 + 7 * i % 1001, 1000 + 3 * i % 701, i / 100 % 2, true};
+        desk.app = (bench_controls_t){1000 + i % 1001, 2000 - i % 1001, 1000 + 7 * i % 1001, 1000 + 3 * i % 701, i / 100 % 3, true};
         desk.mode = modes[i / 100];
         command_after(COMMAND_US);
         assert(!memcmp(&board->request, &desk.app, sizeof(desk.app)) && answers("1 1 1 armed"));
@@ -309,12 +329,12 @@ static void a_pause_while_asking_begins_again(void) {
 /* Arm and throttle go low with the same command. Throttle stays there until the app has lowered its own. */
 static void the_switch_disarms(void) {
     open_armed();
-    desk.app = (bench_controls_t){1800, 1200, 1900, 1650, true, true};
+    desk.app = (bench_controls_t){1800, 1200, 1900, 1650, ELRS_HORIZON, true};
     desk.mode = "HOR";
     commands(400000);
     desk.app.arm = false;
     command_after(COMMAND_US);
-    assert(arm_is_low() && answers("1 0 0 disarm") && board->request.roll == 1800 && board->request.horizon);
+    assert(arm_is_low() && answers("1 0 0 disarm") && board->request.roll == 1800 && board->request.mode == ELRS_HORIZON);
     commands(400000); /* a drone that still reports armed */
     assert(arm_is_low() && answers("1 0 0 disarm"));
     desk.mode = "HOR*";
@@ -327,9 +347,6 @@ static void the_switch_disarms(void) {
     assert(board->request.throttle == 1400 && !board->armed_request);
     desk.app = bench_idle;
     commands(400000);
-    assert(answers("1 0 0 mode"));
-    desk.mode = "ANGL*";
-    command_after(COMMAND_US);
     raise_arm();
 }
 static void arming_again_needs_a_new_report(void) {
@@ -443,7 +460,7 @@ static void every_end_disarms(void) {
                                   failsafe,    stop_line,  number_again, number_left_out, number_one};
     for (unsigned i = 0; i < sizeof(ends) / sizeof(*ends); i++) {
         open_armed();
-        desk.app = (bench_controls_t){1900, 1100, 1700, 1600, false, true};
+        desk.app = (bench_controls_t){1900, 1100, 1700, 1600, ELRS_AIR, true};
         command_after(COMMAND_US);
         ends[i]();
         assert(board->stopped && arm_is_low() && bench_centered(board->request));
@@ -453,7 +470,7 @@ static void every_end_disarms(void) {
 static void wrong_lines_end(void) {
     static const char *const wrong[] = {
         "", "B2", "B2 %05u 1500 1500 1500 1000 1", "B2 %05u 1500 1500 1500 1000 0 1 ", "B2 %05u 1500 1500 1500 1000 0 2",
-        "B2 %05u 1500 1500 1500 1000 2 1", "B2 %05u 0999 1500 1500 1000 0 1", "B2 %05u 2001 1500 1500 1000 0 1",
+        "B2 %05u 1500 1500 1500 1000 3 1", "B2 %05u 0999 1500 1500 1000 0 1", "B2 %05u 2001 1500 1500 1000 0 1",
         "B2 %05u 1500 0999 1500 1000 0 1", "B2 %05u 1500 2001 1500 1000 0 1", "B2 %05u 1500 1500 0999 1000 0 1",
         "B2 %05u 1500 1500 2001 1000 0 1", "B2 %05u 1500 1500 1500 0999 0 1", "B2 %05u 1500 1500 1500 1701 0 1",
         "B2 %05u 1500 1500 1500 2000 0 1", "B2 %05u 1500 1500 1500 1000 0 0x", "b2 %05u 1500 1500 1500 1000 0 0",
@@ -504,7 +521,7 @@ static void sticks_have_the_whole_way(void) {
         const unsigned other = 3000 - us, wanted = fmap(us, 988, 2012, 172, 1811);
         uint8_t data[8];
         uint16_t heard[ELRS_CHANNELS] = {0};
-        b.request = (bench_controls_t){us, other, us, us, us & 1, true};
+        b.request = (bench_controls_t){us, other, us, us, us % 3, true};
         drive_sticks(&b, uid, (uint8_t)us, data);
         assert(elrs_check(data, uid, 4) == (int)(us % 4) + 1 && data[6] & 0x80);
         elrs_channels(data, (uint8_t)us, 16, false, heard);
@@ -524,6 +541,7 @@ static void sticks_have_the_whole_way(void) {
 int main(void) {
     limits_are_numbers();
     the_switch_arms();
+    the_switch_arms_in_every_mode();
     every_condition_counts();
     rest_takes_time();
     the_switch_may_not_start_high();
