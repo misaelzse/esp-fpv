@@ -208,24 +208,59 @@ function recoverWhite(ire, unit) {
   }
 }
 
+// On the far side of a white edge, test eight turns of the color carrier.
+// Require at least 12 IRE of carrier and half of the variation around the mean.
+function stableColor(ire, k, direction) {
+  const count = 2 * BOX, end = k + direction * (count - 1);
+  if (end < 38 || end > 453) return false;
+  let x = 0, y = 0, sum = 0, square = 0;
+  for (let i = 0; i < count; i++, k += direction) {
+    const v = ire[k];
+    if (v < -32 || v > 125) return false;
+    x += v * carrier.re[k];
+    y += v * carrier.im[k];
+    sum += v;
+    square += v * v;
+  }
+  const energy = 2 * (x * x + y * y);
+  return energy > 12 * 12 * count * count / 2 && energy > .5 * (count * square - sum * sum);
+}
+
+// Leave a margin for the filter response except toward sustained color.
+// Even there, keep a bright shoulder that was only partly sampled.
+const COLOR_MARGIN = 5;
+function muteStroke(line, start, end) {
+  const {ire, weight} = line;
+  let left = start - COLOR_MARGIN, right = end + COLOR_MARGIN;
+  if (stableColor(ire, left, -1)) left = start - Number(ire[start - 1] > 110);
+  if (stableColor(ire, right, 1)) right = end + Number(ire[end + 1] > 110);
+  weight[left - 2] = Math.min(weight[left - 2], .85);
+  weight[left - 1] = Math.min(weight[left - 1], .4);
+  for (let j = left; j <= right; j++) weight[j] = 0;
+  weight[right + 1] = .4;
+  weight[right + 2] = .85;
+}
+
 // A bright stroke can wrap below the sync tip. Compare one carrier turn apart
 // so a normal color crest by itself does not look like a sharp brightness step.
 function colorWeight(line, unit) {
   const {ire, weight} = line, peak = Math.min(150, 45 + unit / 2);
   weight.fill(1);
+  let start = -1, end = -1;
   for (let k = 38; k <= 453; k++) {
     const value = ire[k];
     if (value >= -60 && value < peak) {
       if (value <= 110 || k < 40 || k > 451) continue;
       if (value - Math.min(ire[k - 2], ire[k + 2]) < 95 || Math.max(ire[k - 1], ire[k + 1]) < 95) continue;
     }
-    // Cover the center of the filter response and fade over a turn on both sides.
-    weight[k - 7] = Math.min(weight[k - 7], .85);
-    weight[k - 6] = Math.min(weight[k - 6], .4);
-    for (let j = k - 5; j <= k + 5; j++) weight[j] = 0;
-    weight[k + 6] = .4;
-    weight[k + 7] = .85;
+    // Merge overlapping margins before testing the surface on each side.
+    if (k - end > 2 * COLOR_MARGIN) {
+      if (start >= 0) muteStroke(line, start, end);
+      start = k;
+    }
+    end = k;
   }
+  if (start >= 0) muteStroke(line, start, end);
 }
 
 export class LineDecoder {

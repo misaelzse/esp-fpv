@@ -267,6 +267,8 @@ test('either row can suppress false color on white strokes without changing brig
     assert.deepEqual(d.luma, original);
     assert.equal(magnitude(205), 0);
     assert.equal(magnitude(160), far);
+    // The color carrier on the far side of each edge is still present.
+    for (const k of [194, 217]) assert.equal(magnitude(k), color[k]);
     for (const start of [186, 213]) {
       let fade = 0;
       for (let k = start; k < start + 13; k++) {
