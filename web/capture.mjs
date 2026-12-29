@@ -9,6 +9,32 @@ function download(blob, extension, source) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
+// C5 analog formats can carry non-square pixels (such as 160x240 or 240x240).
+// Scale up only the shorter axis to 4:3 so exports match the viewfinder without losing lines.
+export function exportSize(width, height, source = 'usb') {
+  if (!width || !height || source === 'camera') return {width, height};
+  const fourByThreeWidth = Math.round(height * 4 / 3);
+  if (Math.abs(width - fourByThreeWidth) <= 1) return {width, height};
+  if (fourByThreeWidth >= width) return {width: fourByThreeWidth, height};
+  return {width, height: Math.round(width * 3 / 4)};
+}
+
+function createExportCanvas(sourceCanvas, source) {
+  const {width, height} = exportSize(sourceCanvas.width, sourceCanvas.height, source);
+  if (width === sourceCanvas.width && height === sourceCanvas.height) {
+    return {target: sourceCanvas, copy: null};
+  }
+  const target = document.createElement('canvas');
+  target.width = width;
+  target.height = height;
+  const ctx = target.getContext('2d', {alpha: false});
+  ctx.imageSmoothingEnabled = true;
+  return {
+    target,
+    copy: () => ctx.drawImage(sourceCanvas, 0, 0, width, height),
+  };
+}
+
 export class Capture {
   constructor(canvas, onChange, onError) {
     this.canvas = canvas;
@@ -19,7 +45,9 @@ export class Capture {
   }
 
   photo(source) {
-    this.canvas.toBlob(blob => {
+    const {target, copy} = createExportCanvas(this.canvas, source);
+    if (copy) copy();
+    target.toBlob(blob => {
       if (blob) download(blob, 'png', source);
       else this.onError();
     }, 'image/png');
@@ -27,9 +55,15 @@ export class Capture {
 
   start(source) {
     if (!this.supported || this.recording) return;
-    let stream;
+    let stream, pump;
     try {
-      stream = this.canvas.captureStream(source === 'camera' ? 30 : 12);
+      const fps = source === 'camera' ? 30 : 12;
+      const {target, copy} = createExportCanvas(this.canvas, source);
+      if (copy) {
+        copy();
+        pump = setInterval(copy, Math.round(1000 / fps));
+      }
+      stream = target.captureStream(fps);
       const mimeType = ['video/webm;codecs=vp8', 'video/webm', 'video/mp4']
         .find(type => MediaRecorder.isTypeSupported(type));
       const recorder = new MediaRecorder(stream, mimeType ? {mimeType} : {});
@@ -39,6 +73,7 @@ export class Capture {
       const finish = failed => {
         if (this.recording !== recorder) return;
         clearTimeout(this.timer);
+        if (pump) clearInterval(pump);
         stream.getTracks().forEach(track => track.stop());
         this.recording = null;
         this.onChange();
@@ -61,6 +96,7 @@ export class Capture {
       this.timer = setTimeout(() => this.stop(), 5 * 60 * 1000);
       this.onChange();
     } catch {
+      if (pump) clearInterval(pump);
       stream?.getTracks().forEach(track => track.stop());
       this.onError();
     }

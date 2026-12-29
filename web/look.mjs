@@ -1,6 +1,8 @@
 import {hasColor} from './color.mjs';
 
 // The monitor can recolor a monochrome picture. Capture always reads the original.
+import {FieldDeinterlacer} from './deinterlace.mjs';
+
 const palettes = {
   gray: [0x000000,0xffffff],
   color: [0x05051a,0x3b0f70,0xb5367a,0xfb8861,0xfcfdbf],
@@ -47,12 +49,13 @@ function movedRow(live,seen,y,w) {
   return false;
 }
 
-// Only attenuate a newly discontinuous scanline when both adjacent lines
-// have arrived in this field and agree. The incoming samples remain valid.
-function isolatedRow(levels,start,w) {
+// Only attenuate a newly discontinuous scanline when both adjacent same-field
+// lines have arrived in this field and agree. The incoming samples remain valid.
+function isolatedRow(levels,start,w,step=1) {
+  const vw=step*w;
   let agreement=0, different=0;
   for (let i=start; i<start+w; i++) {
-    const a=levels[i-w], b=levels[i+w], v=levels[i];
+    const a=levels[i-vw], b=levels[i+vw], v=levels[i];
     if (Math.abs(a-b)<=34*16) {
       agreement++;
       if (Math.abs(v-a)>=51*16 && Math.abs(v-b)>=51*16) different++;
@@ -61,14 +64,15 @@ function isolatedRow(levels,start,w) {
   return agreement>w*.8 && different>w*.65;
 }
 
-// A single spike must disagree with every neighbour, including diagonals.
+// A single spike must disagree with every same-field neighbour, including diagonals.
 // Thin strokes, diagonal markings and boundaries keep their original pixels.
-function despike(levels,i,w,v) {
-  const a=levels[i-1], b=levels[i+1], c=levels[i-w], d=levels[i+w];
+function despike(levels,i,w,v,step=1) {
+  const vw=step*w;
+  const a=levels[i-1], b=levels[i+1], c=levels[i-vw], d=levels[i+vw];
   const low=Math.min(a,b,c,d), high=Math.max(a,b,c,d);
   if (high-low>34*16 || (v>=low-68*16 && v<=high+68*16)) return v;
-  if (Math.abs(v-levels[i-w-1])<68*16 || Math.abs(v-levels[i-w+1])<68*16 ||
-      Math.abs(v-levels[i+w-1])<68*16 || Math.abs(v-levels[i+w+1])<68*16) return v;
+  if (Math.abs(v-levels[i-vw-1])<68*16 || Math.abs(v-levels[i-vw+1])<68*16 ||
+      Math.abs(v-levels[i+vw-1])<68*16 || Math.abs(v-levels[i+vw+1])<68*16) return v;
   return (a+b+c+d-low-high+1)>>1;
 }
 
@@ -83,7 +87,7 @@ export class PictureLook {
   }
 
   reset() {
-    this.source = this.levels = this.low = this.seq = this.mode = this.live = null;
+    this.source = this.levels = this.low = this.seq = this.mode = this.live = this.deinterlace = null;
     this.first = Infinity;
     this.last = -1;
     this.samples = 0;
@@ -104,13 +108,14 @@ export class PictureLook {
     if (this.steady && !this.levels) {
       this.levels = new Uint16Array(this.source.length/4);
       for (let i=0; i<this.levels.length; i++) this.levels[i] = this.source[i*4]<<4;
+      this.deinterlace = new FieldDeinterlacer(pic.width,this.height);
       if (pic.four && this.liveInput) {
         this.live={last:new Uint8Array(this.levels.length),prior:new Uint8Array(this.levels.length),
           time:new Float64Array(this.height).fill(-Infinity),period:new Float32Array(this.height),
           jump:new Uint8Array(this.height),visits:new Uint8Array(this.height)};
       }
     }
-    if (!this.steady) this.levels = this.live = null;
+    if (!this.steady) this.levels = this.live = this.deinterlace = null;
   }
 
   row(pic,y) {
@@ -125,14 +130,18 @@ export class PictureLook {
     this.samples++;
     const history = this.levels;
     if (!history) return;
+    const prevStep=this.deinterlace.stride;
+    this.deinterlace.row(y,pic.rgba,pic.arrival?.[y]);
+    const step=this.deinterlace.stride;
+    if (step!==prevStep) { this.first=0; this.last=this.height-1; }
     const start=y*pic.width, end=start+pic.width, raw=pic.rgba;
     if (this.live) {
       const {last,prior,jump,visits,time,period}=this.live;
-      const w=pic.width, count=visits[y], now=pic.arrival?.[y];
-      // A packet sequence can roll over in the middle of an edge. Keep
-      // only recent vertical evidence, independently of the field number.
-      const timed=Number.isFinite(now), age=now-time[y-1];
-      const above=timed ? age>=0 && age<=80 && visits[y-1]>1 : pic.seen?.[y-1];
+      const w=pic.width, vw=step*w, prevY=y-step, count=visits[y], now=pic.arrival?.[y];
+      // A packet sequence can roll over in the middle of an edge. Keep only recent
+      // same-field vertical evidence, independently of the field number.
+      const timed=Number.isFinite(now), age=prevY>=0 ? now-time[prevY] : Infinity;
+      const above=prevY>=0 && (timed ? age>=0 && age<=80 && visits[prevY]>1 : pic.seen?.[prevY]);
       const dt=now-time[y];
       const gap=timed && count>0 && (dt>=350 || (dt>=110 && dt>2.25*period[y]));
       if (timed) {
@@ -150,12 +159,12 @@ export class PictureLook {
         if (count>=2 && Math.abs(delta)>=17 && Math.abs(a-b)>=34 && Math.abs(a-c)>=34 && Math.abs(b-c)<=34) {
           const dir=delta>0?1:-1;
           const right=i+1<end ? raw[i*4+4]-last[i+1] : 0;
-          const up=above ? last[i-w]-prior[i-w] : 0;
+          const up=above ? last[i-vw]-prior[i-vw] : 0;
           // A moving edge gets the new level immediately. Only damp a
-          // saturated outlier if it also disagrees with its spatial peers.
+          // saturated outlier if it also disagrees with its same-field spatial peers.
           const isolated=(a===0 || a===255) && i>start && i+1<end && above &&
             Math.abs(a-raw[4*i-4])>34 && Math.abs(a-raw[4*i+4])>34 &&
-            Math.abs(a-last[i-w])>34 &&
+            Math.abs(a-last[i-vw])>34 &&
             Math.min(Math.abs(a-raw[4*i-4]),Math.abs(a-raw[4*i+4]))<221;
           const supported=dir*left>=34 || dir*right>=34 || dir*up>=34;
           // Two 4-bit steps are often a moving low-contrast boundary.
@@ -164,7 +173,7 @@ export class PictureLook {
           if (b===c && old===(b<<4) && Math.abs(a-b)===34) {
             const l=i>start ? raw[4*i-4] : -1, r=i+1<end ? raw[4*i+4] : -1;
             if ((l===a && (left===a-b || r===b)) || (r===a && (right===a-b || l===b)) ||
-                (above && up===a-b && last[i-w]===a)) snap=true;
+                (above && up===a-b && last[i-vw]===a)) snap=true;
           }
           if (!snap && (Math.abs(delta)<51 || isolated) && !supported) {
             const med=a+b+c-Math.min(a,b,c)-Math.max(a,b,c);
@@ -268,23 +277,23 @@ export class PictureLook {
     const full=this.map(pic)||!incremental;
     const chroma=colorAt===null ? null : pic.chroma;
     const dirty=chroma?.takeBand(colorAt);
-    const top=full ? 0 : Math.min(Math.max(0,this.first-1),dirty?.top??Infinity);
-    const bottom=full ? this.height : Math.max(Math.min(this.height,this.last+2),dirty?.bottom??0);
+    const step=this.deinterlace?.stride ?? 1;
+    const top=full ? 0 : Math.min(Math.max(0,this.first-step),dirty?.top??Infinity);
+    const bottom=full ? this.height : Math.max(Math.min(this.height,this.last+step+1),dirty?.bottom??0);
     this.first=Infinity;
     this.last=-1;
-    const {valid,levels,source,colors,touched,rebuild}=this, w=pic.width;
+    const {valid,levels,source,colors,touched,rebuild}=this, w=pic.width, vw=step*w;
     // Interlaced rows and the end of a field spread the band over most of the
-    // picture. Inside it, a row changes with its own samples, with those of the
-    // two rows beside it, which decide about spikes, and with its color.
+    // picture. Inside it, a row changes with its own samples, with its same-field
+    // spike neighbors, with older-field rows deinterlaced from it, and with color.
     if (full) rebuild.fill(1);
     else {
       rebuild.fill(0);
       for(let y=top; y<bottom; y++) {
         if (this.mended[y] || chroma?.touched[y]) rebuild[y]=1;
         if (!touched[y]) continue;
-        rebuild[y]=1;
-        if (y>0) rebuild[y-1]=1;
-        if (y+1<this.height) rebuild[y+1]=1;
+        const lo=Math.max(0,y-step), hi=Math.min(this.height-1,y+step);
+        for(let k=lo; k<=hi; k++) rebuild[k]=1;
       }
     }
     touched.fill(0);
@@ -299,22 +308,24 @@ export class PictureLook {
       } else if (!levels) {
         for(let i=start;i<end;i++) dest[i]=colors[source[4*i]];
       } else {
-        const near=y>0 && y+1<this.height && valid[y-1] && valid[y+1];
-        const fix=near && this.live?.jump[y] && !this.live.jump[y-1] && !this.live.jump[y+1] &&
-          pic.seen?.[y-1] && pic.seen[y] && pic.seen[y+1] && isolatedRow(levels,start,w);
+        const near=y>=step && y+step<this.height && valid[y-step] && valid[y+step];
+        const fix=near && this.live?.jump[y] && !this.live.jump[y-step] && !this.live.jump[y+step] &&
+          pic.seen?.[y-step] && pic.seen[y] && pic.seen[y+step] && isolatedRow(levels,start,w,step);
         this.mended[y]=Number(!!fix);
-        for(let i=start,left=levels[start];i<end;i++) {
+        const span=step>1 && !fix ? this.deinterlace.bracket(y,valid) : null;
+        for(let i=start,x=0,left=levels[start];i<end;i++,x++) {
           let v=levels[i];
           const edge=v-left;
           left=v;
-          if (fix && Math.abs(levels[i-w]-levels[i+w])<=34*16) {
-            v=(v*2+7*(levels[i-w]+levels[i+w])+8)>>4;
+          if (fix && Math.abs(levels[i-vw]-levels[i+vw])<=34*16) {
+            v=(v*2+7*(levels[i-vw]+levels[i+vw])+8)>>4;
           } else if ((edge>68*16 || edge<-68*16) && near && i+1<end) {
             const stable=this.live && this.live.visits[y]>1 && Math.abs(this.live.last[i]-this.live.prior[i])<=34;
             const point=this.live && ((v>=221*16 && Math.max(levels[i-1],levels[i+1])<=34*16) ||
               (v<=34*16 && Math.min(levels[i-1],levels[i+1])>=221*16));
-            if (!stable && !point) v=despike(levels,i,w,v);
+            if (!stable && !point) v=despike(levels,i,w,v,step);
           }
+          if (span) v=this.deinterlace.blendPixel(levels,i,x,v,span);
           dest[i]=colors[(v+8)>>4];
         }
       }
