@@ -15,6 +15,7 @@ final class CaptureControls {
     private final Button photo;
     private final Button record;
     private final TextView clock;
+    private final View quickFit;
     private final IntConsumer notify;
     private final PictureCapture stills;
     private final PictureCapture video;
@@ -30,6 +31,7 @@ final class CaptureControls {
         photo = screen.findViewById(R.id.photo);
         record = screen.findViewById(R.id.record);
         clock = screen.findViewById(R.id.record_clock);
+        quickFit = screen.findViewById(R.id.quick_fit);
         // A failed write can be either file. Give each operation a separate completion callback.
         stills = new PictureCapture(screen.getContext(), picture, result -> {
             savingPhoto = false;
@@ -79,6 +81,8 @@ final class CaptureControls {
         record.setContentDescription(record.getResources().getString(recording ? R.string.stop_label : R.string.record_label));
         record.setCompoundDrawablesRelativeWithIntrinsicBounds(0, recording ? R.drawable.ic_stop : R.drawable.ic_record, 0, 0);
         clock.setVisibility(recording ? View.VISIBLE : View.GONE);
+        // The timer owns this corner while recording. The Image panel remains available.
+        quickFit.setVisibility(seeingVideo && !recording ? View.VISIBLE : View.GONE);
         clock.removeCallbacks(updateTime);
         if (recording) updateTime();
     }

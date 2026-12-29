@@ -32,8 +32,8 @@
     <string name="rate_label">%1$.1f imágenes por segundo</string>
     <string name="welcome">Conectá tus placas</string>
     <string name="receiver_type">FPV analógico</string>
-    <string name="antenna_step">Para ver, conectá la antena de 5,8 GHz a la ESP32-C5 antes de encenderla.</string>
-    <string name="cable_step">C6 para escuchar. C3 o ESP8266 para mando. Conectá las placas por USB.</string>
+    <string name="antenna_step">Para video, conectá la antena de 5,8 GHz a la ESP32-C5 antes de encenderla.</string>
+    <string name="cable_step">Conectá las placas por USB. La C6 escucha la radio. La C3 y la ESP8266 son mandos.</string>
     <string name="step_label">Paso %1$d. %2$s</string>
     <string name="identify_help">Esperando la respuesta del firmware del receptor.</string>
     <string name="unsupported_help">Verificá que la placa tenga el firmware de recepción C5VRX.</string>
@@ -87,6 +87,11 @@
     <string name="night">Noche</string>
     <string name="contrast">Contraste automático</string>
     <string name="steady">Reducir ruido</string>
+    <string name="colors_amber_and_cyan">Ámbar y cian</string>
+    <string name="fill_short">Llenar</string>
+    <string name="fit_short">Ver todo</string>
+    <string name="fit_picture">Mostrar el cuadro completo</string>
+    <string name="fill_picture">Llenar pantalla recortando los bordes</string>
     <string name="full_screen">Llenar pantalla</string>
     <string name="color_help">El color representa el brillo. No mide temperatura.</string>
     <string name="fill_help">Recorta la vista. Los archivos guardan el cuadro completo.</string>

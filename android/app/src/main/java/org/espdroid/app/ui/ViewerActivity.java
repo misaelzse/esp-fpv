@@ -353,7 +353,7 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
                 && !previous.target().name().equals(next.channel())) notifyResult(R.string.tune_failed);
         boolean live = state.phase() == ReceiverState.Phase.SHOWING && state.target() == null;
         if (previous == null || state.signal() != previous.signal()) {
-            ((SignalBars) findViewById(R.id.strength_bars)).display(state.signal());
+            ((SignalBars) findViewById(R.id.strength_bars)).display(state.signal(), simulation);
             TextView strength = findViewById(R.id.strength);
             strength.setText(state.signal() < 0 ? getString(R.string.signal_missing)
                     : getString(R.string.signal_reading, state.signal()));
@@ -368,10 +368,12 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
             rate.setVisibility(live && state.picturesPerSecond() > 0 ? View.VISIBLE : View.GONE);
         }
         if (changed) {
-            TextView source = findViewById(R.id.source);
-            source.setText(simulation ? R.string.simulation : live ? R.string.live : R.string.signal);
-            source.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    simulation || !live ? R.drawable.ic_test_source : R.drawable.ic_source, 0, 0, 0);
+            for (int id : new int[] {R.id.source, R.id.quiet_source}) {
+                TextView source = findViewById(id);
+                source.setText(simulation ? R.string.simulation : live ? R.string.live : R.string.signal);
+                source.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                        simulation || !live ? R.drawable.ic_test_source : R.drawable.ic_source, 0, 0, 0);
+            }
         }
         if (previous == null || !state.channel().equals(previous.channel()) || state.mhz() != previous.mhz()) {
             ((TextView) findViewById(R.id.frequency)).setText(StatusText.channel(getResources(), state));

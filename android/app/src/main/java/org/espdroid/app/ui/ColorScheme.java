@@ -7,6 +7,7 @@ import org.espdroid.app.R;
 
 /** The colors of the controls and of the signal. Warnings and recording keep their own color in every scheme. */
 enum ColorScheme {
+    AMBER_AND_CYAN(R.style.AppTheme_Cyan, R.string.colors_amber_and_cyan),
     AMBER_AND_GREEN(R.style.AppTheme, R.string.colors_amber_and_green),
     GREEN(R.style.AppTheme_Green, R.string.colors_green),
     AMBER(R.style.AppTheme_Amber, R.string.colors_amber);
@@ -24,7 +25,7 @@ enum ColorScheme {
     static ColorScheme saved(Context context) {
         String name = settings(context).getString(KEY, null);
         for (ColorScheme scheme : values()) if (scheme.name().equals(name)) return scheme;
-        return AMBER_AND_GREEN;
+        return AMBER_AND_CYAN;
     }
 
     void save(Context context) {

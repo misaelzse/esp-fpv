@@ -1,18 +1,37 @@
 package org.espdroid.app.ui;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import org.espdroid.app.R;
+import org.espdroid.app.capture.Frame;
 
-/** One group per thumb in landscape. In portrait the same buttons fit in two rows below the picture. */
+/** Two thumb arcs just inside the visible picture. Without video, keep the status message clear. */
 public final class ActionDock extends ViewGroup {
     private final float density = getResources().getDisplayMetrics().density;
+    private final Paint caption = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean showing;
+    private boolean fill;
     private int gap;
 
     public ActionDock(Context context, AttributeSet attrs) {
         super(context, attrs);
+        caption.setColor(context.getColor(R.color.scrim));
+    }
+
+    void picture(boolean visible) {
+        showing = visible;
+        requestLayout();
+    }
+
+    void fill(boolean enabled) {
+        fill = enabled;
+        requestLayout();
     }
 
     private int dp(int value) {
@@ -23,11 +42,12 @@ public final class ActionDock extends ViewGroup {
         int width = MeasureSpec.getSize(widthSpec);
         int height = MeasureSpec.getSize(heightSpec);
         setMeasuredDimension(width, height);
-        boolean wide = width > height;
-        int room = wide ? height - dp(110) : (height - width * 3 / 4) / 2 - dp(50);
-        int rows = wide ? 3 : 2;
-        gap = Math.max(0, Math.min(dp(14), (room - rows * dp(76)) / (rows - 1)));
-        int column = Math.min(width / (wide ? 5 : 3), dp(100));
+        boolean side = showing || width > height;
+        int room = side ? height - dp(116) : (height - width * 3 / 4) / 2 - dp(50);
+        if (showing && !fill) room = Math.min(room, Math.round(width / Frame.SHAPE) - dp(12));
+        int rows = side ? 3 : 2;
+        gap = Math.max(0, Math.min(dp(18), (room - rows * dp(76)) / (rows - 1)));
+        int column = Math.min(width / (side ? 4 : 3), dp(showing ? 84 : 100));
         int row = Math.max(dp(48), Math.min(dp(84), (room - gap * (rows - 1)) / rows));
         for (int i = 0; i < getChildCount(); i++) {
             Button key = (Button) getChildAt(i);
@@ -48,20 +68,34 @@ public final class ActionDock extends ViewGroup {
         int height = bottom - top;
         int w = getChildAt(0).getMeasuredWidth();
         int h = getChildAt(0).getMeasuredHeight();
-        int inset = Math.max(w / 2, Math.min(dp(86), (width - height * 4 / 3) / 4));
+        int margin = fill ? 0 : Math.max(0, Math.round((width - height * Frame.SHAPE) / 2));
+        int inset = showing ? margin + w / 2 : Math.max(w / 2, Math.min(dp(86), margin / 2));
         for (int i = 0; i < getChildCount(); i++) {
             int x;
             int y;
-            if (width <= height) {
+            if (!showing && width <= height) {
                 int space = (height - width * 3 / 4) / 2;
                 int start = height - Math.max(dp(50) + 2 * h + gap, (space + dp(46) + 2 * h + gap) / 2);
                 x = (2 * (i % 3) + 1) * width / 6 - w / 2;
                 y = start + (i / 3) * (h + gap);
             } else {
-                x = (i < 3 ? inset : width - inset) - w / 2;
+                int arc = showing && i % 3 == 1 ? dp(10) : 0;
+                x = (i < 3 ? inset + arc : width - inset - arc) - w / 2;
                 y = (height - 3 * h - 2 * gap) / 2 + (i % 3) * (h + gap);
             }
             getChildAt(i).layout(x, y, x + w, y + h);
         }
+    }
+
+    @Override protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        // Follow each localized label, without painting over the rest of the frame.
+        if (showing && child instanceof Button key && key.getLayout() != null) {
+            int height = key.getLayout().getHeight();
+            float half = Math.min(key.getWidth() / 2f, key.getLayout().getLineWidth(0) / 2 + dp(7));
+            float x = key.getLeft() + key.getWidth() / 2f;
+            float y = key.getTop() + key.getTotalPaddingTop();
+            canvas.drawRoundRect(x - half, y - dp(1), x + half, y + height + dp(1), dp(10), dp(10), caption);
+        }
+        return super.drawChild(canvas, child, drawingTime);
     }
 }

@@ -34,15 +34,24 @@ public final class WelcomeLayout extends LinearLayout {
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
         float density = getResources().getDisplayMetrics().density;
-        boolean wide = width >= 540 * density;
+        int height = MeasureSpec.getSize(heightSpec);
+        if (height == 0) height = Math.round(getResources().getConfiguration().screenHeightDp * density);
+        height -= getPaddingTop() + getPaddingBottom();
+        boolean wide = width >= 540 * density || width >= 480 * density && width > height;
         setOrientation(wide ? HORIZONTAL : VERTICAL);
         LayoutParams art = (LayoutParams) getChildAt(0).getLayoutParams();
         LayoutParams guide = (LayoutParams) getChildAt(1).getLayoutParams();
         guide.width = Math.round(Math.min(400 * density, wide ? width * .575f : width));
         art.width = wide ? Math.min(width - guide.width, Math.round(360 * density)) : guide.width;
-        art.height = Math.round((wide ? 270 : 222) * density);
-        art.setMarginEnd(wide ? Math.round(12 * density) : 0);
-        if (wide) art.width -= art.getMarginEnd();
+        art.setMarginEnd(wide ? Math.round(20 * density) : 0);
+        art.width -= art.getMarginEnd();
+        art.bottomMargin = wide ? 0 : Math.round(14 * density);
+        // Give the guide its natural height before sizing the illustration.
+        // The surrounding scroll view still handles large accessibility text.
+        getChildAt(1).measure(MeasureSpec.makeMeasureSpec(guide.width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int room = wide ? height : height - getChildAt(1).getMeasuredHeight() - art.bottomMargin;
+        art.height = Math.min(Math.round((wide ? 270 : 234) * density), Math.max(0, room));
         super.onMeasure(widthSpec, heightSpec);
     }
 }
