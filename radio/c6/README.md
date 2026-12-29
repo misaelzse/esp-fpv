@@ -114,7 +114,7 @@ PYTHON=python3 node radio/c6/tests/board.mjs "$PORT" "$USB_SERIAL" 15
 
 ### Sources
 
-The capture is based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr/blob/3ab3b65bb62f2d9427ee33c2c3b627427e729294/main/common/ring_capture.c). Photo in the monitor: [BETAFPV LiteRadio 3](https://betafpv.com/products/literadio-3-radio-transmitter). License: [GPL](../LICENSE).
+The capture is based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr/blob/3ab3b65bb62f2d9427ee33c2c3b627427e729294/main/common/ring_capture.c). License: [GPL](../LICENSE).
 
 ---
 
@@ -228,4 +228,4 @@ PYTHON=python3 node radio/c6/tests/board.mjs "$PORT" "$USB_SERIAL" 15
 
 ### Fuentes
 
-La captura se basa en [ESP-SDR](https://github.com/ESPARGOS/esp-sdr/blob/3ab3b65bb62f2d9427ee33c2c3b627427e729294/main/common/ring_capture.c). Foto del monitor: [LiteRadio 3 de BETAFPV](https://betafpv.com/products/literadio-3-radio-transmitter). Licencia: [GPL](../LICENSE).
+La captura se basa en [ESP-SDR](https://github.com/ESPARGOS/esp-sdr/blob/3ab3b65bb62f2d9427ee33c2c3b627427e729294/main/common/ring_capture.c). Licencia: [GPL](../LICENSE).

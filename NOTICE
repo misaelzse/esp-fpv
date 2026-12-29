@@ -69,13 +69,6 @@ TensorFlow.js 4.22.0, COCO-SSD 2.2.3 and the SSDLite MobileNet V2 model by Googl
   Texts, with those of the libraries inside: web/NOTICE-model.txt
 
 
-Files that are not under the GPL
---------------------------------
-
-android/app/src/main/res/drawable-nodpi/literadio_3.jpg
-  Product photo of the LiteRadio 3, rights of BETAFPV: https://betafpv.com/products/literadio-3-radio-transmitter
-
-
 Names
 -----
 

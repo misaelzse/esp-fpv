@@ -19,7 +19,7 @@ public final class RadioPicture extends View {
     private final RectF target = new RectF();
     private final Path shape = new Path();
     private final float[] shown = new float[4];
-    private Bitmap photo;
+    private Bitmap picture;
     private int[] channels;
     private long stamp;
 
@@ -31,8 +31,7 @@ public final class RadioPicture extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-        float crop = -.494f * h;
-        target.set(-.05f*w, crop, 1.05f*w, crop + 1.1f*w);
+        target.set(0, 0, w, h);
         shape.reset();
         shape.addRoundRect(0, 0, w, h, w*.04f, w*.04f, Path.Direction.CW);
     }
@@ -45,9 +44,9 @@ public final class RadioPicture extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (photo == null) photo = BitmapFactory.decodeResource(getResources(), R.drawable.literadio_3);
+        if (picture == null) picture = BitmapFactory.decodeResource(getResources(), R.drawable.controller);
         canvas.clipPath(shape);
-        canvas.drawBitmap(photo, null, target, paint);
+        canvas.drawBitmap(picture, null, target, paint);
         if (channels == null) return;
         long now = getDrawingTime();
         float alpha = stamp == 0 ? 1 : 1 - (float) Math.exp(-Math.max(1, now - stamp) / 22.);
@@ -56,14 +55,14 @@ public final class RadioPicture extends View {
             shown[i] += (channels[i] - shown[i]) * alpha;
             if (Math.abs(channels[i] - shown[i]) > 1) postInvalidateOnAnimation();
         }
-        mark(canvas, .271f, 3, 2);
-        mark(canvas, .7275f, 0, 1);
+        mark(canvas, .25f, 3, 2);
+        mark(canvas, .75f, 0, 1);
     }
 
     private float delta(int axis) { return Math.max(-.5f, Math.min(.5f, (shown[axis] - 1500) / 1024)); }
 
     private void mark(Canvas c, float center, int x, int y) {
-        float h = getHeight() * (.38f - .235f * delta(y));
+        float h = getHeight() * (.517f - .28f * delta(y));
         float w = getWidth() * (center + .14f * delta(x));
         float radius = getWidth() * .028f;
         paint.setColor(Color.BLACK);

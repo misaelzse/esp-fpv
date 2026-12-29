@@ -95,7 +95,7 @@ def sources():
         'android/gradlew','android/gradlew.bat','android/gradle.properties','android/*.gradle',
         'android/gradle/wrapper/gradle-wrapper.jar','android/gradle/wrapper/gradle-wrapper.properties',
         'android/app/build.gradle','android/app/src/main/AndroidManifest.xml','android/app/src/main/res/**/*.xml',
-        'android/app/src/main/res/drawable-nodpi/literadio_3.jpg','android/app/src/main/assets/share/page.js',
+        'android/app/src/main/res/drawable-nodpi/controller.png','android/app/src/main/assets/share/page.js',
         'android/app/src/main/assets/share/page.css','android/app/src/main/assets/share/page.html',
         'android/app/src/main/java/**/*.java','android/app/src/test/java/**/*.java',
         'web/.gitignore','web/Abrir.command','web/README.md','web/NOTICE-model.txt','web/LICENSE-groundstation.txt',
