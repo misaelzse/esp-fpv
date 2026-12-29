@@ -42,21 +42,29 @@ VR_INLINE void row_160(const uint8_t *restrict iq, const uint8_t *restrict phase
     }
 }
 
-/* 26 samples for three pixels of eight samples; the first shares its start with the one before. */
+/* Sums of the steps up to each phase that is read. 26 samples give three pixels of twelve samples, from 0, 9 and 17. */
 VR_INLINE void row_240(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict gray,
                        uint8_t *restrict out, bool four_bit)
 {
-    int a = P(0);
+    int at0 = P(0), at3 = P(3);
     for (const uint8_t *end = iq + VR_SAMPLES; iq != end;) {
         uint8_t v[6];
         for (int half = 0; half < 6; half += 3, iq += 26) {
-            int b = P(3), c = P(6), d = P(8);
-            v[half] = gray[turn(b - a) + turn(c - b) + turn(d - c)];
-            a = P(9), b = P(12), c = P(15), d = P(17);
-            v[half + 1] = gray[turn(b - a) + turn(c - b) + turn(d - c)];
-            a = P(18), b = P(21), c = P(24), d = P(26);
-            v[half + 2] = gray[turn(b - a) + turn(c - b) + turn(d - c)];
-            a = d;
+            int a = P(6), b = P(9);
+            int sum = turn(at3 - at0) + turn(a - at3) + turn(b - a);
+            const int to9 = sum;
+            a = P(12);
+            sum += turn(a - b);
+            v[half] = gray[sum];
+            b = P(15), at0 = P(17);
+            sum += turn(b - a) + turn(at0 - b);
+            const int to17 = sum;
+            a = P(18), b = P(21);
+            sum += turn(a - at0) + turn(b - a);
+            v[half + 1] = gray[sum - to9];
+            a = P(24), at0 = P(26), at3 = P(29);
+            sum += turn(a - b) + turn(at0 - a) + turn(at3 - at0);
+            v[half + 2] = gray[sum - to17];
         }
         for (int k = 0; k < 6; k += 2) out = put_pair(out, v[k], v[k + 1], four_bit);
     }
@@ -78,7 +86,7 @@ VR_INLINE void row_320(const uint8_t *restrict iq, const uint8_t *restrict phase
 }
 
 /* 50 ns steps that a pixel covers. */
-static int pixel_steps(unsigned width) { return width == 160u ? 6 : width == 240u ? 4 : 3; }
+static int pixel_steps(unsigned width) { return width == 320u ? 3 : 6; }
 
 size_t vr_row_bytes(unsigned width, bool four_bit) { return four_bit ? width / 2u : width; }
 
@@ -93,7 +101,7 @@ void vr_tone_update(vr_tone_t *tone, unsigned width, bool four_bit, int32_t sync
     const int32_t depth = blank_q8 - sync_q8 < DEPTH_MIN_Q8 ? DEPTH_MIN_Q8 : blank_q8 - sync_q8;
     const int32_t steps = pixel_steps(width), top = four_bit ? 15 : 255;
     if (four_bit) {
-        /* 16 runs of equal tones cost less than calculating all 1024.
+        /* 16 runs of equal tones cost less than calculating all of them.
          * The tone of sum s, round((s*256 - blank*steps)*30 / den), passes k at
          * the first s >= (60*blank*steps + (2*k+1)*den) / (60*256).
          * The half-table offset is included before the ceiling division.

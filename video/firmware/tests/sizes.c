@@ -17,7 +17,8 @@ static void test_rows_of_the_sizes(void)
         }
 }
 
-/* Seconds in which so many NTSC pictures arrive. Every fourth row of the size fast has a color packet. */
+/* Seconds in which so many NTSC pictures arrive, also more than the transmitter sends. Every fourth row of the size fast has
+ * a color packet. */
 static unsigned seconds(vm_auto_t *a, unsigned count, unsigned pictures)
 {
     for (unsigned k = 0; k < count; ++k) {
@@ -33,12 +34,12 @@ static void test_goes_up_when_the_port_has_room(void)
 {
     vm_auto_t a;
     vm_auto_init(&a);
-    CHECK(seconds(&a, 60, 41) == VM_FAST);                /* 517 kB/s: normal would give 21 pictures/s */
-    CHECK(seconds(&a, 2, 58) == VM_FAST);
-    CHECK(seconds(&a, 1, 58) == VM_NORMAL);
+    CHECK(seconds(&a, 60, 30) == VM_FAST);                /* all there is, with color: 756 kB/s */
+    CHECK(seconds(&a, 2, 32) == VM_FAST);
+    CHECK(seconds(&a, 1, 32) == VM_NORMAL);
     CHECK(seconds(&a, 60, 25) == VM_NORMAL);              /* fluent, but no room for sharp */
-    CHECK(seconds(&a, 60, 40) == VM_NORMAL);
-    CHECK(seconds(&a, 3, 45) == VM_SHARP);
+    CHECK(seconds(&a, 60, 32) == VM_NORMAL);
+    CHECK(seconds(&a, 3, 34) == VM_SHARP);
     CHECK(seconds(&a, 60, 24) == VM_SHARP);               /* 25 but for some lost rows */
 }
 
@@ -46,8 +47,8 @@ static void test_goes_down_when_pictures_are_missing(void)
 {
     vm_auto_t a;
     vm_auto_init(&a);
-    (void)seconds(&a, 3, 58);
-    CHECK(seconds(&a, 5, 45) == VM_SHARP);
+    (void)seconds(&a, 3, 32);
+    CHECK(seconds(&a, 5, 34) == VM_SHARP);
     CHECK(seconds(&a, 1, 23) == VM_SHARP);                /* one second below 25 may be a fade */
     CHECK(seconds(&a, 1, 23) == VM_NORMAL);
     CHECK(seconds(&a, 1, 12) == VM_FAST);                 /* below 20: at once */
@@ -57,12 +58,12 @@ static void test_waits_longer_after_every_failure(void)
 {
     vm_auto_t a;
     vm_auto_init(&a);
-    (void)seconds(&a, 3, 58);
+    (void)seconds(&a, 3, 32);
     static const unsigned wait[] = {10, 20, 40, 40};
     for (unsigned k = 0; k < sizeof(wait) / sizeof(*wait); ++k) {
         CHECK(seconds(&a, 1, 12) == VM_FAST);
-        CHECK(seconds(&a, wait[k] - 1u, 58) == VM_FAST);
-        CHECK(seconds(&a, 1, 58) == VM_NORMAL);
+        CHECK(seconds(&a, wait[k] - 1u, 32) == VM_FAST);
+        CHECK(seconds(&a, 1, 32) == VM_NORMAL);
     }
     (void)seconds(&a, 3, 25);                             /* a size that proves itself ends the penalty */
     CHECK(seconds(&a, 1, 12) == VM_FAST);
@@ -72,8 +73,8 @@ static void test_no_signal(void)
 {
     vm_auto_t a;
     vm_auto_init(&a);
-    (void)seconds(&a, 3, 58);
-    CHECK(seconds(&a, 5, 45) == VM_SHARP);
+    (void)seconds(&a, 3, 32);
+    CHECK(seconds(&a, 5, 34) == VM_SHARP);
     CHECK(seconds(&a, 2, 0) == VM_FAST);
 }
 

@@ -400,11 +400,11 @@ static const uint8_t *whole_line(vc_tracker_t *t, uint32_t start)
 {
     const vc_source_t *src = t->src;
     const uint32_t at = start & src->mask, before = src->mask + 1u - at;
-    if (before > VR_SAMPLES) return src->ring + at;
+    if (before >= VR_READ) return src->ring + at;
     /* Words with words: a copy of single bytes costs more than the row. */
     const uint32_t shift = at & 3u;
     memcpy(t->line, src->ring + at - shift, before + shift);
-    memcpy((uint8_t *)t->line + shift + before, src->ring, VR_SAMPLES + 1u - before);
+    memcpy((uint8_t *)t->line + shift + before, src->ring, VR_READ - before);
     return (const uint8_t *)t->line + shift;
 }
 
@@ -412,7 +412,7 @@ int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, ui
 {
     const vc_source_t *src = t->src;
     const uint32_t start = at + (t->std == VC_STD_PAL ? ACTIVE_PAL : ACTIVE_NTSC);
-    int err = need(t, start + VR_SAMPLES + 1u, at);
+    int err = need(t, start + VR_READ, at);
     if (err == VC_ERR_OVERRUN) return late(t);
     if (err) return unlock(t, err);
     const uint32_t w0 = src->write_pos(src->ctx);

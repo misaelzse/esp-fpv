@@ -6,6 +6,10 @@
  * turns the sum of a pixel into its gray value; it holds the levels of the
  * signal, so it is built again when they move.
  *
+ * A pixel is the mean over 300 ns, about one period of the NTSC color carrier
+ * (279 ns), which would otherwise draw a mesh over every colored area. The
+ * windows of the wider sizes overlap.
+ *
  * Portable C: no ESP-IDF headers; the same file builds in the host tests. */
 #pragma once
 #include <stdbool.h>
@@ -16,9 +20,10 @@
 extern "C" {
 #endif
 
-#define VR_SAMPLES 2080u         /* active samples behind a row, 160 x 13; one more is read */
+#define VR_SAMPLES 2080u         /* active samples behind a row, 160 x 13 */
+#define VR_READ (VR_SAMPLES + 4u) /* the last pixel reaches beyond them */
 #define VR_WIDTH_MAX 320u
-#define VR_TONES 1024u           /* sums of up to four steps of +-128 */
+#define VR_TONES 1280u           /* sums of up to five steps of +-128 */
 
 typedef struct {
     uint8_t value[VR_TONES];
@@ -34,7 +39,7 @@ size_t vr_row_bytes(unsigned width, bool four_bit);
  * Levels: phase per 50 ns step * 256, as the tracker keeps them. */
 void vr_tone_update(vr_tone_t *tone, unsigned width, bool four_bit, int32_t sync_q8, int32_t blank_q8);
 
-/* iq: VR_SAMPLES + 1 bytes in one piece. phase: 256 entries, 256 = 2 pi. */
+/* iq: VR_READ bytes in one piece. phase: 256 entries, 256 = 2 pi. */
 void vr_demod(const vr_tone_t *tone, const uint8_t *iq, const uint8_t *phase, uint8_t *out);
 
 #ifdef __cplusplus

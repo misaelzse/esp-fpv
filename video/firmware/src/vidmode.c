@@ -11,8 +11,9 @@
 #define PACKET_EXTRA 12u         /* header and checksum of a row */
 
 const vm_size_t vm_sizes[VM_SIZES] = {
-    [VM_FAST]   = { "fast",   160, 120, 144, 1, 2, 1, 3 },      /* 60 pictures/s, 756 kB/s with color */
-    [VM_NORMAL] = { "normal", 240, 180, 216, 3, 4, 2, 5 },      /* 30 pictures/s, 713 kB/s */
+    /* Every line of a field becomes a row. Leaving lines out breaks the thin strokes of the text in the picture. */
+    [VM_FAST]   = { "fast",   160, 240, 288, 1, 1, 2, 5 },      /* 30 pictures/s, 756 kB/s with color */
+    [VM_NORMAL] = { "normal", 240, 240, 288, 1, 1, 3, 6 },      /* 20 pictures/s, 634 kB/s */
     [VM_SHARP]  = { "sharp",  320, 240, 288, 1, 1, 3, 6 },      /* 20 pictures/s, 826 kB/s */
 };
 
