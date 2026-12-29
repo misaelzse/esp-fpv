@@ -41,6 +41,7 @@ static bool port_write(void *ctx, const uint8_t *packet, size_t bytes)
     port->room -= (double)bytes;
     if (packet[2] & VS_FLAG_COLOR) {                              /* it follows the brightness of the same row */
         CHECK(bytes == VS_COLOR_PACKET && u16(packet + 4) == u16(port->last + 4));
+        CHECK(packet[2] == (port->last[2] | VS_FLAG_COLOR));
         ++port->color_rows;
         return true;
     }
@@ -59,7 +60,7 @@ static void check_packet(const port_t *port, const vm_size_t *size, bool four_bi
     const size_t payload = four_bit ? size->width / 2u : size->width;
     CHECK(port->last_bytes == 10u + payload + 2u);
     CHECK(p[0] == 0xC5 && p[1] == 0x56);
-    CHECK(p[2] == (four_bit ? 1 : 0));                            /* NTSC */
+    CHECK((p[2] & ~VS_FLAG_LOWER) == (four_bit ? 1 : 0));                            /* NTSC */
     CHECK(u16(p + 4) < u16(p + 8));
     CHECK(u16(p + 6) == size->width && u16(p + 8) == size->height_ntsc);
     CHECK(u16(p + 10 + payload) == slow_crc(p + 2, 8u + payload));

@@ -17,7 +17,8 @@
  * Packet (little endian), one per row:
  *   0  u8  0xC5, u8 0x56            magic
  *   2  u8  flags: bit0 4-bit pixels (two per byte, high nibble first),
- *              bit1 PAL (else NTSC)
+ *              bit1 PAL (else NTSC), bit2 color, bit3 lower half of a
+ *              confirmed interlaced picture (row number and height stay the same)
  *   3  u8  picture number
  *   4  u16 row   6 u16 width   8 u16 height
  *   10 payload: width bytes (8-bit) or width/2 bytes (4-bit)
@@ -46,6 +47,7 @@ extern "C" {
 #define VS_FLAG_4BIT 1u
 #define VS_FLAG_PAL 2u
 #define VS_FLAG_COLOR 4u
+#define VS_FLAG_LOWER 8u
 #define VS_COLOR_PACKET (VS_HEADER + VC_CHROMA_CELLS + VS_CRC)
 
 typedef struct {

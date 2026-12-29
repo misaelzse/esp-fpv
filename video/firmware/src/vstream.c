@@ -140,6 +140,7 @@ static void make_packet(vs_t *s, unsigned row)
     p[0] = VS_MAGIC0;
     p[1] = VS_MAGIC1;
     p[2] = (uint8_t)((s->four_bit ? VS_FLAG_4BIT : 0u) | (s->std == VC_STD_PAL ? VS_FLAG_PAL : 0u));
+    if (s->trk.interlaced && s->trk.lower) p[2] |= VS_FLAG_LOWER;
     p[3] = s->number;
     put_u16(p + 4, row);
     put_u16(p + 6, width);

@@ -210,6 +210,7 @@ void vc_tracker_init(vc_tracker_t *t, const vc_source_t *src, const vc_config_t 
 static int unlock(vc_tracker_t *t, int err)
 {
     t->locked = false;
+    t->interlaced = t->vertical_seen = t->lower = false;
     t->in_field = false;
     t->std = VC_STD_UNKNOWN;       /* do not finish a picture with rows from a new lock */
     if (err == VC_ERR_OVERRUN) ++t->n.overruns;
@@ -234,9 +235,33 @@ static void count_lines(vc_tracker_t *t, uint32_t lines)
     while (t->in_field && t->line_in_field >= t->field_lines + FIELD_GRACE) {
         if (!t->free_run && ++t->carried > MAX_CARRIED) t->in_field = false;
         ++t->field;
+        if (t->interlaced) t->lower = !t->lower;
         t->line_in_field -= t->field_lines;
         t->field_lines = frame_lines(t) - t->field_lines;
     }
+}
+
+/* A broad pulse ended either on this line or half a line earlier. In the latter case the
+ * first picture line samples half a row lower. Demand both phases at the correct spacing:
+ * a progressive camera may also send what looks like 262 or 312 lines per field. */
+static void field_phase(vc_tracker_t *t)
+{
+    const uint32_t prev = t->at + MID_OFF - (t->period_q8 >> 9);
+    const int32_t mid = level_q8(t, prev, MID_STEPS / 2);
+    const int32_t depth = t->blank_q8 - t->sync_q8;
+    const int32_t above = mid - t->sync_q8;
+    if (t->src->write_pos(t->src->ctx) - prev > t->src->safe_bytes ||
+        depth < ACQ_DEPTH_Q8 || (3 * above > depth && 3 * above < 2 * depth)) {
+        t->interlaced = t->vertical_seen = false;
+        return;
+    }
+    t->lower = 2 * above > depth;
+    const uint32_t now = 2u * vc_lines_gone(t) - (unsigned)t->lower;
+    const uint32_t elapsed = now - t->vertical, field = frame_lines(t);
+    if (!t->in_field || !t->vertical_seen || !elapsed || elapsed % field) t->interlaced = false;
+    else if ((elapsed / field) & 1u) t->interlaced = true;
+    t->vertical = now;
+    t->vertical_seen = true;
 }
 
 static void start_field(vc_tracker_t *t)
@@ -244,9 +269,11 @@ static void start_field(vc_tracker_t *t)
     t->broad_lines = (uint8_t)t->broad;
     if (!t->in_field || t->line_in_field >= NEAR_AFTER) ++t->field;   /* else it was carried a moment ago */
     t->std = t->period_q8 < PERIOD_SPLIT ? VC_STD_NTSC : VC_STD_PAL;
+    field_phase(t);
     uint32_t half = frame_lines(t) / 2u, length = t->line_in_field + 1u;
     bool measured = t->in_field && (length == half || length == half + 1u);
     t->field_lines = measured ? frame_lines(t) - length : half;
+    if (t->interlaced) t->field_lines = half + !t->lower;
     t->in_field = true;
     t->line_in_field = 0;
     t->carried = 0;
