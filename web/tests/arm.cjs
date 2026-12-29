@@ -153,6 +153,12 @@ async function newSessionIsDisarmed(page) {
   const armed=await page.evaluate(before=>fixture.drive.commands.slice(before).filter(command=>command.arm).length,before);
   assert.equal(armed,0,'arm is off after a new connection');
 }
+async function lineBreakKeepsTheSession(page) {
+  const before=await page.evaluate(()=>{fixture.lineBreak();return fixture.drive.commands.length;});
+  await page.waitForFunction(before=>fixture.drive.commands.length>before+20,before);
+  assert.equal((await last(page)).arm,true);
+  assert.equal(await text(page,'armState'),'ARMED');
+}
 async function everyWayDown(page) {
   await page.keyboard.press('r');
   await page.waitForFunction(()=>!fixture.drive.commands.at(-1).arm);
@@ -277,6 +283,7 @@ async function fits(browser,base) {
     await commandLetsGo(page);
     await padKeepsThrottle(page);
     await heldKeyFlicksOnce(page);
+    await lineBreakKeepsTheSession(page);
     await everyWayDown(page);
     await refusals(page);
     await newSessionIsDisarmed(page);

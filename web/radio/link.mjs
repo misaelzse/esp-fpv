@@ -1,6 +1,7 @@
 import { Profile } from "./profile.mjs";
 import { commands, parse, ID } from "./protocol.mjs";
 
+import { PortReader } from "../port-reader.mjs";
 import { serialTransport, discover } from "../usb.mjs";
 export const deadline = async (task, ms) => {
   let id;
@@ -44,7 +45,7 @@ export class Monitor {
       s.port = port;
       s.open = true;
       s.writer = s.port.writable.getWriter();
-      s.reader = s.port.readable.getReader();
+      s.reader = new PortReader(s.port);
       const write = (line) => deadline(s.writer.write(new TextEncoder().encode(line)), 700);
       const send = (key) => write(commands[key]);
       s.send = send;
@@ -66,10 +67,15 @@ export class Monitor {
       await s.profile.check();
       const decoder = new TextDecoder();
       let line = "",
-        overflow = false;
+        overflow = false,
+        cuts = 0;
       while (this.session === s && !s.closing) {
         const { value, done } = await s.reader.read();
         if (done) break;
+        if (cuts !== s.reader.cuts) {
+          cuts = s.reader.cuts;
+          overflow = true;
+        }
         for (const character of decoder.decode(value, { stream: true })) {
           if (s.closing) break;
           if (character === "\r") continue;

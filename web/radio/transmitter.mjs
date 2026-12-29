@@ -1,6 +1,7 @@
 import {Profile} from './profile.mjs';
 import {Bench,commandMs} from './bench.mjs';
 import {deadline} from './link.mjs';
+import {PortReader} from '../port-reader.mjs';
 import {serialTransport,discover} from '../usb.mjs';
 
 export const transmitters = Object.freeze({
@@ -51,7 +52,7 @@ export class Transmitter {
       s.port=port;
       s.open = true;
       s.writer = s.port.writable.getWriter();
-      s.reader = s.port.readable.getReader();
+      s.reader = new PortReader(s.port);
       s.send = line => deadline(s.writer.write(encoder.encode(line)),s.asked ? 180 : 700);
       s.phase = 'profile';
       this.timeout(s,'timeout');
@@ -80,16 +81,21 @@ export class Transmitter {
       }, reason => this.fail(s,reason));
       await s.profile.check();
       const decoder = new TextDecoder();
-      let line = '', invalid = false;
+      let line = '', invalid = false, cut = false, cuts = 0;
       while (this.session === s && !s.closing) {
         const {value,done} = await s.reader.read();
         if (done) break;
+        if (cuts !== s.reader.cuts) {
+          cuts = s.reader.cuts;
+          cut = true;
+        }
         for (const ch of decoder.decode(value,{stream:true})) {
           if (s.closing || this.session !== s) return;
           if (ch === '\r') continue;
           if (ch === '\n') {
-            if (invalid && s.asked) return this.close('invalid');
-            if (!invalid && line) await this.handle(s,line);
+            if (invalid && !cut && s.asked) return this.close('invalid');
+            if (!invalid && !cut && line) await this.handle(s,line);
+            cut = false;
             line = '';
             invalid = false;
           } else if (line.length < 192 && ch >= ' ' && ch <= '~') line += ch;

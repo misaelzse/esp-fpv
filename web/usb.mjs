@@ -1,3 +1,5 @@
+import {PortReader} from './port-reader.mjs';
+
 // Native ESP USB Serial/JTAG. Device selection stays inside the user's click.
 // Do not set DTR or RTS. The firmware protocol is checked separately.
 const READ_BYTES = 16 * 1024; // Web Serial BYOB slab. A partial read is OK.
@@ -58,7 +60,7 @@ async function probe(port,kind,expected,signal,manual) {
   let reader,writer,valid=false;
   const prefix=[];
   try {
-    reader=port.readable.getReader();
+    reader=new PortReader(port);
     writer=port.writable.getWriter();
     const encode=new TextEncoder();
     const write=text=>timed(writer.write(encode.encode(text)),500,signal);
@@ -176,7 +178,7 @@ async function openPickedSerial(api) {
 async function openSerial(api,options) {
   const {port,prefix} = typeof api.getPorts==='function' ?
     await discover(serialTransport(api,'c5'),'c5',options) : await openPickedSerial(api);
-  let reader, writer, slab;
+  let reader, writer;
   const close = async () => {
     if (reader) {
       await reader.cancel().catch(() => {});
@@ -190,15 +192,7 @@ async function openSerial(api,options) {
     await port.close();
   };
   try {
-    // Native byte streams can transfer the same backing store on each read.
-    // Older implementations expose only a default reader.
-    try {
-      reader = port.readable.getReader({mode: 'byob'});
-      slab = new ArrayBuffer(READ_BYTES);
-    } catch (err) {
-      if (err.name !== 'TypeError') throw err;
-      reader = port.readable.getReader();
-    }
+    reader = new PortReader(port, READ_BYTES);
     writer = port.writable.getWriter();
   } catch (e) {
     await close().catch(() => {});
@@ -209,9 +203,8 @@ async function openSerial(api,options) {
       // Replay the exact bytes seen during identification, including any
       // first video row sharing a packet with the version string.
       if (prefix.length) return prefix.shift();
-      const result = slab ? await reader.read(new Uint8Array(slab)) : await reader.read();
+      const result = await reader.read();
       if (result.done) throw Error('lost');
-      if (slab) slab = result.value.buffer;
       return result.value;
     },
     write: bytes => writer.write(bytes),

@@ -7,6 +7,13 @@ function fakeSerial() {
     kind:'c6', paired:true, calls:[], writes:[], closed:0, opened:0,
     answer:true, linked:true, received:0, seq:0, mode:'ANGL*', end:false,
     unplug() {clearInterval(timer); input.error(new Error('unplug'));},
+    // Web Serial keeps the port open after a break: the stream fails in the middle of a line and a new one takes over.
+    lineBreak() {
+      const old=input;
+      old.enqueue(enc.encode('BA2 9'));
+      this.port.readable=new ReadableStream({start(c){input=c;}});
+      setTimeout(()=>old.error(new DOMException('Break received','BreakError')),0);
+    },
     send(text) {
       const bytes=enc.encode(text+'\r\n');
       input.enqueue(bytes.slice(0,3));
@@ -29,6 +36,7 @@ function fakeSerial() {
         rig.opened++;
         rig.seq=0;
         rig.received=0;
+        rig.port=this;
         this.readable=new ReadableStream({start(c){input=c;}});
         this.writable=new WritableStream({write(bytes){
           const s=new TextDecoder().decode(bytes);
