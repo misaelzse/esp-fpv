@@ -43,15 +43,15 @@ static int host(char *line, size_t size) {
     host_lines++;
     if (over && script.end != LOST_DRONE && script.end != FAILSAFE) {
         if (!ended_us) ended_us = now_us();
-        if (script.end == LONG_LINE) return -1;
         if (script.end == OTHER_PORT) serial_port = BURST_SERIAL_UART;
         if (script.end == STOP_LINE) return snprintf(line, size, "STOP") > 0;
         if (script.end == BAD_LINE) return snprintf(line, size, "B2 %05u%s", host_lines, script.bad_line) > 0;
     }
     const bench_controls_t c = at_us >= script.controls_from_us ? script.controls : bench_idle;
     last_line_us = now_us();
-    return snprintf(line, size, "B2 %05u %u %u %u %u %u %u", host_lines, c.roll, c.pitch, c.yaw, c.throttle, c.horizon,
-                    at_us >= script.arm_from_us) > 0;
+    snprintf(line, size, "B2 %05u %u %u %u %u %u %u", host_lines, c.roll, c.pitch, c.yaw, c.throttle, c.horizon,
+             at_us >= script.arm_from_us);
+    return over && script.end == LONG_LINE ? -1 : 1; /* the start of a line that is too long can look right */
 }
 
 /* Decode the packet that has just ended, if there is one. */
