@@ -32,7 +32,7 @@ async function run(browser,base,reply,language) {
       return;
     }
     await page.check('#flightSafe');
-    assert.deepEqual(await page.evaluate(()=>fixture.writes.slice(-2)),['ELRSUID?\n','MODES?\n']);
+    assert.deepEqual(await page.evaluate(n=>fixture.writes.slice(-n),extended?3:2),['ELRSUID?\n','MODES?\n',...(extended?['AUXES?\n']:[])]);
     await click('flightStart');
     await mode('ANGL*');
     assert.equal(await page.isVisible('#flightAir'),extended);

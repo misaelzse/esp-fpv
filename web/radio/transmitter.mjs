@@ -63,20 +63,8 @@ export class Transmitter {
       }, async saved => {
         clearTimeout(s.limit);
         s.saved = saved;
-        // Only DRIVE65 on the verified C3 has an extension. An unsupported
-        // query on the original firmware returns one exact error line.
-        if (kind==='c3' && probeModes) {
-          s.phase='modes';
-          await s.send('MODES?\n');
-          if(this.session===s && !s.closing && s.phase==='modes') {
-            // Some older programs silently ignore an unknown command.
-            // After this deadline a late capability reply cannot enable Air.
-            s.limit=setTimeout(()=>{
-              if(this.session===s && !s.closing && s.phase==='modes') this.ready(s);
-            },650);
-          }
-          return;
-        }
+        // Probe only after identifying the C3 and finding a stored profile.
+        if (kind==='c3' && probeModes) return this.query(s,'modes','MODES?');
         this.ready(s);
       }, reason => this.fail(s,reason));
       await s.profile.check();
@@ -115,16 +103,38 @@ export class Transmitter {
     clearTimeout(s.limit);
     s.limit=setTimeout(() => this.fail(s,reason),ms);
   }
+  async query(s,phase,command) {
+    clearTimeout(s.limit);
+    s.phase=phase;
+    await s.send(command+'\n');
+    if(this.session!==s || s.closing || s.phase!==phase) return;
+    // Old programs may silently ignore the query. An answer received after
+    // this deadline cannot grant a feature, even while searching.
+    s.limit=setTimeout(()=>{
+      if(this.session!==s || s.closing || s.phase!==phase) return;
+      s.lateQuery=phase;
+      this.ready(s);
+    },650);
+  }
   ready(s) {
     clearTimeout(s.limit);
     s.phase='ready';
     this.notify('ready');
   }
   async handle(s,line) {
+    if (s.lateQuery && (s.lateQuery==='modes' ? /^MODES [23]$/.test(line) : /^AUXES [06]$/.test(line))) {
+      s.lateQuery=null;
+      return;
+    }
     switch (s.phase) {
       case 'modes':
         if (line==='MODES 3') s.modes=3;
         else if (line!=='ERR command' && line!=='MODES 2') return this.close('wrong');
+        if(line==='ERR command') return this.ready(s);
+        return this.query(s,'aux','AUXES?');
+      case 'aux':
+        if (line==='AUXES 6') s.switches=new Array(6).fill(0);
+        else if (line!=='ERR command' && line!=='AUXES 0') return this.close('wrong');
         return this.ready(s);
       case 'profile':
         return s.profile.line(line);
@@ -164,6 +174,7 @@ export class Transmitter {
     clearTimeout(s.limit);
     s.asked=false;
     s.older=true;
+    s.switches=null;
     s.phase='ready';
     s.release?.();
     this.notify('ready');
@@ -177,6 +188,8 @@ export class Transmitter {
     if (!s || s.closing || s.phase !== 'ready' || confirmed !== true) return;
     s.phase='lock';
     s.plan=plan;
+    s.switches?.fill(0);
+    s.auxAt=-Infinity;
     const begin = lock => {
       if (this.session !== s || s.closing) return;
       if (!lock) return this.close('busy');
@@ -212,6 +225,43 @@ export class Transmitter {
     if (remaining<=0) this.tick(s);
     return remaining>0 && cost>=4 && remaining<Math.min(10,cost);
   }
+  get hasAux() {
+    const s=this.session;
+    return Boolean(s && !s.closing && !s.older && s.kind==='c3' && s.switches?.length===6 &&
+      (s.phase==='ready' || s.plan?.ready==='DRIVE65 READY 1'));
+  }
+  setAux(index,position) {
+    const s=this.session;
+    if (!this.hasAux || !this.active || s.phase!=='live' || !s.bench?.moving || s.bench.reason ||
+        !Number.isInteger(index) || index<0 || index>5 ||
+        !Number.isInteger(position) || position<0 || position>2) return false;
+    if(s.switches[index]===position) return true;
+    s.switches[index]=position;
+    this.refreshAux(s,performance.now(),true);
+    return true;
+  }
+  lowerAux() {
+    const s=this.session;
+    if (!this.hasAux || !this.active || s.phase!=='live' || !s.bench?.moving || s.bench.reason) return false;
+    if (s.switches.some(Boolean)) {
+      s.switches.fill(0);
+      this.refreshAux(s,performance.now(),true);
+    }
+    return true;
+  }
+  refreshAux(s,now,changed=false) {
+    if (this.session!==s || !this.hasAux || !this.active || s.phase!=='live' ||
+        !s.bench?.moving || s.bench.reason) return;
+    if (changed) s.auxDue=true;
+    if (s.auxBusy || (!s.auxDue && now-s.auxAt<500)) return;
+    // Do not touch the B2 deadline, sequence number, input or ACK tracker.
+    // While one write is outstanding keep just the most recent positions.
+    s.auxBusy=true;s.auxDue=false;s.auxAt=now;
+    s.send('BX '+s.switches.join(' ')+'\n').then(()=>{
+      s.auxBusy=false;
+      if(s.auxDue) this.refreshAux(s,performance.now());
+    }).catch(()=>this.fail(s,'removed'));
+  }
   tick(s) {
     if (this.session !== s || s.closing) return;
     try {
@@ -225,11 +275,15 @@ export class Transmitter {
         s.axes=[+roll,+pitch,+yaw,+throttle,+aux?2000:1000,1000+500*Number(mode)];
         s.send(line).catch(() => this.fail(s,'removed'));
       }
+      this.refreshAux(s,now);
     } catch { this.close('invalid'); }
   }
   async close(reason='idle',cause=reason) {
     const s=this.session;
     if (!s || s.closing) return;
+    const resetAux=this.hasAux && s.switches.some(Boolean) ? 'BX 0 0 0 0 0 0\n' : '';
+    s.switches?.fill(0);
+    s.auxDue=false;
     s.closing=true;
     s.cancel?.abort();
     clearTimeout(s.limit);
@@ -237,7 +291,7 @@ export class Transmitter {
     s.profile?.close();
     s.bench?.stop(reason);
     // Written before the page is painted, which takes time and can fail.
-    const farewell=s.asked && s.send((s.bench?.lastLine?.() ?? '')+'STOP\n').catch(() => {});
+    const farewell=s.asked && s.send(resetAux+(s.bench?.lastLine?.() ?? '')+'STOP\n').catch(() => {});
     if (s.asked && this.onEnd) {
       const now=performance.now(),b=s.bench;
       try {

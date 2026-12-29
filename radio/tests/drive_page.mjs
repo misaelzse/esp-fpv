@@ -3,6 +3,7 @@
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import assert from 'node:assert/strict';
+import {Transmitter} from '../../web/radio/transmitter.mjs';
 import {driveSession, benchLimit} from '../../web/radio/drive.mjs';
 
 const tickMs = 10;
@@ -85,6 +86,36 @@ class Desk {
 }
 
 const scenarios = {
+  async 'all 729 auxiliary combinations arrive at the receiver without changing arm or mode'(desk) {
+    await desk.linked();
+    const tx=new Transmitter(()=>{});
+    const queue=[];
+    const s=tx.session={kind:'c3',phase:'aux',send:async text=>queue.push(text)};
+    await tx.handle(s,'AUXES 6');
+    Object.assign(s,{plan:driveSession(),phase:'live',asked:true,bench:desk.page});
+    for(let code=0;code<3**6;code++) {
+      const levels=code.toString(3).padStart(6,'0').split('').map(Number);
+      for(const [index,n] of levels.entries()) assert.ok(tx.setAux(index,n));
+      // Let the transmitter coalesce changes. BX alone must never elicit an ACK.
+      await new Promise(resolve=>setImmediate(resolve));
+      for(const line of queue.splice(0)) assert.deepEqual(await desk.order('>'+line.trim()),[]);
+      await desk.pass(80);
+      const [channels]=await desk.order('?AUX');
+      const us=channels.split(' ').map(Number);
+      assert.equal(us.length,8);
+      for(const [index,value] of [0,0,...levels].entries()) {
+        const expected=1000+500*value;
+        assert.ok(Math.abs(us[index]-expected)<=10,'AUX'+(index+1)+' for '+levels+' was '+us[index]+' us');
+      }
+      assert.equal(desk.page.reason,null);
+    }
+    assert.ok(tx.lowerAux());
+    assert.deepEqual(queue,['BX 0 0 0 0 0 0\n']);
+    await desk.send(queue[0]);
+    await desk.pass(80);
+    assert.ok((await desk.order('?AUX'))[0].split(' ').every(v=>Math.abs(+v-1000)<=10));
+    await desk.droneIs('DISARMED');
+  },
   async 'extended modes repeat real BF reports, HORIZON and AIR arm, mode changes keep throttle'(desk) {
     desk.page=driveSession().open(0,3);
     await desk.linked();

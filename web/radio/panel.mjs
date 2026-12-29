@@ -6,6 +6,7 @@ import {layout, receiverView} from './layout.mjs';
 import {neutral,modeNumber} from './bench.mjs';
 import {telemetryView} from './telemetry-view.mjs';
 import {bindInputs} from './sticks.mjs';
+import {switchBank} from './aux.mjs';
 import {driveSession} from './drive.mjs';
 import {armGuard, bindArmSwitch} from './arm-switch.mjs';
 import {armTexts} from './arm-texts.mjs';
@@ -93,6 +94,7 @@ export function setupFlight(videoMeasurements) {
     } catch { previous=null; }
   }
   window.addEventListener('focus',preparePrevious);
+  const paintAux=switchBank(deck,tx,tr);
   const paintArm=bindArmSwitch($('armSlot'),()=>tx.bench?.flick?.(performance.now()));
   const isRx=() => kind === 'c6';
   // Only the ESP32-C3 has an arm switch, and only in this view.
@@ -256,6 +258,7 @@ export function setupFlight(videoMeasurements) {
       $('armSlot').hidden=!canArm();
       deck.toggleAttribute('data-monitor',rx);
       deck.toggleAttribute('data-linked',phase==='live' || phase==='watch');
+      paintAux();
     }
     put($('flightStop'),transmitting ? tr('Detener','Stop') : consoleOn ? tr('Cerrar radio','Close radio') : tr('Desconectar','Disconnect'));
     $('flightClose').ariaLabel=transmitting ? tr('Detener y cerrar','Stop and close') : tr('Cerrar radio','Close radio');
@@ -341,6 +344,7 @@ export function setupFlight(videoMeasurements) {
     document.body.toggleAttribute('data-bench',on);
     deck.toggleAttribute('data-console',on);
     desk.select(on);
+    paintAux();
     deck.hidden=!on;
     const url=new URL(location.href);
     if (on) url.searchParams.set('mode','controls');
@@ -390,6 +394,7 @@ export function setupFlight(videoMeasurements) {
     if (canArm()) paintArm(v,tx.session?.older,lang);
     desk.paint({rx:isRx(),now:painted,bench,local,v:bench?v:null,throttle:historyView.throttle(painted),
       commandMs:bench && painted-tx.session?.ackAt<300 ? tx.session.commandMs : null});
+    paintAux();
     if (isRx()) return;
     const rest=armTexts[lang].rest, label=v?.arm==='armed'?rest.armed:rest.key;
     put($('flightNeutral').firstElementChild,rest.key);

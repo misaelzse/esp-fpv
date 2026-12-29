@@ -57,8 +57,13 @@ function fakeDrive() {
       rig.send('DRIVE65 READY 1');
       return true;
     }
-    if (!open || !/^B2 |^STOP/.test(text)) return false;
+    if (!open || !/^B2 |^STOP|^BX /.test(text)) return false;
     for (const line of text.trim().split('\n')) {
+      if (line.startsWith('BX ')) {
+        if (rig.auxAnswer!=='AUXES 6' || !/^BX(?: [012]){6}$/.test(line)) throw Error('invalid BX');
+        (state.switches??=[]).push(line);
+        continue;
+      }
       if (line!=='STOP') { command(line); continue; }
       open=false;
       disarm();

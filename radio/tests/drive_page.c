@@ -5,6 +5,7 @@
  *   10000           this many microseconds pass
  *   >B2 00001 ...   the page sends this line
  *   !silent 1       changes the board or the drone
+ *   ?AUX            eight PWM values recovered by the simulated receiver, including arm and mode
  *   ?               ARMED or DISARMED, what the drone really is */
 #include "session_board.h"
 #include "bench_radio.h"
@@ -65,6 +66,13 @@ static void change(const char *text) {
 static void obey(const char *order) {
     if (*order == '>') usb(order + 1);
     else if (*order == '!') change(order + 1);
+    else if (!strcmp(order, "?AUX")) {
+        char values[64];
+        const uint16_t *c = drone.channels + 4;
+        snprintf(values, sizeof(values), "%u %u %u %u %u %u %u %u\n",
+                 c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+        reply(values);
+    }
     else if (*order == '?') reply(drone.armed ? "ARMED\n" : "DISARMED\n");
     else for (until += atoll(order); now + SLOT_US <= until;) pass_slot();
 }

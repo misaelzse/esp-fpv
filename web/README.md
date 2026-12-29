@@ -56,6 +56,10 @@ The instruments show measured roll, pitch and relative heading. Heading is relat
 
 Select a mode directly or press **M**. The highlight is the request. The label below it is the latest mode from the drone. A C3 answering `MODES 3` offers Angle, Horizon and Air. The drone may report Air as `AIR` or `ACRO`. A mode change resets both sticks while disarmed. Once armed it preserves the throttle. Changing modes never arms the drone. **L&R** is reserved. A two-mode board accepts an arm request only in Angle.
 
+If a C3 advertises `AUXES 6`, **AUX 3–8** appears beside the modes. On a narrow screen tap **AUX** below the readings. Before starting, use **Edit** to label each switch and pick two or three positions. Check the channel assignments in Betaflight. A label only names a switch in this browser. It cannot assign a function on the drone.
+
+During a session **L**, **M** and **H** request low, middle and high. The illuminated position shows the request. There is no per-switch reply. **All low** lowers the six auxiliary switches together. It leaves ARM and the flight mode unchanged. Use **Stop** to end control. Only labels and position counts are saved. Every new session begins with all six low.
+
 A lost window focus ends control. The video stays visible if the C5 is still sending. The viewer can prepare the same authorized C3 when focus returns. Check the bench conditions again before choosing **Start again**. **Copy diagnostics** exports the last five session ends in this browser, including the reason, duration, longest control check gap, last command acknowledgement, mode and video state. It omits the port, binding phrase and keystrokes.
 
 Choose **Telemetry** to see the running graphs next to the image. Once disconnected, use **Save CSV** or **Review**. **Open CSV** reads a saved session offline.
@@ -117,6 +121,10 @@ Los instrumentos muestran alabeo, cabeceo y rumbo relativo a la referencia del d
 4. **Con el dron armado, el gas queda donde lo soltás.** Espacio centra los sticks y baja el gas sin desarmar. Usá **Detener** o Esc para terminar. El control se interrumpe si cambiás de pestaña o la ventana pierde el foco.
 
 Elegí un modo o presioná **M**. El botón iluminado muestra el pedido y la línea inferior muestra el último informe del dron. Una C3 que responde `MODES 3` admite Ángulo, Horizonte y Air. El dron puede informar Air como `AIR` o `ACRO`. Al cambiar de modo con el dron desarmado, ambos sticks vuelven a reposo. Una vez armado, el gas conserva su valor. Cambiar de modo nunca arma el dron. **L&R** queda reservado. Con dos modos, la placa solo permite pedir el armado en Ángulo.
+
+Si la C3 responde `AUXES 6`, aparece **AUX 3–8** junto a los modos. En una pantalla angosta tocá **AUX** debajo de las lecturas. Antes de iniciar, usá **Editar** para ponerle nombre a cada llave y elegir dos o tres posiciones. Revisá las asignaciones en Betaflight. El nombre identifica la llave en este navegador y la función se configura en el dron.
+
+Durante la sesión **B**, **M** y **A** piden baja, media y alta. Se ilumina la posición pedida. El dron no confirma cada llave. **Todo bajo** baja las seis a la vez y deja ARM y el modo como estaban. Usá **Detener** para terminar el control. Solo se guardan los nombres y la cantidad de posiciones. Cada sesión empieza con las seis en baja.
 
 Si la ventana pierde el foco, el mando se detiene. El video queda visible si la C5 sigue enviando datos. Al volver, el visor puede preparar la misma C3 autorizada. Revisá las condiciones del banco antes de tocar **Iniciar otra vez**. **Copiar diagnóstico** exporta los últimos cinco cierres de este navegador con motivo, duración, intervalo máximo entre controles, último acuse de recibo, modo y estado del video. Omite el puerto, la frase de enlace y las teclas.
 

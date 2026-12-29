@@ -48,6 +48,7 @@ function fakeSerial() {
             if (kind==='c6') return rig.send('C6MON 1 ESP32-C6 RX-ONLY ELRS3-250');
             return rig.send('ERR command');
           }
+          if (s==='AUXES?\n') return rig.silentAux ? undefined : rig.send(rig.auxAnswer || 'ERR command');
           if (s==='MODES?\n') return rig.silentModes ? undefined : rig.send(rig.modesAnswer || 'ERR command');
           if (s==='ELRSUID?\n') return rig.send(rig.paired?'ELRSUID SET':'ELRSUID NONE');
           if (s.startsWith('ELRSPHRASE ')) {
