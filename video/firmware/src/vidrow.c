@@ -42,47 +42,50 @@ VR_INLINE void row_160(const uint8_t *restrict iq, const uint8_t *restrict phase
     }
 }
 
-/* Three steps of 75 ns with the weights 4, 1 and 4: their sum is zero at 3.6 MHz, so the color carrier leaves no mesh, and
- * more detail stays than in a mean over 300 ns. */
-VR_INLINE int notch(int a, int b, int c) { return 4 * (a + c) + b; }
+/* An 11-sample window spans nearly a full turn of the NTSC carrier. Adjacent phase
+ * differences telescope, so only the endpoints contribute small phase errors. */
 
-/* 26 samples for three pixels, from 0, 9 and 18. */
+/* Three windows start at 0, 9 and 18. Their overlaps are shared with the next pixel. */
 VR_INLINE void row_240(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict gray,
                        uint8_t *restrict out, bool four_bit)
 {
-    int start = P(0);
+    int start = P(3), carry = turn(start - P(0));
     for (const uint8_t *end = iq + VR_SAMPLES; iq != end;) {
         uint8_t v[6];
         for (int half = 0; half < 6; half += 3, iq += 26) {
-            int a = P(3), b = P(6), c = P(9);
-            v[half] = gray[notch(turn(a - start), turn(b - a), turn(c - b))];
-            a = P(12), b = P(15), start = P(18);
-            v[half + 1] = gray[notch(turn(a - c), turn(b - a), turn(start - b))];
-            a = P(21), b = P(24), c = P(27);
-            v[half + 2] = gray[notch(turn(a - start), turn(b - a), turn(c - b))];
-            start = P(26);
+            int a = P(6), b = P(9), c = P(11);
+            const int first = turn(c - b);
+            v[half] = gray[carry + turn(a - start) + turn(b - a) + first];
+            a = P(13), b = P(15);
+            const int d = P(18), e = P(20);
+            const int second = turn(e - d);
+            v[half + 1] = gray[first + turn(a - c) + turn(b - a) + turn(d - b) + second];
+            a = P(23), b = P(26), start = P(29);
+            carry = turn(start - b);
+            v[half + 2] = gray[second + turn(a - e) + turn(b - a) + carry];
         }
         for (int k = 0; k < 6; k += 2) out = put_pair(out, v[k], v[k + 1], four_bit);
     }
 }
 
-/* 13 samples for two pixels, from 0 and 6. */
+/* Two windows start at 0 and 6. Six new phase steps supply both sums. */
 VR_INLINE void row_320(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict gray,
                        uint8_t *restrict out, bool four_bit)
 {
-    int start = P(0);
+    const int first = P(2);
+    int start = P(4), carry = turn(first - P(0)) + turn(start - first);
     for (const uint8_t *end = iq + VR_SAMPLES; iq != end; iq += 13) {
-        const int a = P(3), b = P(6), c = P(9), d = P(12), e = P(15);
-        const int shared = turn(c - b);
-        const int s = notch(turn(a - start), turn(b - a), shared);
-        const int u = notch(shared, turn(d - c), turn(e - d));
-        start = P(13);
+        const int a = P(6), b = P(9), c = P(11), d = P(13), e = P(15), f = P(17);
+        const int shared = turn(b - a) + turn(c - b);
+        const int s = carry + turn(a - start) + shared;
+        carry = turn(e - d) + turn(f - e);
+        start = f;
+        const int u = shared + turn(d - c) + carry;
         out = put_pair(out, gray[s], gray[u], four_bit);
     }
 }
 
-/* Samples of 25 ns in the sum of a pixel, with their weights: 4 x 3, or 9 x 3. */
-static int pixel_samples(unsigned width) { return width == 160u ? 12 : 27; }
+static int pixel_samples(unsigned width) { return width == 160u ? 12 : 11; }
 
 size_t vr_row_bytes(unsigned width, bool four_bit) { return four_bit ? width / 2u : width; }
 
