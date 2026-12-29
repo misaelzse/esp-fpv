@@ -588,3 +588,25 @@ body:not([data-picture]) #flightDeck {
 @media(max-width:570px){#flightDeck[data-console]{--size:min(32vw,154px)}}
 #benchRadio {padding:0 13px;background:#213143;border:1px solid var(--edge);font-size:14px;font-weight:620}
 #benchBoard {scroll-margin-top:82px}
+
+@media (max-width:355px) {
+  #flightDeck[data-console] .flightStick kbd {min-width:22px;padding:2px 4px}
+  #flightDeck[data-console] .flightStick kbd:nth-of-type(3) {left:-9px}
+  #flightDeck[data-console] .flightStick kbd:nth-of-type(4) {right:-9px}
+}
+@media (max-width:380px) {
+  .identity .brand svg {display:none}
+  .identity #flightTabs button {padding:0 5px}
+  .identity #flightTabs {padding:1px}
+  .identity #preferences {gap:3px}
+}
+/* Once connected, keep the centre of the live picture clear. The
+   mode confirmation, telemetry and stop action remain. */
+body[data-picture] #flightDeck[data-phase="live"]:not([data-console]):is(:not([data-input="pad"]),[data-pad="active"]) #flightMessage {
+  display:none
+}
+@media (max-height:620px) and (max-width:550px) and (min-height:476px) {
+  #flightDeck:not([data-console]) {--size:min(30vw,17dvh)}
+  #flightDeck:not([data-console]) #flightCenter {bottom:calc(var(--floor) + var(--size) + 42px)}
+  #flightDeck:not([data-console]) #flightButtons :is(#flightHorizon,#flightNeutral) {min-height:45px}
+}
