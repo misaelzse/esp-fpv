@@ -19,7 +19,7 @@ Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, stat
 | [Android](phone-apps.md) | Sticks, mode and arming | Sticks and mode, arming off |
 | Physical stop | **BOOT** | **FLASH** |
 | State | [Preview](usb-radio.md#status) | [Preview](usb-radio.md#status) |
-| Verified with | Simulated board and drone | Simulated board and drone |
+| Verified with | Simulated board and drone. An earlier build armed a BETAFPV Air65 for 2 seconds | Simulated board and drone |
 
 The board transmits nothing until the person confirms the bench conditions and starts the session. Each session needs a new confirmation. The drone needs a configured failsafe, because it sees every stop as a remote control that is turned off.
 
@@ -137,7 +137,7 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 | [Android](phone-apps.md#español) | Sticks, modo y armado | Sticks y modo, sin armado |
 | Parada física | **BOOT** | **FLASH** |
 | Estado | [Vista previa](usb-radio.md#estado) | [Vista previa](usb-radio.md#estado) |
-| Verificado con | Placa y dron simulados | Placa y dron simulados |
+| Verificado con | Placa y dron simulados. Una versión anterior armó un BETAFPV Air65 durante 2 segundos | Placa y dron simulados |
 
 La placa no transmite nada hasta que la persona confirma las condiciones del banco e inicia la sesión. Cada sesión necesita una confirmación nueva. El dron necesita el failsafe configurado, porque ve cada parada como un control remoto que se apaga.
 

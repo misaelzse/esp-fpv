@@ -37,7 +37,8 @@ Each function has its own board. Video comes from an ESP32-C5. Several boards ca
 | --- | --- | --- |
 | ESP32-C6: channels of a remote control | Experimental | ESP32-C6FH4 and LiteRadio 3, sticks at rest |
 | ESP32-C6: telemetry of the drone | Preview | Simulated radio signals |
-| ESP32-C3: control session, telemetry and arming | Preview | Simulated board and drone |
+| ESP32-C3: flight mode, telemetry and arming for 2 seconds | Experimental | ESP32-C3 and BETAFPV Air65, with an earlier build |
+| ESP32-C3: control session of the present build | Preview | Simulated board and drone |
 | ESP8266: control session and telemetry | Preview | Simulated board and drone |
 | Range and transmit power | Not specified | |
 
@@ -190,7 +191,8 @@ Cada función tiene su placa. El video llega por una ESP32-C5. Varias placas pue
 | --- | --- | --- |
 | ESP32-C6: canales de un control remoto | Experimental | ESP32-C6FH4 y LiteRadio 3, sticks en reposo |
 | ESP32-C6: telemetría del dron | Vista previa | Señales de radio simuladas |
-| ESP32-C3: sesión de mando, telemetría y armado | Vista previa | Placa y dron simulados |
+| ESP32-C3: modo de vuelo, telemetría y armado durante 2 segundos | Experimental | ESP32-C3 y BETAFPV Air65, con una versión anterior |
+| ESP32-C3: sesión de mando de la versión actual | Vista previa | Placa y dron simulados |
 | ESP8266: sesión de mando y telemetría | Vista previa | Placa y dron simulados |
 | Alcance y potencia de transmisión | Sin especificar | |
 
