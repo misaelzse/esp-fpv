@@ -95,6 +95,9 @@ export class PictureLook {
       this.source = pic.rgba;
       this.height = this.source.length / (4*pic.width);
       this.valid = pic.seen ? pic.seen.slice() : new Uint8Array(this.height).fill(1);
+      this.touched = new Uint8Array(this.height); // received since the last paint
+      this.rebuild = new Uint8Array(this.height); // rows that this paint calculates again
+      this.mended = new Uint8Array(this.height); // rows painted from their neighbors, until the next picture number
     }
     if (this.steady && !this.levels) {
       this.levels = new Uint16Array(this.source.length/4);
@@ -115,6 +118,7 @@ export class PictureLook {
     // Live chroma can use these rows even with every luma filter disabled.
     this.first = Math.min(this.first,y);
     this.last = Math.max(this.last,y);
+    this.touched[y] = 1;
     if (!this.active) return;
     this.samples++;
     const history = this.levels;
@@ -266,24 +270,44 @@ export class PictureLook {
     const bottom=full ? this.height : Math.max(Math.min(this.height,this.last+2),dirty?.bottom??0);
     this.first=Infinity;
     this.last=-1;
+    const {valid,levels,source,colors,touched,rebuild}=this, w=pic.width;
+    // Interlaced rows and the end of a field spread the band over most of the
+    // picture. Inside it, a row changes with its own samples, with those of the
+    // two rows beside it, which decide about spikes, and with its color.
+    if (full) rebuild.fill(1);
+    else {
+      rebuild.fill(0);
+      for(let y=top; y<bottom; y++) {
+        if (this.mended[y] || chroma?.touched[y]) rebuild[y]=1;
+        if (!touched[y]) continue;
+        rebuild[y]=1;
+        if (y>0) rebuild[y-1]=1;
+        if (y+1<this.height) rebuild[y+1]=1;
+      }
+    }
+    touched.fill(0);
+    chroma?.touched.fill(0);
     if (top>=bottom) return null;
     const dest=new Uint32Array(output.buffer,output.byteOffset,output.length/4);
-    const {valid,levels,source,colors}=this, w=pic.width;
     for(let y=top; y<bottom; y++) {
+      if (!rebuild[y]) continue;
       const start=y*w, end=start+w;
       if (!valid[y]) {
         dest.fill(tables.gray[0],start,end);
       } else if (!levels) {
         for(let i=start;i<end;i++) dest[i]=colors[source[4*i]];
       } else {
-        const near=valid[y-1] && valid[y+1];
-        const fix=this.live?.jump[y] && !this.live.jump[y-1] && !this.live.jump[y+1] &&
+        const near=y>0 && y+1<this.height && valid[y-1] && valid[y+1];
+        const fix=near && this.live?.jump[y] && !this.live.jump[y-1] && !this.live.jump[y+1] &&
           pic.seen?.[y-1] && pic.seen[y] && pic.seen[y+1] && isolatedRow(levels,start,w);
-        for(let i=start;i<end;i++) {
+        this.mended[y]=Number(!!fix);
+        for(let i=start,left=levels[start];i<end;i++) {
           let v=levels[i];
+          const edge=v-left;
+          left=v;
           if (fix && Math.abs(levels[i-w]-levels[i+w])<=34*16) {
             v=(v*2+7*(levels[i-w]+levels[i+w])+8)>>4;
-          } else if (near && i>start && i+1<end && Math.abs(v-levels[i-1])>68*16) {
+          } else if ((edge>68*16 || edge<-68*16) && near && i+1<end) {
             const stable=this.live && this.live.visits[y]>1 && Math.abs(this.live.last[i]-this.live.prior[i])<=34;
             const point=this.live && ((v>=221*16 && Math.max(levels[i-1],levels[i+1])<=34*16) ||
               (v<=34*16 && Math.min(levels[i-1],levels[i+1])>=221*16));
@@ -294,7 +318,7 @@ export class PictureLook {
       }
     }
     // Only blend pixels that were just rebuilt from gray in this callback.
-    chroma?.apply(output,valid,colorAt,saturation,this.steady,top,bottom,source);
+    chroma?.apply(output,valid,colorAt,saturation,this.steady,top,bottom,source,rebuild);
     return {top,height:bottom-top};
   }
 }

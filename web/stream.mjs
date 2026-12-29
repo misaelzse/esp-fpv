@@ -1,15 +1,23 @@
 // Decoder for the C5VRX groundstation USB row format. See README.md for the wire reference.
 import {Tuner, caption} from './tuner.mjs';
 
-const table = Uint16Array.from({length: 256}, (_, n) => {
+// table[256 * k + n] is the remainder of byte n followed by k zero bytes, so
+// that one step can take four bytes.
+const table = new Uint16Array(1024);
+for (let n = 0; n < 256; n++) {
   let r = n << 8;
   for (let i = 0; i < 8; i++) r = (r << 1) ^ ((r & 0x8000) ? 0x1021 : 0);
-  return r;
-});
+  table[n] = r;
+}
+for (let n = 256; n < 1024; n++) table[n] = table[n - 256] << 8 ^ table[table[n - 256] >> 8];
 
 export function crc16(data, start = 0, end = data.length) {
-  let result = 0xffff;
-  for (let i = start; i < end; i++) result = ((result << 8) & 0xffff) ^ table[(result >> 8) ^ data[i]];
+  let result = 0xffff, i = start;
+  for (; i + 4 <= end; i += 4) {
+    result = table[768 + (result >> 8 ^ data[i])] ^ table[512 + (result & 255 ^ data[i + 1])] ^
+      table[256 + data[i + 2]] ^ table[data[i + 3]];
+  }
+  for (; i < end; i++) result = ((result << 8) & 0xffff) ^ table[(result >> 8) ^ data[i]];
   return result;
 }
 
@@ -249,6 +257,7 @@ export class ChromaPlane {
     this.reference = new Uint8Array(height*40);
     this.blue = new Float32Array(height*40);
     this.red = new Float32Array(height*40);
+    this.touched = new Uint8Array(height); // rows whose color changed since the last paint
     this.last = -Infinity;
     this.firstDirty=Infinity;
     this.lastDirty=-1;
@@ -256,6 +265,7 @@ export class ChromaPlane {
   }
   invalidate(y) {
     this.ready[y]=0;
+    this.touch(y);
     this.firstDirty=Math.min(this.firstDirty,y);
     this.lastDirty=Math.max(this.lastDirty,y);
   }
@@ -315,6 +325,14 @@ export class ChromaPlane {
     this.near.fill(now,Math.max(0,y-4),y+5);
     this.expiry=Math.min(this.expiry,now+chromaAge);
   }
+  // A sample colors up to four rows on each side, as far as the next measured row.
+  touch(y) {
+    const {at,touched} = this;
+    touched[y]=1;
+    for (const step of [-1,1]) {
+      for (let k=y+step; Math.abs(k-y)<=4 && at[k]===-Infinity; k+=step) touched[k]||=1;
+    }
+  }
   fresh(now) { return now >= this.last && now-this.last < chromaAge; }
   // Each measured row is a neighbor for up to eight additional Y rows.
   // Expand it once per update. Keep the two axes independent of contrast,
@@ -365,22 +383,24 @@ export class ChromaPlane {
         if (t+chromaAge>now) this.expiry=Math.min(this.expiry,t+chromaAge);
         else {
           this.at[y]=-Infinity;
+          this.touched[y]=2; // its surroundings follow when all expired rows are known
           first=Math.min(first,y);
           last=Math.max(last,y);
         }
       }
     }
+    for (let y=0; y<this.touched.length; y++) if (this.touched[y]===2) this.touch(y);
     return last<0?null:{top:Math.max(0,first-4),bottom:Math.min(this.at.length,last+5)};
   }
   // Samples are centred on groups of four pixels. Only interpolate close
   // measured lines. Missing or expired colour falls back to the received Y.
-  apply(output,valid,now,saturation,steady=false,topY=0,bottomY=this.at.length,source=null) {
+  apply(output,valid,now,saturation,steady=false,topY=0,bottomY=this.at.length,source=null,rows=null) {
     if (!this.fresh(now) || !saturation) return;
     const scale = saturation * 255 / 16;
     const {at,arrival} = this;
     const minTime = now - chromaAge;
     for (let y=topY;y<bottomY;y++) {
-      if (!valid[y]) continue;
+      if (!valid[y] || (rows && !rows[y])) continue;
       let above=y, below=y;
       while (above>=0 && y-above<=4 && at[above]<=minTime) above--;
       while (below<at.length && below-y<=4 && at[below]<=minTime) below++;
