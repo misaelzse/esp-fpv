@@ -61,6 +61,7 @@ export class Bench {
     this.began = this.lastStep = now;
     this.linkAt = this.replyAt = this.batteryAt = this.modeAt = this.sentAt = -Infinity;
     this.attitudeAt = this.askedAt = -Infinity;
+    this.temperatureAt = -Infinity;
     this.disableAt = this.cellsAt = this.percentAt = -Infinity;
     this.sequence = this.frames = this.links = 0;
     this.waiting = this.confirmed = this.moving = false;
@@ -114,6 +115,17 @@ export class Bench {
       this.mode = s.slice(3);
       if (!this.mode.endsWith('!')) this.disableAt=-Infinity;
       this.modeAt = now;
+      return;
+    }
+    if (s.startsWith('BT ')) {
+      // Optional flight-controller diagnostics never acknowledge a command,
+      // establish a link, or extend the life of a status or mode report.
+      const data=/^BT (\d{1,3}) (\d{1,3})$/.exec(s);
+      if (data && inRange(+data[1],1,150) && inRange(+data[2],0,100)) {
+        this.temperature=+data[1];
+        this.load=+data[2];
+        this.temperatureAt=now;
+      }
       return;
     }
     const match = numbers.exec(s);
@@ -182,6 +194,7 @@ export class Bench {
   view(now) {
     const mode = !this.reason && now - this.modeAt < 1600 ? this.mode : '';
     const link = !this.reason && now - this.linkAt < 1660;
+    const thermal = !this.reason && now-this.temperatureAt<6000;
     const power = !this.reason && now - this.batteryAt < 2400;
     const expected=modeNumber(this.demand);
     const sent=this.requested===expected;
@@ -194,6 +207,8 @@ export class Bench {
       confirmation,
       searchSeconds: Math.max(0,Math.ceil((searchMs-(now-this.began))/1000)),
       attitude: !this.reason && this.moving && now-this.attitudeAt < 800 ? this.attitude : null,
+      temperature: thermal ? this.temperature : null,
+      load: thermal ? this.load : null,
       quality: link ? this.quality : null,
       rssi1: link ? this.rssi1 : null,
       rssi2: link ? this.rssi2 : null,

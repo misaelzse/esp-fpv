@@ -505,6 +505,7 @@ export class VideoLinkStats {
   reset(now) {
     this.at=now;this.bytes=0;this.kBps=null;this.rateAt=this.offsetAt=-Infinity;
     this.offset=this.device=null;
+    this.temperatureAt=-Infinity;
   }
   receive(bytes,now) {
     this.bytes+=bytes;
@@ -514,7 +515,13 @@ export class VideoLinkStats {
     this.bytes=0;this.at=now;
   }
   report(line,tuner,now) {
-    if(/^USBVIDEO_RATE /.test(line)) {
+    if (line.startsWith('TEMP ')) {
+      const match=/^TEMP c=(-?\d{1,3})$/.exec(line);
+      if (match && +match[1]>=-40 && +match[1]<=125) {
+        this.temperature=+match[1];
+        this.temperatureAt=now;
+      }
+    } else if(/^USBVIDEO_RATE /.test(line)) {
       const m=/\brows=(\d{1,6}) pictures=(\d{1,3}\.\d) kBps=(\d{1,6}) full=(\d{1,6}) stale=(\d{1,6})(?: |$)/.exec(line);
       if(m) {
         this.device={rows:+m[1],equivalents:+m[2],kBps:+m[3],full:+m[4],stale:+m[5]};
@@ -534,6 +541,8 @@ export class VideoLinkStats {
     const device=now-this.rateAt<2400?this.device:null;
     return {session:this,epoch,frequency:tuner.current?.mhz,channel:tuner.current?.id,
       signal:!rx.profiles?.test && signal?.estimated===false?signal.value:null,
+      temperature:now-this.temperatureAt<6000?this.temperature:null,
+      width:current?pic.width:null,height:current?pic.height:null,
       fps:current?rates.complete:null,kBps:now-this.at<1800?this.kBps:null,
       offset:now-this.offsetAt<4500?this.offset:null,device};
   }

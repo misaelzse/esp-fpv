@@ -176,3 +176,23 @@ test('only a fresh blocked report can name a known Betaflight reason',()=>{
   assert.equal(b.reason,'unsafe');
   assert.equal(status(60),'—');
 });
+
+test('BT has its own lifetime, is optional, never confirms a stick or keeps the session alive',()=>{
+  const b=connected(), last=b.replyAt;
+  b.step(80);
+  assert.equal(b.view(82).temperature,null);
+  b.line('BT 47 18',86);
+  assert.equal(b.view(87).temperature,47);
+  assert.equal(b.view(87).load,18);
+  for (const line of ['BT 0 0','BT 5 101','BT -1 4','BT 151 0','BT 18 19 20','BT NaN 34']) b.line(line,89);
+  assert.equal(b.reason,null);
+  assert.equal(b.view(6085).temperature,47);
+  assert.equal(b.view(6086).load,null);
+  assert.equal(b.replyAt,last);
+  assert(b.waiting);
+  assert.equal(b.step(160),undefined); // on-time poll, reply still missing
+  b.line('BT 56 25',255);
+  b.line('BT 56 25',260);
+  assert.equal(b.reason,'timeout');
+  assert.equal(b.view(261).temperature,null);
+});

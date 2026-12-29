@@ -139,6 +139,7 @@ export class Transmitter {
         if (line.startsWith('BA2 ') && s.axes) {
           s.lastAck=s.bench.sequence;
           s.ackAt=performance.now();
+          s.commandMs=s.ackAt-s.bench.sentAt;
           this.observe('channels',s.ackAt,s.axes);
         }
         else if (!line.startsWith('BA2 ')) this.observe('record',performance.now(),line);
@@ -174,7 +175,7 @@ export class Transmitter {
       if (this.session !== s || s.closing) return;
       if (!lock) return this.close('busy');
       s.asked=true;
-      s.started=performance.now();s.maxGap=0;s.ackAt=s.lastAck=undefined;
+      s.started=performance.now();s.maxGap=0;s.ackAt=s.lastAck=s.commandMs=undefined;
       s.phase='start';
       this.notify('start');
       this.timeout(s,'timeout');

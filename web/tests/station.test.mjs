@@ -80,3 +80,15 @@ test('gain-derived guesses, wrong channels and the receiver test pattern do not 
   s.epoch--;s.rx.confirmed=false;
   assert.equal(stats.read(s,103),null);
 });
+
+test('C5 temperature expires after six seconds and never supplies a video lock',()=>{
+  const stats=new VideoLinkStats(0),s=session();
+  assert.equal(stats.read(s,0).temperature,null);
+  stats.report('TEMP c=48',s.tuner,80);
+  for(const line of ['TEMP c=126','TEMP c=-41','TEMP c=34.5','TEMP c=0 extra','TEMP c=NaN','BT 44 22'])
+    stats.report(line,s.tuner,3000);
+  assert.equal(stats.read(s,6079).temperature,48);
+  assert.equal(stats.read(s,6080).temperature,null);
+  assert.equal(stats.read(s,6080).signal,null);
+  assert.equal(stats.read(s,6080).device,null);
+});
