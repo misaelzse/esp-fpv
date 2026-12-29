@@ -104,18 +104,19 @@ The control panel sends stick positions to the C3 over USB. The C3 encodes them 
 
 ### Video performance
 
-![Refresh in row equivalents per second. USB builds v4, v10, v11 and v14 reached 8.3, 23.0, 24.7 and 29.3 Hz.](docs/media/usb-rates.svg)
+![Refresh in row equivalents per second. USB builds v4, v10, v11, v14 and v21 Fast reached 8.3, 23.0, 24.7, 29.3 and 58.2 Hz.](docs/media/usb-rates.svg)
 
-[Four Air65 recordings](docs/video-measurements.md) with the same 160 × 120 format. **Refresh** counts valid brightness rows per second divided by picture height. Conditions varied between runs.
+[Five Air65 recordings](docs/video-measurements.md) with the same 160 × 120 format. **Refresh** counts valid brightness rows per second divided by picture height. Conditions varied between runs.
 
 | XIAO ESP32-C5, Mac, NTSC, 4 bits | Refresh | USB | Median rows |
 | --- | ---: | ---: | ---: |
 | Test card, 160 × 120 | 46.6 Hz | 515 kB/s | 106 of 120 |
 | Test card, 240 × 180 | 28.3 Hz | 673 kB/s | 160 of 180 |
 | Test card, 320 × 240 | 17.1 Hz | 706 kB/s | 169 of 240 |
-| Air65, R3, color, 160 × 120 | 29.3 Hz | 367 kB/s | 94.5 of 120 |
+| Air65, R3, color, 160 × 120 · v14 | 29.3 Hz | 367 kB/s | 94.5 of 120 |
+| Air65, R3, color, 160 × 120 · v21 Fast | 58.2 Hz | 732 kB/s | 120 of 120 |
 
-In 8 seconds, **3 of 268** Air65 pictures were complete and **82** contained at least 90% of the rows. Camera-to-screen delay is not specified. [Receiver measurements](video/firmware/README.md) · [How to check a recording](docs/video-measurements.md#check-another-recording)
+In a 12-second v21 Fast capture, **646 of 651** pictures contained all 120 brightness rows. That works out to **53.8 complete pictures per second** at the USB port. The row-equivalent rate includes repeated rows. These counts do not measure display latency or guarantee full color coverage. [Receiver measurements](video/firmware/README.md) · [How to check a recording](docs/video-measurements.md#check-another-recording)
 
 ### Other ways to see analog video
 
@@ -258,18 +259,19 @@ El panel manda la posición de los sticks a la C3 por USB. La C3 la codifica en 
 
 ### Rendimiento del video
 
-![Frecuencia equivalente por filas. Las versiones v4, v10, v11 y v14 dieron 8,3, 23,0, 24,7 y 29,3 Hz.](docs/media/usb-rates.svg)
+![Frecuencia equivalente por filas. Las versiones v4, v10, v11, v14 y v21 Rápido dieron 8,3, 23,0, 24,7, 29,3 y 58,2 Hz.](docs/media/usb-rates.svg)
 
-[Cuatro grabaciones del Air65](docs/video-measurements.md#español) en el mismo formato de 160 × 120. El **refresco** se calcula dividiendo las filas de brillo válidas por segundo por la altura de la imagen. Las condiciones variaron entre pruebas.
+[Cinco grabaciones del Air65](docs/video-measurements.md#español) en el mismo formato de 160 × 120. El **refresco** se calcula dividiendo las filas de brillo válidas por segundo por la altura de la imagen. Las condiciones variaron entre pruebas.
 
 | XIAO ESP32-C5, Mac, NTSC, 4 bits | Refresco | USB | Mediana de filas |
 | --- | ---: | ---: | ---: |
 | Carta de ajuste, 160 × 120 | 46,6 Hz | 515 kB/s | 106 de 120 |
 | Carta de ajuste, 240 × 180 | 28,3 Hz | 673 kB/s | 160 de 180 |
 | Carta de ajuste, 320 × 240 | 17,1 Hz | 706 kB/s | 169 de 240 |
-| Air65, R3, color, 160 × 120 | 29,3 Hz | 367 kB/s | 94,5 de 120 |
+| Air65, R3, color, 160 × 120 · v14 | 29,3 Hz | 367 kB/s | 94,5 de 120 |
+| Air65, R3, color, 160 × 120 · v21 Rápido | 58,2 Hz | 732 kB/s | 120 de 120 |
 
-En 8 segundos llegaron completas **3 de 268** imágenes del Air65 y **82** contenían al menos el 90 % de las filas. Demora de la cámara a la pantalla sin especificar. [Mediciones del receptor](video/firmware/README.md#español) · [Cómo comprobar una grabación](docs/video-measurements.md#comprobar-otra-grabación)
+En una captura de 12 segundos con v21 en modo Rápido llegaron las 120 filas de brillo en **646 de 651** imágenes. Son **53,8 imágenes completas por segundo** en el puerto USB. El cálculo por filas incluye las repetidas. Estos datos no miden la demora de la pantalla ni garantizan que haya color en toda la imagen. [Mediciones del receptor](video/firmware/README.md#español) · [Cómo comprobar una grabación](docs/video-measurements.md#comprobar-otra-grabación)
 
 ### Otras formas de ver video analógico
 

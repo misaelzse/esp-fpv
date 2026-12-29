@@ -166,14 +166,14 @@ write('how-it-works.svg',diagram(false));
 write('como-funciona.svg',diagram(true));
 
 // Measured values and conditions are in docs/video-measurements.md.
-const bars=[[4,8.3],[10,23],[11,24.7],[14,29.3]].map(([version,rate],i)=>`
+const bars=[[4,8.3],[10,23],[11,24.7],[14,29.3],[21,58.2]].map(([version,rate],i)=>`
   <g transform="translate(0 ${i*54+20})">
     <text x="90" y="28" text-anchor="end">v${version}</text>
-    <rect x="119" y="4" width="${Math.round(rate*14)}" height="30" rx="7" fill="${i===3?amber:'#81ccff'}"/>
+    <rect x="119" y="4" width="${Math.round(rate*7)}" height="30" rx="7" fill="${i===4?amber:'#81ccff'}"/>
     <text x="559" y="28">${rate.toFixed(1)} Hz</text>
   </g>`).join('');
-write('usb-rates.svg',svg(720,240,'Air65 · NTSC · 160 × 120 · USB',`
-  <rect width="720" height="240" rx="22" fill="${ink}"/>
+write('usb-rates.svg',svg(720,294,'Air65 · NTSC · 160 × 120 · USB',`
+  <rect width="720" height="294" rx="22" fill="${ink}"/>
   <g font-size="28" font-weight="bold" font-family="sans-serif" fill="${paper}">${bars}
   </g>`));
 
