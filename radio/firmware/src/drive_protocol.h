@@ -9,6 +9,7 @@
 /* 15 turns of the drone to answer. With one packet in five lost in each direction, five turns in a row, or the three link
  * reports in a row after which BENCH65 ends, stay away twice a minute, and eleven turns not once in ten hours. */
 #define DRIVE_SILENCE_US  1000000
+#define DRIVE_REPORT_US   300000  /* so long after a change, a mode can still arrive that the drone had before */
 #define DRIVE_LAST_NUMBER 99999   /* 1 follows, after 66 minutes with a command every 40 ms */
 
 /* The highest throttle in "DRIVE65 1700", or 0 if it is not a number from 1100 to 2000. */
@@ -41,7 +42,7 @@ static bool drive_linked(const bench_state_t *b, int64_t now) {
 static void drive_hear(bench_state_t *b, int64_t now) {
     if (bench_live(&b->tlm, now)) b->had_link = true;
     if (b->armed_request && !strcmp(b->tlm.mode, "ANGL")) b->arm_confirmed = true;
-    if (b->tlm.mode_at > b->await_disarm_since && drive_disarmed(&b->tlm)) b->await_disarm_since = 0;
+    if (b->tlm.mode_at - b->await_disarm_since >= DRIVE_REPORT_US && drive_disarmed(&b->tlm)) b->await_disarm_since = 0;
 }
 
 /* What stands against asking to arm, or against staying armed. Low battery, a weak link or late reports do not disarm. */
@@ -99,6 +100,12 @@ static void drive_watch(bench_state_t *b, int64_t now, bool stop) {
     if (reason) drive_refuse(b, now, reason);
 }
 
+/* With the arm channel low, only a drone that is known to be disarmed gets throttle. One that missed the last packets with
+ * arm low, of this session or of the one before, is still armed. */
+static bool drive_throttle_free(const bench_state_t *b) {
+    return b->arm_confirmed || (!b->throttle_cut && !b->await_disarm_since && drive_disarmed(&b->tlm));
+}
+
 static bool drive_input(bench_state_t *b, unsigned seq, bench_controls_t c, int64_t now) {
     if (b->stopped || now < b->last_usb || now - b->last_usb >= BENCH_USB_US ||
         seq != b->sequence % DRIVE_LAST_NUMBER + 1 || !drive_in_range(b, c)) {
@@ -113,7 +120,7 @@ static bool drive_input(bench_state_t *b, unsigned seq, bench_controls_t c, int6
     b->sequence = seq;
     b->last_usb = now;
     c.arm = b->armed_request;
-    if (b->throttle_cut) c.throttle = bench_idle.throttle;
+    if (!drive_throttle_free(b)) c.throttle = bench_idle.throttle;
     b->request = c;
     return true;
 }

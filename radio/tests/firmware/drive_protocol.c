@@ -344,6 +344,42 @@ static void arming_again_needs_a_new_report(void) {
     release();
     raise_arm();
 }
+/* A mode takes two answers of the drone, which may have to be repeated. */
+static void a_report_can_be_older_than_the_release(void) {
+    open_desk();
+    raise_arm();
+    release();
+    desk.app.throttle = 1600;
+    commands(280000);
+    assert(answers("1 0 0 disarm") && arm_is_low());
+    command_after(COMMAND_US);
+    assert(answers("1 0 0 center") && board->request.throttle == 1600 && !board->armed_request);
+}
+/* It may have missed the last packets with arm low, of this session or of the one before. */
+static void a_drone_that_may_be_armed_gets_no_throttle(void) {
+    open_desk();
+    desk.app.throttle = 1600;
+    memset(board->tlm.mode, 0, sizeof(board->tlm.mode));
+    desk.mode_silent = true;
+    commands(400000);
+    assert(board->request.throttle == 1000);
+    desk.mode_silent = false;
+    desk.mode = "ANGL";
+    commands(400000);
+    assert(board->request.throttle == 1000);
+    desk.mode = "HOR!";
+    command_after(COMMAND_US);
+    assert(board->request.throttle == 1600 && !board->armed_request);
+
+    open_armed();
+    release();
+    desk.app.throttle = 1600;
+    commands(400000);
+    assert(board->request.throttle == 1000);
+    desk.mode = "ANGL*";
+    command_after(COMMAND_US);
+    assert(board->request.throttle == 1600 && !board->armed_request);
+}
 static void a_drone_that_disarms_itself_is_followed(void) {
     static const char *const modes[] = {"ANGL*", "ANGL!", "HOR!", "ACRO*", "AIR?"};
     for (unsigned i = 0; i < sizeof(modes) / sizeof(*modes); i++) {
@@ -492,6 +528,8 @@ int main(void) {
     a_pause_while_asking_refuses();
     the_switch_disarms();
     arming_again_needs_a_new_report();
+    a_report_can_be_older_than_the_release();
+    a_drone_that_may_be_armed_gets_no_throttle();
     a_drone_that_disarms_itself_is_followed();
     every_end_disarms();
     wrong_lines_end();
