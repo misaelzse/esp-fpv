@@ -83,6 +83,21 @@ test('five native ports, only the confirmed C3 receives the profile query, never
   for(const p of [radar,video,radio,target]) closed(p);
 });
 
+test('the closing line of the last session identifies the video board after a reload',async()=>{
+  const stale='USBVIDEO off frames=568 packets=136441 kB=25187\nHB t_s=681 stage=ready gain=83 menu=0 startup=0 busy=0\nTEMP c=51\n';
+  const video=port('c5',(s,input)=>{ if (s===T) input.enqueue(encode(stale+camera)); });
+  const radio=port('c3');
+  const {port:found,prefix}=await discover(serialTransport(registry([video,radio]),'c5'),'c5');
+  assert.equal(found,video);
+  assert.equal(video.closed,0);
+  assert.deepEqual(radio.writes,[]);
+  assert.equal(new TextDecoder().decode(prefix[0]).startsWith('USBVIDEO off frames=568'),true);
+  const other=port('c5',(s,input)=>{ if (s===T) input.enqueue(encode(stale)); });
+  await assert.rejects(discover(serialTransport(registry([other]),'c3'),'c3',{expected:c3}),/wrong/);
+  assert.deepEqual(other.writes,[T]);
+  closed(other);
+});
+
 test('C6 monitor insists on its own exact identity and an ERR from T before sending ID?',async()=>{
   const [video,txBoard,target]=['c5','c3','c6'].map(k=>port(k));
   const events=[];

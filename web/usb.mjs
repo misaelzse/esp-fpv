@@ -101,7 +101,8 @@ async function probe(port,kind,expected,signal,manual) {
         const row=bad?'':line;
         line='';bad=false;
         if (!row) continue;
-        const picture=/^(C5VRX5 version=\S+|USBVIDEO (?:off depth=[48]bit|on (?:std=\S+ depth=[48]bit|\d+x\d+\/\d+ [48]bit)))(?: |$)/.test(row);
+        // The board may still hold the closing line of the last session: off frames=...
+        const picture=/^(C5VRX5 version=\S+|USBVIDEO (?:off (?:depth=[48]bit|frames=\d+)|on (?:std=\S+ depth=[48]bit|\d+x\d+\/\d+ [48]bit)))(?: |$)/.test(row);
         if (video ? picture : checkingId && row===expected) {
           valid=true;
           return prefix;
