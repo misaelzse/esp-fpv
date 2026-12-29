@@ -3,12 +3,12 @@ import {armTexts} from './arm-texts.mjs';
 import {benchLimit} from './drive.mjs';
 
 // What the switch shows: a state with its color, whether the lever is up, and one line that explains it.
-export function armLook(view, older, lang) {
+export function armLook(view, older, lang, unconfirmed = false) {
   const {states, notes, reasons, limit} = armTexts[lang];
-  const state = view?.arm ?? 'disarmed';
+  const state = view?.drone === 'silent' ? 'silent' : view?.arm ?? 'disarmed';
   const note = () => {
     if (older) return notes.older;
-    if (!view) return notes.closed;
+    if (!view) return unconfirmed ? notes.ended : notes.closed;
     if (!view.ready) return notes.search;
     if (state === 'refused') return reasons[view.refusal];
     if (state === 'disarmed') return notes[view.objection] ?? reasons[view.objection];
@@ -25,10 +25,10 @@ export function armLook(view, older, lang) {
   };
 }
 
-// The line at the top of the page. Until the drone has reported that it is disarmed, it does not say so.
+// The line at the top of the page: the drone, not the switch. The bench session never arms and does not name a drone state.
 export function armGuard(view, lang) {
   const {states, guard} = armTexts[lang];
-  return guard.replace('{state}', states[['armed', 'disarming'].includes(view?.arm) ? view.arm : 'disarmed']);
+  return guard.replace('{state}', states[view ? view.drone ?? 'disarmed' : 'closed']);
 }
 
 const markup = `
@@ -52,8 +52,10 @@ export function bindArmSwitch(slot, flick) {
   lever.onclick = flick;
   // Space belongs to the sticks, and a key that is held must not flick the switch again and again.
   lever.onkeydown = event => { if (event.repeat || event.code === 'Space') event.preventDefault(); };
+  let unconfirmed = false; // the last session ended before the drone reported that it is disarmed
   return function paint(view, older, lang) {
-    const look = armLook(view, older, lang);
+    if (view) unconfirmed = view.drone !== 'disarmed';
+    const look = armLook(view, older, lang, unconfirmed);
     slot.dataset.arm = look.state;
     lever.disabled = !look.usable;
     lever.setAttribute('aria-checked', String(look.up));

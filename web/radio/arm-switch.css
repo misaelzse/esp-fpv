@@ -1,6 +1,6 @@
 /* The arm switch, in a row of its own between the sticks and the choice of input of the Controls mode. */
 #armSlot {--arm:#8fa3b8}
-#armSlot:is([data-arm="asking"],[data-arm="disarming"]) {--arm:#ffc45a}
+#armSlot:is([data-arm="asking"],[data-arm="disarming"],[data-arm="silent"]) {--arm:#ffc45a}
 #armSlot[data-arm="armed"] {--arm:#ff3b30}
 #armSlot[data-arm="refused"] {--arm:#ff9e80}
 #flightDeck:not([data-console]) #armSlot {display:none}

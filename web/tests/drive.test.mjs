@@ -181,11 +181,37 @@ test('every state and reason has words in both languages', async () => {
     assert.deepEqual(Object.keys(armTexts[lang].reasons), Object.keys(armTexts.en.reasons));
   }
 });
-test('the page says disarmed only after the drone has reported it', () => {
-  const guard = arm => armGuard({arm}, 'en');
-  assert.deepEqual(['asking', 'armed', 'disarming', 'refused'].map(guard),
-    ['Disarmed', 'ARMED', 'Disarming…', 'Disarmed'].map(word => word + ' · Bench only'));
-  assert.equal(armLook(undefined, false, 'en').word, 'No session');
+test('the page calls the drone armed or disarmed only while a report of the drone says so', () => {
+  const desk = new Desk().asking();
+  const words = (after = 0) => {
+    const view = desk.page.view(desk.now + after);
+    return [armLook(view, false, 'en').word, armGuard(view, 'en').split(' · ')[0]];
+  };
+  assert.deepEqual(words(), ['Asking…', 'Asking…']);
+  desk.page.line('BF ANGL', desk.now);
+  desk.exchange('1 1 1 armed');
+  assert.deepEqual(words(), ['ARMED', 'ARMED']);
+  assert.deepEqual(words(1599 - 40), ['ARMED', 'ARMED']);
+  assert.deepEqual(words(1600), ['No report', 'No report']);
+  desk.exchange('1 0 0 limit');
+  desk.exchange('1 0 0 disarm');
+  assert.deepEqual(words(), ['Refused', 'Disarming…'], 'a refusal does not make it disarmed');
+  desk.exchange();
+  assert.deepEqual(words(), ['Refused', 'Disarmed']);
+  assert.equal(armGuard({mode: 'ANGL*'}, 'en'), 'Disarmed · Bench only', 'the disarmed bench');
+});
+test('without a session the page does not call the drone disarmed', () => {
+  assert.equal(armGuard(undefined, 'en'), 'No session · Bench only');
+  assert.match(armLook(undefined, false, 'en').note, /Connect the board/);
+  assert.match(armLook(undefined, false, 'en', true).note, /Hold it until the motors stop/);
+});
+test('the last command and STOP are written before the page is painted, also when that fails', async () => {
+  const desk = new Desk().armed(), order = [];
+  const device = new Transmitter(state => { order.push(state); throw Error('paint'); });
+  device.session = {phase: 'live', asked: true, bench: desk.page, send: async line => { order.push(line); }};
+  await assert.rejects(device.close('stopped'), /paint/);
+  assert.match(order[0], /^B2 \d{5} 1500 1500 1500 1000 0 0\nSTOP\n$/);
+  assert.equal(order[1], 'closing');
 });
 test('throttle stays while armed and returns to rest otherwise', () => {
   const input = new BenchInputs();

@@ -3,7 +3,7 @@
 function fakeDrive() {
   const restMs=300, confirmMs=120, rest='1500 1500 1500 1000 0';
   const rig=window.fixture;
-  const state={linked:true, objection:'', arms:true, armed:false, asking:false, commands:[]};
+  const state={linked:true, objection:'', arms:true, tellsMode:true, armed:false, asking:false, commands:[]};
   let askedAt=0, restAt=null, refused='', count=0, last=0, open=false;
   const disarm=() => { state.armed=state.asking=false; };
 
@@ -14,7 +14,7 @@ function fakeDrive() {
   }
   function report(horizon) {
     rig.send('BL '+(++count)+' 48 0 92 2 1');
-    rig.send('BF '+(horizon==='1' && !state.asking ? 'HOR' : 'ANGL')+(state.armed ? '' : '*'));
+    if (state.tellsMode) rig.send('BF '+(horizon==='1' && !state.asking ? 'HOR' : 'ANGL')+(state.armed ? '' : '*'));
     rig.send('BV 1 381 '+(state.armed ? 240 : 6)+' 12');
     if (state.armed) rig.send('BI 300 -200 9000');
   }

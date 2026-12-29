@@ -82,6 +82,29 @@ async function switchAndSticks(page) {
   assert.equal((await last(page)).arm,true,'Space stays armed, also with the focus on the switch');
   assert.match(await text(page,'flightNeutral'),/stays armed/);
 }
+async function reportStaysAway(page) {
+  await page.evaluate(()=>{fixture.drive.tellsMode=false;});
+  await becomes(page,'silent');
+  assert.equal(await text(page,'armState'),'No report');
+  assert.match(await text(page,'benchGuard'),/No report/);
+  assert.equal((await last(page)).arm,true);
+  await page.evaluate(()=>{fixture.drive.tellsMode=true;});
+  await becomes(page,'armed');
+}
+// macOS sends no keyup for a key that is released while Command is down.
+async function commandLetsGo(page) {
+  await page.keyboard.down('w');
+  await page.waitForTimeout(80);
+  await page.keyboard.down('Meta');
+  await page.waitForTimeout(80);
+  const height=await throttle(page);
+  await page.waitForTimeout(250);
+  assert.equal(await throttle(page),height);
+  await page.keyboard.up('Meta');
+  await page.keyboard.up('w');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(()=>fixture.drive.commands.at(-1).sticks==='1500 1500 1500 1000 0');
+}
 async function padKeepsThrottle(page) {
   const pad=await page.locator('#flightLeft').boundingBox();
   const x=pad.x+pad.width/2, y=pad.y+pad.height/2;
@@ -92,6 +115,40 @@ async function padKeepsThrottle(page) {
   await page.mouse.up();
   await page.waitForFunction(()=>document.querySelector('#bench-yaw').textContent==='1500');
   assert.ok(await throttle(page)>1040,'the pad keeps the height');
+  // Disarmed with a finger still on the pad.
+  await page.mouse.down();
+  await page.mouse.move(x,y-60);
+  await page.keyboard.press('r');
+  await becomes(page,'disarmed');
+  await page.mouse.move(x,y-70);
+  await page.waitForTimeout(80);
+  assert.equal(await throttle(page),1000,'the pad lets go');
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+}
+async function heldKeyFlicksOnce(page) {
+  const before=await page.evaluate(()=>fixture.drive.commands.length);
+  await page.keyboard.down('r');
+  await becomes(page,'armed');
+  for (let i=0;i<5;i++) {
+    await page.keyboard.down('r'); // a repeated keydown
+    await page.waitForTimeout(60); // time for a command
+  }
+  await page.keyboard.up('r');
+  const flicks=await page.evaluate(before=>fixture.drive.commands.slice(before-1)
+    .filter((command,i,all)=>i && command.arm!==all[i-1].arm).length,before);
+  assert.equal(flicks,1);
+}
+async function newSessionIsDisarmed(page) {
+  await arm(page);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('r');
+  await page.locator('#flightConnect').waitFor();
+  const before=await page.evaluate(()=>fixture.drive.commands.length);
+  await start(page);
+  await page.waitForTimeout(400);
+  const armed=await page.evaluate(before=>fixture.drive.commands.slice(before).filter(command=>command.arm).length,before);
+  assert.equal(armed,0,'arm is off after a new connection');
 }
 async function everyWayDown(page) {
   await page.keyboard.press('r');
@@ -121,6 +178,7 @@ async function refusals(page) {
 }
 const ends={
   escape:page=>page.keyboard.press('Escape'),
+  'escape with Command':page=>page.keyboard.press('Meta+Escape'),
   blur:page=>page.evaluate(()=>window.dispatchEvent(new Event('blur'))),
   hidden:page=>page.evaluate(()=>{
     Object.defineProperty(document,'hidden',{configurable:true,value:true});
@@ -156,6 +214,10 @@ async function endsTakeArmBack(browser,base) {
     await hold(page,'w',200);
     await end(page);
     await page.waitForFunction(()=>fixture.writes.at(-1).endsWith('STOP\n'));
+    if (name!=='tab') {
+      await page.waitForFunction(()=>document.querySelector('#armState').textContent==='No session');
+      assert.match(await text(page,'armNote'),/Hold it until the motors stop/,name);
+    }
     const farewell=await page.evaluate(()=>fixture.writes.at(-1));
     assert.match(farewell,/^B2 \d{5} 1500 1500 1500 1000 0 0\nSTOP\n$/,name);
     assert.deepEqual(page.errors,[],name);
@@ -208,15 +270,19 @@ async function fits(browser,base) {
   try {
     const page=await openControls(browser,base,'en');
     await switchAndSticks(page);
+    await reportStaysAway(page);
+    await commandLetsGo(page);
     await padKeepsThrottle(page);
+    await heldKeyFlicksOnce(page);
     await everyWayDown(page);
     await refusals(page);
+    await newSessionIsDisarmed(page);
     assert.deepEqual(page.errors,[]);
     await page.close();
     await endsTakeArmBack(browser,base);
     await noSwitchOnEsp8266(browser,base);
     await fits(browser,base);
-    console.log('OK arm switch: four states, sticks while armed, '+Object.keys(ends).length+' ways out, six sizes');
+    console.log('OK arm switch: every state, sticks while armed, '+Object.keys(ends).length+' ways out, six sizes');
   } finally {
     await browser.close();
     app.closeAllConnections();

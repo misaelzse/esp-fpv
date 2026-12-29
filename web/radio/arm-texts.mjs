@@ -3,14 +3,17 @@ export const armTexts = {
   es: {
     name: 'Llave de armado', warning: 'Los motores giran. Sujetá el dron y sacá las hélices.',
     limit: 'Límite de gas: banco {percent} %',
-    states: {disarmed: 'Desarmado', asking: 'Pidiendo…', armed: 'ARMADO', disarming: 'Desarmando…', refused: 'Rechazado', closed: 'Sin sesión'},
+    states: {disarmed: 'Desarmado', asking: 'Pidiendo…', armed: 'ARMADO', silent: 'Sin informe', disarming: 'Desarmando…',
+      refused: 'Rechazado', closed: 'Sin sesión'},
     notes: {
       closed: 'Conectá la placa e iniciá la sesión.',
       older: 'La placa necesita el programa nuevo para armar. Podés usar la sesión desarmada.',
-      search: 'Esperando al dron.',
+      ended: 'La sesión terminó sin que el dron confirme que se desarmó. Sostenelo hasta que paren los motores.',
+      search: 'Ahora conectá la batería del dron.',
       ready: 'Listo para armar.',
       asking: 'Dejá los sticks en reposo.',
       armed: 'R o la llave desarman. Esc termina todo.',
+      silent: 'El dron estaba armado y dejó de informarlo. R o la llave desarman.',
       disarming: 'Esperando que el dron lo confirme.',
     },
     reasons: {
@@ -32,14 +35,17 @@ export const armTexts = {
   en: {
     name: 'Arm switch', warning: 'The motors turn. Hold the drone and remove the propellers.',
     limit: 'Throttle limit: bench {percent} %',
-    states: {disarmed: 'Disarmed', asking: 'Asking…', armed: 'ARMED', disarming: 'Disarming…', refused: 'Refused', closed: 'No session'},
+    states: {disarmed: 'Disarmed', asking: 'Asking…', armed: 'ARMED', silent: 'No report', disarming: 'Disarming…',
+      refused: 'Refused', closed: 'No session'},
     notes: {
       closed: 'Connect the board and start the session.',
       older: 'The board needs the new program to arm. You can use the disarmed session.',
-      search: 'Waiting for the drone.',
+      ended: 'The session ended before the drone confirmed that it disarmed. Hold it until the motors stop.',
+      search: 'Now connect the drone’s battery.',
       ready: 'Ready to arm.',
       asking: 'Leave the sticks at rest.',
       armed: 'R or the switch disarms. Esc ends everything.',
+      silent: 'The drone was armed and stopped reporting it. R or the switch disarms.',
       disarming: 'Waiting for the drone to confirm it.',
     },
     reasons: {

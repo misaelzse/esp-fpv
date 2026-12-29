@@ -145,9 +145,17 @@ export class Drive extends Bench {
     return answer !== 'disarm';
   }
 
+  // What is known about the drone itself. Armed takes a recent report of it. After the switch went down, disarmed does too.
+  #drone(mode) {
+    if (this.arm === 'armed') return mode ? 'armed' : 'silent';
+    if (this.arm === 'disarming' || this.objection === 'disarm') return 'disarming';
+    return this.arm === 'asking' ? 'asking' : 'disarmed';
+  }
+
   view(now) {
-    return {...super.view(now), arm: this.arm, switchUp: this.switchUp, refusal: this.refusal, objection: this.objection,
-      limit: this.limit};
+    const view = super.view(now);
+    return {...view, arm: this.arm, drone: this.#drone(view.mode), switchUp: this.switchUp, refusal: this.refusal,
+      objection: this.objection, limit: this.limit};
   }
 }
 
