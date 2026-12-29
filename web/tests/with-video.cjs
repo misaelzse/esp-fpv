@@ -17,6 +17,7 @@ module.exports = async function withVideo(page,shot,kind) {
   });
   await page.evaluate(fakeSerial);
   await click('Badge');
+  await page.locator('[data-board=c6]').click();
   await click('Connect');
   await page.waitForFunction(()=>document.querySelector('#flightMode').textContent==='ANGL*');
   await click('Close');
@@ -39,7 +40,8 @@ module.exports = async function withVideo(page,shot,kind) {
   await page.waitForFunction(()=>window.redraws>1 && fixture.seq>4);
   for (const [width,height,name] of [[1280,800,'desk'],[844,390,'wide'],[390,844,'narrow'],[568,320,'small'],[480,320,'mini'],[320,568,'portrait']]) {
     await page.setViewportSize({width,height});
-    const clear=await ui('Panel').evaluate(panel=>{
+    const clear=await ui('Deck').evaluate(panel=>{
+      if (document.querySelector('#flightPanel').open || panel.hidden) return false;
       if(getComputedStyle(panel).backgroundColor !== 'rgba(0, 0, 0, 0)') return false;
       return ['Left','Right','Horizon','Actions','Data','Feedback'].every(name=>{
         const r=document.getElementById('flight'+name).getBoundingClientRect();

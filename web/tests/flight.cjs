@@ -34,7 +34,8 @@ async function exercise(engine,base) {
     async function fit(width,height,name) {
       await page.setViewportSize({width,height});
       const stats=await page.evaluate(()=>{
-        const p=document.querySelector('#flightPanel');
+        const d=document.querySelector('#flightDeck');
+        const p=d.hidden?document.querySelector('#flightPanel'):d;
         const list=[...p.querySelectorAll('button:not([disabled]),input')].filter(b=>b.getClientRects().length);
         return {overflow:p.scrollWidth-p.clientWidth, scroll:p.scrollHeight-p.clientHeight,
           unreachable:list.filter(el=>{
@@ -144,8 +145,9 @@ async function exercise(engine,base) {
     await fit(568,320,'sticks-short');
     await fit(320,568,'sticks-small');
     const stick=await ui('Right').boundingBox();
-    await page.mouse.move(stick.x+stick.width*.75,stick.y+stick.height*.25);
+    await page.mouse.move(stick.x+stick.width*.5,stick.y+stick.height*.5);
     await page.mouse.down();
+    await page.mouse.move(stick.x+stick.width*.75,stick.y+stick.height*.25);
     // A quarter-width offset is 0.25 / 0.38 of full travel. Angle
     // softens this to about 1602 us. Allow a pixel of pointer rounding.
     await wait(()=>fixture.writes.some(s=>{
@@ -186,7 +188,7 @@ async function exercise(engine,base) {
     await ui('Safe').check();
     await ui('Start').click();
     await wait(()=>fixture.seq>2);
-    await ui('Close').click();
+    await ui('Stop').click();
     await wait(()=>fixture.writes.at(-1)==='STOP\n');
     await wait(()=>fixture.closed===fixture.opened);
     assert.ok((await log()).filter(s=>s.startsWith('B2')).every(s=>s.endsWith(' 0\n')));

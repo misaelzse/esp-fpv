@@ -3,6 +3,7 @@ function fakeSerial() {
   let input,timer;
   const enc=new TextEncoder();
   const rig=window.fixture={
+    pads:[],
     kind:'c6', paired:true, calls:[], writes:[], closed:0, opened:0,
     answer:true, linked:true, received:0, seq:0, mode:'ANGL*', end:false,
     unplug() {clearInterval(timer); input.error(new Error('unplug'));},
@@ -12,6 +13,7 @@ function fakeSerial() {
       input.enqueue(bytes.slice(3));
     },
   };
+  Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>rig.pads});
   Object.defineProperty(navigator,'serial',{configurable:true,value:{async requestPort({filters}) {
     rig.calls.push(filters);
     if (rig.kind==='cancel') throw new DOMException('cancelled','NotFoundError');

@@ -1,8 +1,9 @@
 import {Monitor} from './link.mjs';
 import {accept, freshState, live} from './protocol.mjs';
 import {Transmitter, transmitters} from './transmitter.mjs';
-import {layout, receiverView} from './layout.mjs';
-import {bindStick} from './sticks.mjs';
+import {layout, receiverView, drawModel} from './layout.mjs';
+import {neutral,flightStatus} from './bench.mjs';
+import {bindInputs} from './sticks.mjs';
 
 const labels = {
   idle:['Elegí una placa','Choose a board'],
@@ -25,9 +26,10 @@ const labels = {
   saving:['Guardando en la placa…','Saving to the board…'],
   ready:['Perfil guardado · Radio apagada','Profile saved · Radio off'],
   start:['Preparando el enlace…','Preparing link…'],
-  search:['Buscando al AIR65 · Desarmado','Waiting for AIR65 · Disarmed'],
+  search:['Ahora conectá la batería del dron','Now connect the drone’s battery'],
   live:['AIR65 · Mando desarmado','AIR65 · Disarmed controls'],
   notFound:['Sin respuesta del AIR65','No reply from AIR65'],
+  padLost:['Mando USB desconectado · Prueba detenida','USB controller disconnected · Test stopped'],
   invalid:['Respuesta USB inesperada','Unexpected USB response'],
   refused:['La placa rechazó la prueba','Board refused the test'],
   unsafe:['Estado de vuelo inesperado','Unexpected flight state'],
@@ -41,18 +43,25 @@ const $ = id => document.getElementById(id);
 function put(el, value) { if (el.textContent !== value) el.textContent=value; }
 
 export function setupFlight() {
-  const {open,badge,panel,translate}=layout();
+  const {open,badge,panel,deck,tabs,translate}=layout();
   const drawRx=receiverView(panel);
   const supported=Boolean(navigator.serial?.requestPort);
   const roles=Array.from(panel.querySelectorAll('[data-board]'));
   const q=new URLSearchParams(location.search);
-  let kind=['c3','esp8266'].includes(q.get('radio')) ? q.get('radio') : 'c6';
+  let kind=['c6','esp8266'].includes(q.get('radio')) ? q.get('radio') : 'c3';
   let phase='idle', lang='', playback=false, state=freshState(), animation, painted=0;
   const tr=(es,en) => lang === 'en' ? en : es;
   const receiver=new Monitor(change,(message,now) => accept(state,message,now));
   const tx=new Transmitter(change);
-  const left=bindStick($('flightLeft'),$('flightLeftOut'),true,() => tx.bench);
-  const right=bindStick($('flightRight'),$('flightRightOut'),false,() => tx.bench);
+  const preview={moving:true,demand:{...neutral}};
+  let consoleOn=false, exiting=false, poseKey='';
+  const simulate=()=>consoleOn && !exiting && !tx.session && !receiver.session && !isRx();
+  const target=()=>simulate()?preview:tx.bench;
+  const inputs=bindInputs({current:target,active:()=>tx.active || simulate(),deck,
+    toggle:()=> $('flightHorizon').click(),stop:reason=>{
+      if (tx.session) tx.close(reason);
+      else if (simulate()) leaveConsole();
+    }});
   const isRx=() => kind === 'c6';
   const device=() => isRx() ? receiver : tx;
   const name=() => isRx() ? 'ESP32-C6' : transmitters[kind].title;
@@ -69,13 +78,15 @@ export function setupFlight() {
     button.setAttribute('aria-pressed',String(horizon));
   }
   function change(next) {
+    const transition=next!==phase;
     phase=next;
+    if (transition && consoleOn && (next==='live' || next==='search')) deck.scrollTop=0;
     $('flightSafe').checked=false;
     $('flightStart').disabled=true;
     $('flightSecret').value='';
     if (next!=='live') {
-      left();
-      right();
+      Object.assign(preview.demand,neutral);
+      inputs.reset();
       showMode(false);
     }
     if (next!=='watch') state=freshState();
@@ -95,12 +106,16 @@ export function setupFlight() {
     if (which==='ready' && kind==='esp8266' && tx.session?.saved)
       return tr('Soltá FLASH. Podés iniciar la prueba cuando el banco esté listo.',
                 'Release FLASH. Start the test when your bench is ready.');
-    if (which==='ready') return tr('Solo se transmite después de iniciar. Cerrá el panel para detener la prueba.',
-        'Transmission starts when you press Start. Close this panel to stop the test.');
-    if (which==='search') return tr('Los sticks se habilitan al confirmar el retorno.','Sticks unlock once replies are confirmed.');
-    if (which==='live') return tr('Soltá para centrar y bajar el gas.','Release to center and lower throttle.');
+    if (which==='ready') return tr('Dejá el dron sin batería. Iniciá la búsqueda y conectala cuando te lo indique.',
+        'Leave the drone battery disconnected. Start the search and connect it when prompted.');
+    if (which==='search') return tr('Esperando el retorno. Mando en reposo y desarmado.','Waiting for a reply. Controls neutral and disarmed.');
+    if (which==='live') return tr('Cambiá el modo para comprobar el retorno del dron.',
+      'Change modes to check the aircraft reply.');
+    if (which==='notFound') return tr('Desconectá la batería. Volvé a conectar la placa y tocá Iniciar antes de poner la batería.',
+      'Disconnect the battery. Reconnect the board and press Start before plugging the battery back in.');
+    if (which==='padLost') return tr('Revisá el mando y volvé a iniciar en reposo.','Check the controller and restart with centered sticks.');
     if (which==='watch') return tr('Perfil guardado. El AIR65 puede estar quieto.','Profile saved. AIR65 can stay still.');
-    if (which==='notFound' || which==='lost') return tr('Revisá la vinculación y la alimentación del AIR65 antes de volver a probar.','Check the AIR65 binding and power before testing again.');
+    if (which==='lost') return tr('Revisá la vinculación y la alimentación del AIR65 antes de volver a probar.','Check the AIR65 binding and power before testing again.');
     if (isRx()) return tr('Conectá solo la C6. Si es nueva, elegí Enlazar para escuchar tu LiteRadio y el AIR65.',
                           'Connect only the C6. If new, choose Link to listen to your LiteRadio and AIR65.');
     return (kind==='esp8266' ? tr('Experimental · CH340. ','Experimental · CH340. ') : '')+
@@ -109,12 +124,17 @@ export function setupFlight() {
   function refresh() {
     const rx=isRx(), connected=!!device().session;
     const show = !supported ? 'unsupported' : playback && !connected ? 'playback' : phase;
-    const transmitting=tx.active, canMove=phase==='live' && transmitting;
+    const transmitting=tx.active, canMove=simulate() || phase==='live' && transmitting;
+    tabs.hidden=!consoleOn && (connected || playback);
+    open.hidden=!connected && !playback;
+    $('flightVideo').disabled=!consoleOn || exiting || phase==='closing';
+    $('flightTab').disabled=consoleOn;
     for (const role of roles) {
       role.setAttribute('aria-pressed',String(role.dataset.board===kind));
       role.disabled=connected && role.dataset.board!==kind;
     }
-    panel.toggleAttribute('data-driving',transmitting);
+    $('flightHeat').hidden=rx || ['setup','saving','retrySetup'].includes(phase);
+    if (!consoleOn) driveView(transmitting || (phase==='closing' && !deck.hidden));
     panel.toggleAttribute('data-listening',rx);
     panel.toggleAttribute('data-watching',phase==='watch');
     $('flightRoles').hidden=transmitting;
@@ -128,7 +148,7 @@ export function setupFlight() {
     $('flightReceiver').hidden=!rx;
     $('flightReadings').hidden=!(phase==='watch' || transmitting);
     $('flightActivity').hidden=!rx;
-    $('flightDrive').hidden=!transmitting;
+    $('flightDrive').hidden=deck.hidden;
     $('flightPair').hidden=!linking;
     $('flightSave').disabled=phase==='saving';
     $('flightSecret').disabled=phase==='saving';
@@ -139,17 +159,28 @@ export function setupFlight() {
     put($('flightConnect'),tr('Conectar ','Connect ')+name());
     $('flightStop').hidden=!connected;
     $('flightStop').disabled=phase==='closing';
+    if (consoleOn) {
+      if (tx.active) $('flightStop').setAttribute('aria-keyshortcuts','Escape');
+      else $('flightStop').removeAttribute('aria-keyshortcuts');
+      $('benchRadio').hidden=connected;
+      $('benchEnd').append($('flightStop'));
+      $('flightDrive').hidden=isRx();
+      deck.toggleAttribute('data-monitor',rx);
+      deck.toggleAttribute('data-linked',phase==='live' || phase==='watch');
+    }
     put($('flightStop'),transmitting ? tr('Detener','Stop') : tr('Desconectar','Disconnect'));
     $('flightClose').ariaLabel=transmitting ? tr('Detener y cerrar','Stop and close') : tr('Cerrar radio','Close radio');
-    if (transmitting) $('flightStop').focus({preventScroll:true});
+    $('flightNeutral').disabled=!canMove;
+    for (const button of deck.querySelectorAll('[data-method]')) button.disabled=!canMove;
     if (!connected) panel.scrollTop=0;
     paint(performance.now());
     cancelAnimationFrame(animation);
-    if (phase==='watch' || transmitting) animation=requestAnimationFrame(loop);
+    if (phase==='watch' || transmitting || consoleOn) animation=requestAnimationFrame(loop);
   }
   function loop(now) {
-    if (phase!=='watch' && !tx.active) return;
-    if (now-painted >= (panel.open?29:140)) paint(now);
+    if (phase!=='watch' && !tx.active && !consoleOn) return;
+    if (tx.active || simulate()) inputs.tick(now);
+    if (now-painted >= (panel.open || tx.active || consoleOn ? 29:140)) paint(now);
     animation=requestAnimationFrame(loop);
   }
   function paint(now) {
@@ -169,7 +200,7 @@ export function setupFlight() {
       btn.ariaLabel=title+(tag==='Radio'?'':' · '+tag);
       btn.title=title;
     }
-    if (!panel.open) return;
+    if (!panel.open && deck.hidden) return;
     if (rx) drawRx(v.channels,state.history,now);
     put($('flightQuality'),v?.quality==null ? '—' : v.quality+' %');
     put($('flightRatio'),rx && v.ratio>1 ? '1:'+v.ratio : '');
@@ -182,8 +213,208 @@ export function setupFlight() {
     const count=replies+(replies===1?tr(' respuesta',' reply'):tr(' respuestas',' replies'));
     put($('flightCount'),rx ? state.rc+' RC  ·  '+count+'  ·  '+state.crsf+' CRSF'
       : count+tr(' · Sin armado',' · Disarmed'));
+    if (consoleOn) paintConsole(v);
+    else if (!deck.hidden) paintDeck(v);
+  }
+  // Only setup and monitoring use the dialog. While controlling, move the
+  // actual buttons over the full-size video and restore them on every exit.
+  let switching=false,hadVideoInput=false;
+  const moved=[];
+  const tools=$('flightMenu');
+  function move(name,parent) {
+    const el=$(name);
+    if (!el) return;
+    const anchor=document.createComment(name);
+    el.before(anchor);
+    moved.push([anchor,el]);
+    $(parent).append(el);
+  }
+  function menu(open) {
+    tools.hidden=!open;
+    $('flightMore').setAttribute('aria-expanded',String(open));
+    if (open) inputs.center();
+  }
+  $('flightMore').onclick=()=>menu(tools.hidden);
+  deck.addEventListener('pointerdown',e=>{
+    if (!tools.hidden && !e.target.closest('#flightTools')) menu(false);
+  });
+  tools.addEventListener('click',e=>{
+    if (e.target.closest('button')) { inputs.center();menu(false); }
+  },true);
+  const modalStops=[];
+  const tabsHome=document.createComment('viewer tabs'), panelHome=document.createComment('radio');
+  tabs.before(tabsHome);
+  panel.before(panelHome);
+  function selectConsole(on) {
+    $('flightTab').setAttribute('aria-pressed',String(on));
+    $('flightVideo').setAttribute('aria-pressed',String(!on));
+    document.body.toggleAttribute('data-bench',on);
+    deck.toggleAttribute('data-console',on);
+    deck.hidden=!on;
+    const url=new URL(location.href);
+    if (on) url.searchParams.set('mode','controls');
+    else url.searchParams.delete('mode');
+    // Sandboxed file viewers can refuse a URL edit. Navigation stays local.
+    try { history.replaceState(history.state,'',url); } catch {}
+  }
+  function enterConsole() {
+    if (consoleOn || !deck.hidden || device().session || panel.open || playback) return;
+    consoleOn=true;
+    $('benchSwitch').append(tabs);
+    $('benchBoard').append(panel);
+    selectConsole(true);
+    panel.show();
+    change('idle');
+    deck.scrollTop=0;
+    deck.tabIndex=-1;
+    deck.focus({preventScroll:true});
+  }
+  async function leaveConsole() {
+    if (!consoleOn || exiting || phase==='closing') return;
+    exiting=true;
+    inputs.center();
+    if (device().session) await device().close('stopped');
+    if (panel.open) { switching=true;panel.close(); }
+    $('flightStop').removeAttribute('aria-keyshortcuts');
+    $('flightActions').append($('flightStop'));
+    tabsHome.after(tabs);
+    panelHome.after(panel);
+    selectConsole(false);
+    delete deck.dataset.monitor;
+    delete deck.dataset.linked;
+    consoleOn=exiting=false;
+    change('idle');
+    $('flightTab').focus({preventScroll:true});
+  }
+  $('benchRadio').onclick=()=> {
+    inputs.center();
+    $('benchBoard').scrollIntoView({block:'center'});
+    $('flightConnect').focus({preventScroll:true});
+  };
+  $('flightTab').onclick=enterConsole;
+  $('flightVideo').onclick=leaveConsole;
+  function paintSensors(v) {
+    const n=(x,unit,decimals=0) => x==null ? '—' : x.toFixed(decimals).replace('.',tr(',','.'))+unit;
+    const group=(...parts)=>parts.filter(x=>x!=='—').join(' · ') || '—';
+    put($('benchPower'),group(n(v.volts,' V',2),n(v.amps,' A',2),n(v.watts,' W',2)));
+    put($('benchCharge'),group(n(v.mah,' mAh'),n(v.percent,' %'),v.cells ? n(v.cells,'S') : '—'));
+    put($('benchQuality'),group(n(v.quality,' % LQ'),n(v.snr,' dB SNR')));
+    const signals=[v.rssi1,v.rssi2].map((x,i)=> x==null ? '—' : 'RSSI '+(i+1)+'  '+n(x,' dBm'));
+    put($('benchRssi'),group(...signals));
+    put($('benchMode'),v.mode || '—');
+    put($('benchStatus'),flightStatus(v,tr));
+    put($('benchAttitude'),v.attitude?.map(x=>n(x,'°')).join(' · ') || '—');
+  }
+  function paintConsole(v) {
+    const local=simulate();
+    put($('benchSource'),local ? tr('Simulación local','Local simulation') :
+      name()+'  /  '+(isRx() ? tr('Escucha','Listen') : tr('Mando','Controls')));
+    $('benchGuard').hidden=isRx();
+    put($('benchGuard'),phase==='search' && v ?
+      tr('Conectá la batería · ','Connect battery · ')+v.searchSeconds+' s' :
+      tr('Desarmado · Solo banco','Disarmed · Bench only'));
+    $('benchSensors').hidden=!tx.active || !v;
+    if (!$('benchSensors').hidden) paintSensors(v);
+    if (isRx()) return;
+    const d=target()?.demand ?? neutral;
+    const angle=d.horizon ? 48 : 30;
+    const [roll,pitch,yaw]=v?.attitude ??
+      [(d.roll-1500)*angle/200,(d.pitch-1500)*angle/200,(d.yaw-1500)*65/200];
+    const canvas=$('benchModel');
+    const key=[canvas.clientWidth,canvas.clientHeight,devicePixelRatio,roll,pitch,yaw,d.throttle].join('/');
+    if (key!==poseKey) {
+      drawModel(canvas,{roll,pitch,yaw,throttle:(d.throttle-1000)/193});
+      poseKey=key;
+    }
+    put($('benchPose'),v?.attitude ? tr('Postura del dron','Aircraft attitude') :
+      tr('Postura simulada','Simulated attitude'));
+    put($('benchTarget'),d.horizon ? 'HORIZON' : 'ANGLE');
+    for (const channel of ['roll','pitch','yaw','throttle']) {
+      const out=$('bench-'+channel), text=String(d[channel]);
+      if (out.textContent===text) continue;
+      put(out,text);
+      out.previousElementSibling.firstElementChild.style.width=(d[channel]-1000)/10+'%';
+    }
+    put($('benchAux'),'AUX1  1000  ·  AUX2  '+(d.horizon?'1500':'1000')+'  µs');
+    paintFeedback(v,local);
+  }
+  function driveView(on) {
+    if (on===!deck.hidden) return;
+    deck.hidden=!on;
+    document.body.toggleAttribute('data-bench',on);
+    menu(false);
+    if (on) {
+      switching=panel.open;
+      if (switching) panel.close();
+      move('flightReadings','flightTelemetry');
+      move('flightFeedback','flightMessage');
+      move('flightStop','flightStrip');
+      $('flightStop').setAttribute('aria-keyshortcuts','Escape');
+      for (const id of ['photo','record']) move(id,'flightTools');
+      for (const id of ['settings','channelButton','scanButton','findButton','imageButton','fastVideo','detailVideo','fitButton'])
+        move(id,'flightMenu');
+      for (const id of ['drawer','radioDrawer','imageDrawer']) {
+        const header=$(id)?.querySelector('.dialogHeader');
+        if (!header) continue;
+        const button=document.createElement('button');
+        button.className='flightAbort';button.type='button';
+        button.textContent=tr('Detener','Stop');
+        button.onclick=()=>tx.close('stopped');
+        header.prepend(button);
+        modalStops.push(button);
+      }
+      $('flightStop').focus({preventScroll:true});
+    } else {
+      for (const b of modalStops.splice(0)) {
+        const dialog=b.closest('dialog');
+        if (dialog?.open) dialog.close();
+        b.remove();
+      }
+      for (const [anchor,el] of moved.splice(0)) anchor.replaceWith(el);
+      $('flightStop').removeAttribute('aria-keyshortcuts');
+      if (!document.hidden && !panel.open) panel.showModal();
+    }
+  }
+  function paintDeck(v) {
+    deck.dataset.phase=phase;
+    const video=document.body.hasAttribute('data-picture');
+    $('flightTools').hidden=!video;
+    if (!video) menu(false);
+    deck.toggleAttribute('data-sizes',!!$('quality') && !$('quality').hidden);
+    const videoInfo=['tuned','strength','rate'].map(id=>$(id)?.textContent?.trim()).filter(Boolean);
+    put($('flightSignal'),video ? videoInfo.join(' · ') : tr('Sin video','No video'));
+    const att=v?.attitude;
+    const indicator=$('flightAttitude');
+    indicator.toggleAttribute('hidden',!att);
+    $('flightTiltValue').hidden=!att;
+    if (att) {
+      const [roll,pitch]=att;
+      $('flightTilt').setAttribute('transform','rotate('+(-roll)+') translate(0 '+Math.max(-44,Math.min(44,pitch))+')');
+      put($('flightTiltValue'),tr('Alabeo ','Roll ')+Math.round(roll)+'°  ·  '+tr('Cabeceo ','Pitch ')+Math.round(pitch)+'°');
+    }
+    paintFeedback(v,false);
+  }
+  function paintFeedback(v,local) {
+    const state=v?.confirmation;
+    $('flightConfirm').dataset.value=state||'';
+    put($('flightConfirm'),local ? tr('Simulación','Simulation') : state==='confirmed' ? tr('Confirmado','Confirmed') :
+      state==='requested' ? tr('Pedido…','Requested…') : state==='unconfirmed' ? tr('Sin confirmar','Not confirmed') : '—');
+    if (phase==='search') put($('flightHelp'),tr('Buscando · Desarmado · ','Searching · Disarmed · ')+v.searchSeconds+' s');
+    if (phase==='live' || local) {
+      const pad=deck.dataset.input==='pad';
+      const handheld=deck.dataset.padType==='Gamepad';
+      const status=deck.dataset.pad;
+      const text=pad && status!=='active' ? (status==='center' ?
+        tr('Centrá los sticks y bajá el gas para tomar el mando.','Center the sticks and lower the throttle to take control.') :
+        tr('Mové un stick del mando USB. Después centrá y bajá el gas.','Move a USB stick, then center and lower the throttle.')) :
+        help('live');
+      if (local) put($('benchPose'),pad && status!=='active'?text:tr('Postura simulada','Simulated attitude'));
+      else put($('flightHelp'),text);
+      put(deck.querySelector('[data-method="pad"]'),handheld ? tr('Mando USB','USB gamepad') : tr('LiteRadio por USB','LiteRadio via USB'));
+    }
   }
   function showPanel() {
+    if (!deck.hidden) return;
     if (!panel.open) panel.showModal();
     refresh();
   }
@@ -195,6 +426,7 @@ export function setupFlight() {
   open.onclick=badge.onclick=showPanel;
   $('flightConnect').onclick=() => {
     if (playback || !supported || !panel.open || device().session) return;
+    inputs.center();
     if (isRx()) receiver.open(navigator.serial,{allowSetup:true});
     else tx.open(navigator.serial,kind);
   };
@@ -220,26 +452,28 @@ export function setupFlight() {
     }
   };
   $('flightHorizon').onclick=() => {
-    if (!tx.bench?.moving) return;
-    const demand=tx.bench.demand;
+    if (!target()?.moving) return;
+    const demand=target().demand;
     demand.horizon=!demand.horizon;
-    right.recalculate();
+    inputs.update();
     showMode(demand.horizon);
   };
   const stop=() => device().close(tx.active?'stopped':'idle');
   $('flightStop').onclick=stop;
-  $('flightClose').onclick=() => panel.close();
+  $('flightClose').onclick=() => consoleOn ? leaveConsole() : panel.close();
   panel.addEventListener('close',() => {
     $('flightSecret').value='';
+    if (switching) { switching=false; return; }
     if (tx.session || receiver.session && phase!=='watch') stop();
   });
   panel.onclick=e => {
-    if (e.target!==panel) return;
+    if (consoleOn || e.target!==panel) return;
     const box=panel.getBoundingClientRect();
     if (e.clientX<box.left || e.clientX>box.right || e.clientY<box.top || e.clientY>box.bottom) panel.close();
   };
   // Browsers can suspend a tab without ever firing another animation frame.
   const pause=() => {
+    inputs.center();
     if (tx.active || tx.session?.phase==='lock') tx.close('paused');
     else if (phase==='ready') { $('flightSafe').checked=false; $('flightStart').disabled=true; }
   };
@@ -249,6 +483,8 @@ export function setupFlight() {
   let initial=true;
   return (mode,locale) => {
     const blocked=mode==='sample' || mode==='file';
+    if (!deck.hidden && hadVideoInput && mode==='idle' && tx.active) tx.close('lost');
+    hadVideoInput=mode!=='idle' && !blocked;
     if (lang!==locale || playback!==blocked) {
       lang=locale;
       playback=blocked;
@@ -258,7 +494,8 @@ export function setupFlight() {
       showMode($('flightHorizon').getAttribute('aria-pressed')==='true');
       refresh();
     }
-    if (initial && (q.has('radio') || location.hash==='#radio')) showPanel();
+    if (initial && q.get('mode')==='controls') enterConsole();
+    else if (initial && (q.has('radio') || location.hash==='#radio')) showPanel();
     initial=false;
   };
 }
