@@ -10,7 +10,8 @@ const REACH = 12;                                 // rows between two lines of o
 const MARGIN = 6;                                 // of 255: what an older line may differ from its new neighbors
 
 export class SignalPicture {
-  constructor() {
+  constructor(onLine = null) {
+    this.onLine = onLine;
     this.decoder = new LineDecoder();
     this.fresh = new Uint8ClampedArray(LINE_WIDTH * 4);
     this.held = null;                                                // the last packet: it may get a neighbor yet
@@ -21,9 +22,15 @@ export class SignalPicture {
   }
 
   resize(rows) {
+    // The held line is borrowed from the two-line pool. Drop its old geometry
+    // without losing that buffer or carrying the old color clock into a new standard.
+    if (this.held) this.spare.push(this.held.line);
+    this.held = null;
+    if (this.rows) this.decoder = new LineDecoder();
     this.rows = rows;
     this.height = rows * 2;
-    this.rgba = new Uint8ClampedArray(this.width * this.height * 4).fill(255);
+    this.rgba = new Uint8ClampedArray(this.width * this.height * 4);
+    for (let i = 3; i < this.rgba.length; i += 4) this.rgba[i] = 255;
     this.exact = new Float32Array(this.width * this.height * 3);     // the lines as they came, with less noise
     this.motion = new Float32Array(this.width * this.height);        // 0 still .. 1 moving, when the line came
     this.at = new Float64Array(this.height).fill(-Infinity);
@@ -32,18 +39,29 @@ export class SignalPicture {
 
   put(packet, now) {
     const rows = packet.pal ? 288 : 240;
-    if (rows !== this.rows) { this.held = null; this.resize(rows); }
+    if (rows !== this.rows) this.resize(rows);
     const line = this.spare.pop();
-    if (!this.decoder.read(packet, line)) { this.damaged++; this.spare.push(line); return; }
+    if (!this.decoder.read(packet, line)) { this.damaged++; this.spare.push(line); return false; }
     this.lines++;
     const next = {line, now, field: packet.field, y: packet.y, lower: packet.lower, painted: false}, held = this.held;
     if (held) {
-      const neighbor = held.field === next.field && held.y + 1 === next.y;
+      const neighbor = held.field === next.field && held.lower === next.lower &&
+        now - held.now < SAME_MOMENT && held.y + 1 === next.y;
       if (!held.painted) this.show(held, neighbor ? line : null);
       if (neighbor) this.show(next, held.line);
       this.spare.push(held.line);
     }
     this.held = next;
+    return true;
+  }
+
+  // A scan can stop between two lines, including at end of file. Avoid
+  // holding the last line forever or submitting a painted line a second time.
+  flush() {
+    if (!this.held) return;
+    if (!this.held.painted) this.show(this.held, null);
+    this.spare.push(this.held.line);
+    this.held = null;
   }
 
   show(taken, neighbor) {
@@ -54,6 +72,7 @@ export class SignalPicture {
     this.at[row] = now;
     if (above >= 0 && row > above && row - above <= REACH && now - this.at[above] < SAME_MOMENT) this.fill(above, row);
     this.previous = row;
+    this.onLine?.(row, now);
   }
 
   // Takes the decoded line in. Its share grows with the change since its last visit.
