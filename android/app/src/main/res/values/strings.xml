@@ -177,7 +177,7 @@
     <string name="tx_experimental">Experimental bench TX. Sticks and modes become available when telemetry arrives. Arming is disabled.</string>
     <string name="tx_on">ESP8266 · Disarmed test</string>
     <string name="radio_c6">C6 · Receive only</string>
-    <string name="radio_wait">Looking for LiteRadio…</string>
+    <string name="radio_wait">Looking for the radio…</string>
     <string name="radio_air">Waiting for AIR65 replies…</string>
     <string name="radio_good">AIR65 responding</string>
     <string name="radio_match">Model mismatch</string>
@@ -192,7 +192,7 @@
     <string name="radio_count">RC %1$d  ·  RX %2$d  ·  CRSF %3$d</string>
     <string name="radio_channels">Roll %1$d  ·  Pitch %2$d  ·  Throttle %3$d  ·  Yaw %4$d µs</string>
     <string name="radio_voltage">%1$.2f V</string>
-    <string name="radio_hint">Keep the LiteRadio on. On the bench, keep throttle low and arming off.</string>
+    <string name="radio_hint">Keep the radio on. On the bench, keep throttle low and arming off.</string>
     <string name="radio_view">Back to video</string>
     <string name="radio_close">Disconnect C6</string>
     <string name="radio_checking">Checking the C6…</string>

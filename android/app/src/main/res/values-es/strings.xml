@@ -178,7 +178,7 @@
     <string name="tx_experimental">TX experimental de banco. Los sticks y los modos se habilitan al recibir telemetría. El armado queda bloqueado.</string>
     <string name="tx_on">ESP8266 · Prueba sin armado</string>
     <string name="radio_c6">C6 · Solo recepción</string>
-    <string name="radio_wait">Buscando LiteRadio…</string>
+    <string name="radio_wait">Buscando la radio…</string>
     <string name="radio_air">Buscando retorno del AIR65…</string>
     <string name="radio_good">AIR65 responde</string>
     <string name="radio_match">El modelo no coincide</string>
@@ -193,7 +193,7 @@
     <string name="radio_count">RC %1$d  ·  Retorno %2$d  ·  CRSF %3$d</string>
     <string name="radio_channels">Alabeo %1$d  ·  Cabeceo %2$d  ·  Gas %3$d  ·  Giro %4$d µs</string>
     <string name="radio_voltage">%1$.2f V</string>
-    <string name="radio_hint">LiteRadio encendida. Para el banco, dejá el gas abajo y el armado apagado.</string>
+    <string name="radio_hint">Radio encendida. Para el banco, dejá el gas abajo y el armado apagado.</string>
     <string name="radio_view">Volver al video</string>
     <string name="radio_close">Desconectar C6</string>
     <string name="radio_checking">Verificando la C6…</string>

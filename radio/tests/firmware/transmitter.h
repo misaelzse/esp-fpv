@@ -129,7 +129,7 @@ static bool is_heard(const radio_t *radio, int64_t n, double at_us, int tuned_ch
     return !distance || (distance == GHOST_CHANNELS && packet_share(n, .7548776662) < radio->ghost);
 }
 
-/* A LiteRadio 3 sends the first packet after its telemetry slot 31 to 37 us late, and later when it is busy. */
+/* The test radio sends the first packet after its telemetry slot 31 to 37 us late, and later when it is busy. */
 static double lateness_us(int64_t n) {
     return n % TELEMETRY_RATIO == 1 ? 31 + 9 * packet_share(n, .3819660113) : 0;
 }

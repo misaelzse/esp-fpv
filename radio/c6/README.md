@@ -6,7 +6,7 @@ Shows the ExpressLRS link between a remote control and a drone: sticks, switches
 
 ## English
 
-The ESP32-C6 listens on 2.4 GHz to a LiteRadio 3 and the replies of an Air65, and sends the readings over USB. It does not control the drone and has no cable to it.
+The ESP32-C6 listens on 2.4 GHz to a radio and the replies of an Air65, and sends the readings over USB. It does not control the drone and has no cable to it.
 
 ### Board
 
@@ -18,13 +18,13 @@ The program contains no transmit functions. Espressif's radio library calibrates
 
 | Function | State | Verified with |
 | --- | --- | --- |
-| Channels of the remote control | [Experimental](../../docs/usb-radio.md#status) | ESP32-C6FH4 and LiteRadio 3, sticks at rest |
+| Channels of the remote control | [Experimental](../../docs/usb-radio.md#status) | ESP32-C6FH4 and radio, sticks at rest |
 | Quality, mode, voltage and replies of the drone | [Preview](../../docs/usb-radio.md#status) | Simulated radio signals |
 
 ### Use
 
 1. Connect the C6 with a USB data cable. Open the [monitor](http://127.0.0.1:8785/?lang=en&radio=c6) in desktop Chrome or Edge, press **Connect ESP32-C6** and choose its port. `node web/server.mjs --open --radio` starts the page on macOS. On Android use the [app](../../docs/phone-apps.md).
-2. Turn the LiteRadio on, with the arm switch off and the throttle low. Move the right stick and the two three-position switches. Facing the sticks, SB (AUX2) is on the left and SC (AUX3) on the right.
+2. Turn the radio on, with the arm switch off and the throttle low. Move the right stick and the two three-position switches. The receiver displays SB (AUX2) and SC (AUX3). Their physical positions depend on your radio.
 3. For the replies, remove the propellers and the flight battery of the drone. Keep its video antenna attached, the arm switch off and the throttle low, and give the drone airflow. Power it over USB for about 20 seconds, then disconnect it.
 4. **Disconnect** releases the port. Each session ends after 10 minutes.
 
@@ -46,7 +46,7 @@ The chart shows the last eight seconds.
 
 ### Measurements
 
-ESP32-C6FH4 revision 0.2, 4 MiB, LiteRadio 3 at 250 Hz with the sticks at rest.
+ESP32-C6FH4 revision 0.2, 4 MiB, radio at 250 Hz with the sticks at rest.
 
 | Measurement | Value |
 | --- | ---: |
@@ -120,7 +120,7 @@ The capture is based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr/blob/3ab3b
 
 ## Español
 
-La ESP32-C6 escucha en 2,4 GHz a una LiteRadio 3 y las respuestas de un Air65, y manda las lecturas por USB. No controla el dron y no se conecta a él por cable.
+La ESP32-C6 escucha en 2,4 GHz a una radio y las respuestas de un Air65, y manda las lecturas por USB. No controla el dron y no se conecta a él por cable.
 
 ### Placa
 
@@ -132,13 +132,13 @@ El programa no contiene funciones de transmisión. La biblioteca de radio de Esp
 
 | Función | Estado | Verificado con |
 | --- | --- | --- |
-| Canales del control remoto | [Experimental](../../docs/usb-radio.md#estado) | ESP32-C6FH4 y LiteRadio 3, sticks en reposo |
+| Canales del control remoto | [Experimental](../../docs/usb-radio.md#estado) | ESP32-C6FH4 y radio, sticks en reposo |
 | Calidad, modo, voltaje y respuestas del dron | [Vista previa](../../docs/usb-radio.md#estado) | Señales de radio simuladas |
 
 ### Usar
 
 1. Conectá la C6 con un cable USB de datos. Abrí el [monitor](http://127.0.0.1:8785/?lang=es&radio=c6) en Chrome o Edge de escritorio, tocá **Conectar ESP32-C6** y elegí su puerto. `node web/server.mjs --open --radio` abre la página en macOS. En Android usá la [app](../../docs/phone-apps.md#español).
-2. Encendé la LiteRadio, con el armado apagado y el gas abajo. Mové el stick derecho y las dos llaves de tres posiciones. Mirando los sticks, SB (AUX2) está a la izquierda y SC (AUX3) a la derecha.
+2. Encendé la radio, con el armado apagado y el gas abajo. Mové el stick derecho y las dos llaves de tres posiciones. El visor muestra SB (AUX2) y SC (AUX3). La ubicación de las llaves depende de la radio.
 3. Para las respuestas, sacale al dron las hélices y la batería de vuelo. Dejá puesta su antena de video, el armado apagado y el gas abajo, y dale ventilación. Alimentalo por USB durante unos 20 segundos y después desconectalo.
 4. **Desconectar** libera el puerto. Cada sesión termina a los 10 minutos.
 
@@ -160,7 +160,7 @@ El gráfico muestra los últimos ocho segundos.
 
 ### Mediciones
 
-ESP32-C6FH4 revisión 0.2, 4 MiB, LiteRadio 3 a 250 Hz con los sticks en reposo.
+ESP32-C6FH4 revisión 0.2, 4 MiB, radio a 250 Hz con los sticks en reposo.
 
 | Medición | Valor |
 | --- | ---: |
