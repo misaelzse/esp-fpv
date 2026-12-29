@@ -85,6 +85,8 @@ run_test ring_clock
 run_test ring_source -I"$tmp/made_dma" "$here/src/ring_source.c"
 run_test usb_ring
 run_test usb_port -I"$tmp/made_usb" "$here/src/usb_port.c"
+run_test usb_port -DLCD_LOCAL_STORAGE -I"$tmp/made_usb" -I"$here/lcd/main" -I"$here/lcd/receiver" \
+    "$tmp/display-target/main/usb_port.c" "$here"/lcd/receiver/{lcd_media_tx,lcd_packet}.c
 run_test flightlog_queue
 run_test sizes "$main"/{vidmode,vidrow}.c
 run_test carrier "$main/vidrow.c"

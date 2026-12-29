@@ -17,6 +17,7 @@
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 #include "driver/gpio.h"
+#include "driver/usb_serial_jtag.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -579,6 +580,11 @@ static void status_task(void *ctx)
             first=false;
         }
         if(now-last>=1200){
+            // The bare console can truncate a scan step immediately after a
+            // channel change. Use the same atomic lines as Video on a host.
+            // A power supply with no USB traffic needs neither ring nor ISR.
+            if(!usb_port_is_open()&&lcd_storage_idle()&&usb_serial_jtag_is_connected())
+                (void)usb_port_open();
             lcd_counts_t cur=stream_counts();
             window_ms=now-last;
             rate=(lcd_counts_t){cur.frames-prev.frames,cur.rows-prev.rows,cur.attempts-prev.attempts,

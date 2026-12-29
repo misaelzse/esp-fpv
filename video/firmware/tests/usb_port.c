@@ -7,6 +7,10 @@
 #include "check.h"
 #include "made_usb.h"
 #include "usb_port.h"
+#ifdef LCD_LOCAL_STORAGE
+#include "lcd_media_tx.h"
+#include <stdio.h>
+#endif
 
 #define PACKET 64u
 #define ROW 92u
@@ -105,7 +109,13 @@ void *heap_caps_malloc(size_t bytes, uint32_t caps)
 void heap_caps_free(void *memory) { free(memory); }
 
 int64_t esp_timer_get_time(void) { return s_now_us; }
-void vTaskDelay(TickType_t ticks) { s_delays += ticks; }
+void vTaskDelay(TickType_t ticks)
+{
+    s_delays += ticks;
+#ifdef LCD_LOCAL_STORAGE
+    s_now_us += ticks * 1000; /* also advance the bounded media timeout */
+#endif
+}
 void made_enter_critical(void) { s_usb.critical = true; }
 void made_exit_critical(void)
 {
@@ -190,12 +200,20 @@ static void test_nobody_reads(void)
     forget_received();
     unsigned rows = 0;
     while (rows < 1000 && usb_port_write(row, ROW)) ++rows;
+#ifdef LCD_LOCAL_STORAGE
+    CHECK(rows >= 19 && rows <= 20); // 2 KiB, 256 bytes reserved, one packet in flight
+#else
     CHECK(rows > 30 && rows < 50);
+#endif
     s_delays = 0;
     unsigned lines = 0;
     while (lines < 1000 && print("0123456789\n")) ++lines;
     CHECK(lines >= 256 / 11 && lines < 40);
+#ifdef LCD_LOCAL_STORAGE
+    CHECK(s_delays == 4);
+#else
     CHECK(s_delays == 5);
+#endif
     read_all();
     CHECK(s_bytes == rows * ROW + lines * 11u && usb_port_write(row, ROW));
 }
@@ -284,10 +302,43 @@ static void test_stop_during_recovery(void)
     CHECK(s_usb.stuck && !s_bytes);
 }
 
+#ifdef LCD_LOCAL_STORAGE
+// A scan steps directly after the RF driver's own message. Drain the
+// endpoint only after both notifications and compare all bytes in order.
+static void test_channel_steps(void)
+{
+    forget_received();
+    char expected[8192];
+    size_t total = 0;
+    for (unsigned i=0; i<48; ++i) {
+        char rf[60], step[64], map[68];
+        char band="RABEFL"[i/8];
+        unsigned number=i%8+1;
+        snprintf(rf,sizeof rf,"[CHANNEL] %c%u selected at step %02u of the sweep\n",band,number,i);
+        snprintf(step,sizeof step,"\nLCD_STEP chan=%c%u mhz=%u\n",band,number,5700+i);
+        snprintf(map,sizeof map,"\nLCD_MAP seen=%012llx hits=000000000000\n",(1ull<<i)-1);
+        CHECK(print(rf));
+        CHECK(media_status(step,(unsigned)strlen(step)));usb_port_flush();
+        CHECK(media_status(map,(unsigned)strlen(map)));usb_port_flush();
+        int n=snprintf(expected+total,sizeof expected-total,"%s%s%s",rf,step,map);
+        CHECK(n>0 && (size_t)n<sizeof expected-total);
+        total+=(size_t)n;
+        if (i%5==4) read_all();
+        s_now_us+=185000;
+    }
+    read_all();
+    CHECK(total==s_bytes&&!memcmp(expected,s_received,total));
+    puts("ok   LCD USB ring, 48 scan steps and bitmaps after channel messages");
+}
+#endif
+
 int main(void)
 {
     srand(1);
     test_open();
+#ifdef LCD_LOCAL_STORAGE
+    test_channel_steps();
+#endif
     test_rows_and_text();
     test_flush_sends_the_rest();
     test_nobody_reads();
