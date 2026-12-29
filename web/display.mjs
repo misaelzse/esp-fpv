@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {DisplayLink,canPrepare,settingsCommand} from './display-link.mjs';
+import {DisplayLink,PanelReadings,canPrepare,settingsCommand} from './display-link.mjs';
 import {bands,channels} from './tuner.mjs';
 import {CONTROL,VIDEO,FILES,fetchRecording,fileName as file} from './display-media.mjs';
 
@@ -205,11 +205,7 @@ export function setupDisplay(locale,videoInUse){
         line('Percent',Math.floor(n*100/item.size)+' %');
       });
       if(task.signal.aborted||link!==owner||state?.mode!==FILES)return;
-      const url=URL.createObjectURL(new Blob([data],{type:'video/x-msvideo'}));
-      const a=document.createElement('a');
-      a.href=url;a.download=name;a.hidden=true;
-      document.body.append(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      saveFile(name,data,'video/x-msvideo');
       line('FilesNotice',name+tr(' verificado. Descarga iniciada.',' verified. Download started.'));
     }catch(e){
       if(owner===link&&state?.mode===FILES){
@@ -226,6 +222,54 @@ export function setupDisplay(locale,videoInUse){
   get('Abort').onclick=()=>{transfer?.abort();get('Abort').disabled=true;};
   for(const b of modes)b.onclick=()=>run('MODE '+b.dataset.mode);
   get('Pattern').onclick=()=>run('TEST');
+  function saveFile(name,data,type){
+    const url=URL.createObjectURL(new Blob([data],{type}));
+    const a=document.createElement('a');
+    a.href=url;a.download=name;a.hidden=true;
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+
+  const readings=new PanelReadings();
+  function diagnostics(){
+    const panel=get('Quality');
+    panel.hidden=!state||state.mode===FILES;
+    if(panel.hidden||!panel.open)return;
+    const r=readings.report();
+    get('Results').hidden=!r;
+    get('Sample').dataset.live=String(!!r?.live);
+    if(!r){
+      line('Sample',state.sync||state.test?
+        tr('Esperando dos lecturas de la C5…','Waiting for two C5 readings…'):
+        tr('Esperando video. También podés usar la carta de prueba del modo Video.',
+           'Waiting for a signal. You can also use the test picture in Video mode.'));
+      return;
+    }
+    const n=r.totals;
+    line('Sample',[r.live?tr('En vivo','Live'):tr('Última medición','Last reading'),
+      r.source==='pattern'?tr('Prueba','Test'):'Radio',r.channel,
+      r.aspect==='wide'?tr('Ancho','Wide'):r.aspect,durationLabel(n.ms)].join(' · '));
+    line('PanelFps',locale.fps(r.panelFps));
+    line('Missed',String(n.lost));
+    line('Repaired',String(n.fill));
+    line('Overruns',String(n.over));
+    line('Spi',String(n.spi));
+    get('Spi').dataset.warning=String(n.spi>0);
+    get('Overruns').dataset.warning=String(n.over>0);
+    line('Findings',n.spi?tr('Hubo errores al enviar la imagen a la pantalla.','Some transfers to the LCD failed.'):
+      n.over?tr('La captura se atrasó y perdió muestras.','Capture fell behind and missed samples.'):
+      n.fill||n.lost?tr('La captura cuenta las filas faltantes. La pantalla cuenta las que reconstruye con filas vecinas.',
+        'Capture counts missing rows. The display counts the rows it rebuilds from neighbors.'):
+      tr('Sin reconstrucciones ni errores SPI en este intervalo.','No row repairs or SPI errors in this interval.'));
+  }
+  const durationLabel=ms=>(ms/1000).toFixed(1).replace('.',tr(',','.'))+' s';
+  get('Quality').ontoggle=diagnostics;
+  get('Export').onclick=()=>{
+    const report=readings.report();
+    if(report&&state&&state.mode!==FILES)
+      saveFile('C5-'+report.channel+'-'+report.source+'.json',JSON.stringify(report,null,2)+'\n','application/json');
+  };
+
   function fullLabel(){
     const active=document.fullscreenElement===stage;
     get('Full').ariaLabel=get('Full').title=active?tr('Salir de pantalla completa','Exit full screen'):tr('Pantalla completa','Full screen');
@@ -266,6 +310,8 @@ export function setupDisplay(locale,videoInUse){
     const recording=!!s?.rec;
     dialog.dataset.connected=String(connected);
     mediaPane(s);
+    readings.select(s);
+    diagnostics();
     get('Connect').disabled=!!busy||!supported||!!closing;
     line('Connect',connected?tr('Desconectar','Disconnect'):working?tr('Cancelar','Cancel'):tr('Conectar por USB','Connect USB'));
     get('Close').ariaLabel=tr('Cerrar pantalla C5','Close C5 display');
@@ -343,6 +389,7 @@ export function setupDisplay(locale,videoInUse){
   }
 
   function handle(e){
+    if(e.kind==='reading'){readings.push(e,state);diagnostics();return;}
     if(e.kind==='boot'){render();return;}
     if(e.kind==='preview'){preview(e.jpeg);return;}
     if(e.kind==='state'){
@@ -373,6 +420,10 @@ export function setupDisplay(locale,videoInUse){
     state=link=map=clip=null;busy=toast='';dirty=false;
     invalidate();
     get('FormatBox').open=false;
+    readings.clear();
+    get('Quality').open=false;
+    get('Results').hidden=true;
+    for(const name of ['Sample','PanelFps','Missed','Repaired','Overruns','Spi','Findings'])line(name,'');
   }
   async function disconnect(){
     const old=link;

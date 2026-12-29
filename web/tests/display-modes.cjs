@@ -52,6 +52,8 @@ function serialFixture(){
   }
   const peer=window.c5Fixture={writes:[],fault:'',next,close(){active=false;clearInterval(timer);ctl.close();},
     bytes:()=>Array.from(movie),
+    reading:()=>line('LCD_RX ready=1 chan=B1 freq=5733 scan=0 sig=8 sync='+info.sync+
+      ' on=1 wide=1 test='+info.test+' gray=0 ms=1200 fps=20.0 ok=24 target=25 rows=4140 lost=17 stale=1 full=0 over=0 spi=0 color=1 fill=10 defer=3 sd=29822 read=1 fs=3 mount=0 t_us=1234 heap=7672 min=5540'),
     frame(broken=false){
       const id=++info.sent;
       for(let i=0;i<picture.length;i+=512)if(!broken||i!==0)line(block('V',id,i,picture));
@@ -106,11 +108,11 @@ async function main(){
   try{
     browser=await engine.launch();
     const page=await browser.newPage({viewport:{width:1190,height:864},acceptDownloads:true});
-    const errors=[],downloads=[];
+    const errors=[],downloads=[],reports=[];
     page.setDefaultTimeout(4900);
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
-    page.on('download',d=>downloads.push(d.suggestedFilename()));
+    page.on('download',d=>(d.suggestedFilename().endsWith('.json')?reports:downloads).push(d.suggestedFilename()));
     await page.addInitScript(serialFixture);
     const $=id=>page.locator('#display'+id);
     const click=id=>$(id).click();
@@ -125,7 +127,7 @@ async function main(){
           const issues=[];
           if(panel.scrollWidth-panel.clientWidth>1)issues.push('panel overflow');
           const bounds=panel.getBoundingClientRect();
-          for(const el of panel.querySelectorAll('button,select,canvas,progress,.lcd-frequency,.lcd-modes,.lcd-legend')){
+          for(const el of panel.querySelectorAll('button,select,canvas,progress,.lcd-frequency,.lcd-modes,.lcd-legend,.lcd-counts,.lcd-counts dd,.lcd-export')){
             const r=el.getBoundingClientRect();
             if(!r.width||!r.height)continue;
             if(r.left<bounds.left||r.right>bounds.right+1||el.scrollWidth>el.clientWidth+1)
@@ -152,6 +154,27 @@ async function main(){
       await click('Pattern');
       await wait(()=>displaySource.textContent.toLowerCase().startsWith('prueba')||displaySource.textContent.startsWith('Test'));
       assert.ok(await mode('FILES').isDisabled());
+      await page.locator('#displayQuality summary').click();
+      assert.equal(await $('Results').isHidden(),true);
+      await page.evaluate(()=>c5Fixture.reading());
+      await page.waitForTimeout(470);
+      await page.evaluate(()=>c5Fixture.reading());
+      await wait(()=>!displayResults.hidden&&displayRepaired.textContent==='10'&&displayMissed.textContent==='17');
+      assert.ok((await $('Sample').innerText()).includes(lang==='es'?'Prueba':'Test'));
+      await layout('diagnostics '+lang);
+      const report=page.waitForEvent('download');
+      await click('Export');
+      const json=await report;
+      assert.equal(json.suggestedFilename(),'C5-B1-pattern.json');
+      const data=JSON.parse(await fs.readFile(await json.path(),'utf8'));
+      assert.equal(data.source,'pattern');
+      assert.equal(data.panelFps,20);
+      assert.equal(data.totals.fill,10);
+      assert.equal(data.totals.lost,17);
+      assert.equal(data.intervals.length,1);
+      assert.equal(data.intervals[0].sd,undefined);
+      assert.ok(!JSON.stringify(data).includes('LCD_'));
+      await json.delete();
       await page.evaluate(()=>c5Fixture.frame(true));
       assert.equal(await $('Video').isHidden(),true);
       await page.evaluate(()=>c5Fixture.frame());
@@ -170,10 +193,17 @@ async function main(){
       await wait(()=>displayVideo.hidden);
       await page.evaluate(()=>c5Fixture.next({test:0,sync:1,signal:82,fps:'23.4'}));
       await wait(()=>!displayStage.hidden&&displayPattern.hidden&&displayScale.querySelectorAll('.lit').length===9);
+      await wait(()=>displayResults.hidden);
+      await page.evaluate(()=>c5Fixture.reading());
+      await page.waitForTimeout(470);
+      await page.evaluate(()=>c5Fixture.reading());
+      await wait(()=>!displayResults.hidden&&displaySample.textContent.includes('Radio'));
       await page.evaluate(()=>c5Fixture.frame());
       await wait(()=>!displayVideo.hidden);
       await page.evaluate(()=>c5Fixture.next({scan:1,sync:0}));
       await wait(()=>!displayGrid.hidden&&displayVideo.hidden);
+      await wait(()=>displaySample.dataset.live==='false');
+      assert.ok((await $('Sample').innerText()).includes(lang==='es'?'Última medición':'Last reading'));
       await layout('video scan '+lang,[320,390,711,768,1190]);
       await page.evaluate(()=>c5Fixture.next({scan:0,rec:1,sync:1}));
       await wait(()=>displayRecord.getAttribute('aria-pressed')==='true');
@@ -212,14 +242,17 @@ async function main(){
       await mode('FILES').click();await download.click();
       await page.evaluate(()=>c5Fixture.close());
       await wait(()=>displayPanel.dataset.connected==='false');
-      assert.ok(await $('Video').isHidden()&&await $('Files').isHidden());
+      assert.ok(await $('Video').isHidden()&&await $('Files').isHidden()&&await $('Quality').isHidden());
+      assert.equal(await $('Sample').textContent(),'');
+      assert.equal(await $('Repaired').textContent(),'');
       assert.ok((await $('Message').innerText()).includes('USB'));
       const writes=await page.evaluate(()=>c5Fixture.writes);
       assert.ok(!writes.some(x=>/START|ERASE|SAVE|SET |PREPARE/.test(x)));
     }
+    assert.equal(reports.length,2);
     assert.equal(downloads.length,2);
     assert.deepEqual(errors,[]);
-    console.log('OK · LCD · ES/EN, JPEG, USB dropout, BOOT, both views, missing frame, pagination, bad range, retry, cancel, AVI and 320–1190 px');
+    console.log('OK · LCD · ES/EN, diagnostics, JSON, JPEG, USB dropout, BOOT, both views, missing frame, pagination, bad range, retry, cancel, AVI and 320–1190 px');
   }finally{await browser?.close();app.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

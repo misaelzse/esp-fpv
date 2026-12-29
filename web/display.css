@@ -110,6 +110,22 @@
 .lcd-help dl {display:grid;grid-template-columns:max-content 1fr;gap:7px 13px}
 .lcd-help dt {color:var(--fg)}
 #displayFormatBox>summary {color:#ffaf91}
+.lcd-diagnostic {padding-bottom:16px;line-height:1.4}
+#displaySample {color:var(--fg);font-weight:550;margin:0}
+#displaySample[data-live=true] {color:var(--green)}
+#displayQuality .lcd-counts {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:13px 0;gap:8px}
+.lcd-counts div {display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:12px;background:#101212;border:1px solid var(--line);border-radius:12px}
+#displayQuality .lcd-counts dt {font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+#displayQuality .lcd-counts dd {margin:0;text-align:left;color:var(--fg);font-size:23px;font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}
+#displayQuality .lcd-counts dd[data-warning=true] {color:var(--amber)}
+.lcd-export {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lcd-export span {font-size:13px}
+#displayPanel #displayExport {color:var(--amber);padding:8px 16px}
+@media(max-width:710px){
+  #displayQuality .lcd-counts {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lcd-counts div:first-child {grid-column:span 2;flex-direction:row;justify-content:space-between;align-items:center}
+  #displayPanel #displayExport {width:100%}
+}
 .lcd-verify {margin-top:8px;gap:9px}
 #displayPhrase {background:#050505;border:1px solid #aaa;border-radius:10px;padding:8px;min-width:0;width:115px;min-height:44px}
 #displayPanel #displayErase {background:#ad2d1c}

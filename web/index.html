@@ -302,6 +302,26 @@
             <button type="button" id="displayMore" data-en="Next">Siguiente</button>
           </div>
         </section>
+        <details class="lcd-help" id="displayQuality" hidden>
+          <summary data-en="Picture diagnostics">Diagnóstico de imagen</summary>
+          <div class="lcd-diagnostic">
+            <p id="displaySample"></p>
+            <div id="displayResults" hidden>
+              <dl class="lcd-counts">
+                <div><dt data-en="LCD speed">Pantalla</dt><dd id="displayPanelFps"></dd></div>
+                <div><dt data-en="Missing rows">Filas faltantes</dt><dd id="displayMissed"></dd></div>
+                <div><dt data-en="Repaired rows">Reconstruidas</dt><dd id="displayRepaired"></dd></div>
+                <div><dt data-en="Overruns">Desbordes</dt><dd id="displayOverruns"></dd></div>
+                <div><dt data-en="SPI errors">Errores SPI</dt><dd id="displaySpi"></dd></div>
+              </dl>
+              <p id="displayFindings"></p>
+              <div class="lcd-export">
+                <span data-en="Only counters and settings. No images.">Solo contadores y ajustes, sin imágenes.</span>
+                <button type="button" id="displayExport" data-en="Save report">Guardar informe</button>
+              </div>
+            </div>
+          </div>
+        </details>
         <details class="lcd-help" id="displayHelp">
           <summary data-en="Using BOOT without a computer">Usar BOOT sin la compu</summary>
           <dl>

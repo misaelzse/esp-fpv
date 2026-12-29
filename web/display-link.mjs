@@ -12,6 +12,69 @@ const channel = (name,mhz) => {
   const c=byName(name);
   if(c && String(c.mhz)===mhz)return c;
 };
+// LCD_RX reports one completed measurement interval. It is not an identity,
+// an acknowledgement or a heartbeat. Never use it to authorize a command.
+const countKeys=['ms','ok','target','rows','lost','stale','full','over','spi','color','fill','defer'];
+function panelReading(line){
+  const r=Object.create(null);
+  for(const token of line.slice(7).split(' ')){
+    const pair=/^([a-z_]+)=([A-Za-z0-9.-]+)$/.exec(token);
+    if(!pair||pair[1] in r)return;
+    r[pair[1]]=pair[2];
+  }
+  const ch=channel(r.chan,r.freq);
+  if(!ch||r.ready!=='1'||r.scan!=='0'||r.on!=='1'||r.sync===r.test||
+    !['sync','test','wide','gray'].every(k=>/^[01]$/.test(r[k]))||
+    !/^\d{1,3}\.\d$/.test(r.fps)||+r.fps>120||!/^\d{1,10}$/.test(r.min))return;
+  const counts={};
+  for(const k of countKeys){
+    if(!/^\d{1,10}$/.test(r[k])||+r[k]>4294967295)return;
+    counts[k]=+r[k];
+  }
+  if(counts.ms<100||counts.ms>5000||counts.ok*1000>120*counts.ms)return;
+  return {kind:'reading',ch,test:r.test==='1',gray:r.gray==='1',wide:r.wide==='1',counts};
+}
+
+// Keep a short numeric window in memory. A partial interval can straddle a
+// mode, source or channel change. Discard it, even if the new state is valid.
+export class PanelReadings {
+  constructor(){this.clear();}
+  clear(){this.key='';this.at=null;this.rows=[];this.info=null;}
+  select(s){
+    const active=s&&s.mode!==FILES&&!s.scan&&!s.page&&!s.mute&&s.sync!==s.test;
+    const key=active?[s.ch.id,s.mode,s.test,s.gray,s.wide,s.rec].join('/'):'';
+    if(key===this.key)return;
+    this.key=key;
+    this.at=null;
+    if(key){
+      this.rows=[];
+      this.info={channel:s.ch.id,mhz:s.ch.mhz,source:s.test?'pattern':'radio',
+        usb:s.mode===VIDEO?'video':'control',recording:s.rec,gray:s.gray,
+        aspect:s.wide&&!s.rec&&s.mode===CONTROL?'wide':'4:3'};
+    }
+  }
+  push(e,s,now=performance.now()){
+    this.select(s);
+    if(!this.key||s.ch.id!==e.ch.id||s.test!==e.test||s.gray!==e.gray||s.wide!==e.wide)return;
+    const elapsed=this.at===null?Infinity:now-this.at;
+    if(elapsed<Math.min(400,e.counts.ms/2))return;
+    this.at=now;
+    if(elapsed>Math.max(3100,2*e.counts.ms)){
+      this.rows=[];
+      return;
+    }
+    this.rows.push({...e.counts});
+    if(this.rows.length>10)this.rows.shift();
+  }
+  report(now=performance.now()){
+    if(!this.rows.length)return;
+    const totals={};
+    for(const k of countKeys)totals[k]=this.rows.reduce((n,r)=>n+r[k],0);
+    return {...this.info,live:!!this.key&&this.at!==null&&now-this.at<3100,
+      panelFps:Math.round(totals.ok*10000/totals.ms)/10,totals,intervals:this.rows.slice()};
+  }
+}
+
 export function displayEvent(line) {
   if(line.length<=756&&/^LCD_(DATA|FILE|LIST) /.test(line))return mediaEvent(line);
   if(line.length>512 || !/^[ -~]+$/.test(line))return;
@@ -19,6 +82,7 @@ export function displayEvent(line) {
   // single boot hint extends discovery but never authorizes a USB write.
   const boot=/^LCD_RX ready=0 chan=([RABEFL][1-8]) freq=(\d{4}) scan=0 sig=-?\d+ sync=0 on=0 .*\bms=0 fps=0\.0 .*\bmin=\d+$/.exec(line);
   if(boot&&channel(boot[1],boot[2]))return {kind:'boot'};
+  if(line.startsWith('LCD_RX ready=1 '))return panelReading(line);
   if(line.startsWith('LCD_STATE v=1 ')){
     const r=Object.create(null);
     for(const token of line.slice(14).split(' ')){

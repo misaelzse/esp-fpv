@@ -21,6 +21,10 @@ Open [C5 display](http://127.0.0.1:8785/?display=c5&lang=en), select **Connect U
 
 Choose a channel with the arrows, the list or a cell during a scan. Manual tuning pauses automatic scanning. **Save for next startup** stores the current settings on the card. For manual tuning hold BOOT without a signal. Tap for the next channel, double tap for the next band and hold to confirm. With video, double tap and hold on **Canal** to enter manual tuning. The full guide is in `video/firmware/lcd/README.md` in the source tree.
 
+If you see short horizontal lines, open **Picture diagnostics** in Control or Video. It shows the LCD frame rate, missing and repaired rows, capture overruns and SPI transfer errors. The browser keeps the ten most recent complete intervals in memory, about 12 seconds. Changing source, channel or picture settings starts a fresh window. If the signal ends, the last measurement is labeled. **Save report** downloads numeric data and settings as JSON, without video or audio. Disconnecting clears the window.
+
+A high repair count means the display reconstructed missing rows. SPI errors concern transfers from the board to the LCD. Neither counter measures how a phone camera sees the LCD. The test picture exercises only part of this path. For the filter check, use a live source in Control, 4:3 and Color.
+
 ### Watch video
 
 - **ESP32-C5** works with the USB video firmware in `video/firmware`. Attach the 5.8 GHz antenna before powering the board. Click **Connect via USB** and choose its native USB port. Close any other serial monitor first.
@@ -105,6 +109,10 @@ Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127
 Abrí [Pantalla C5](http://127.0.0.1:8785/?display=c5&lang=es), pulsá **Conectar por USB** y elegí la Waveshare. Elegí **Control** para configurarla, **Video** para ver la imagen en 4:3 en las dos pantallas o **Archivos** para descargar los AVI terminados. Archivos pausa el video y lee la tarjeta sin escribir. Volvé a Control o tocá BOOT para salir de Archivos. Sin señal podés usar **Probar imagen · 12 s** en Video. El firmware anterior de la pantalla solo admite Control.
 
 Usá las flechas, elegí de la lista o tocá una casilla mientras busca. Elegir un canal pausa la búsqueda automática. **Guardar para el arranque** conserva los ajustes en la tarjeta. Sin señal, mantené BOOT para entrar en Manual. Un toque cambia el canal, dos cambian la banda y mantener fija la selección. Si ya tenés imagen, tocá dos veces y mantené en **Canal** para entrar en Manual. La guía completa está en `video/firmware/lcd/README.md` en el código fuente.
+
+Si ves rayitas horizontales, abrí **Diagnóstico de imagen** en Control o Video. Muestra los fps de la pantalla, las filas faltantes y reconstruidas, los desbordes de captura y los errores de transferencia SPI. El navegador conserva en memoria los diez últimos intervalos completos, unos 12 segundos. Cambiar de fuente, canal o ajuste de imagen inicia una medición nueva. Si se corta la señal, aparece **Última medición**. **Guardar informe** descarga datos numéricos y ajustes en JSON, sin imagen ni sonido. Al desconectar la placa se vacía el historial.
+
+Las filas reconstruidas indican que la C5 completó huecos de la imagen. Los errores SPI se producen al enviar datos a la pantalla. Estos contadores no miden las franjas que puede introducir la cámara de un celular. La carta de prueba solo verifica una parte del circuito. Para evaluar el filtro usá video real en Control, 4:3 y Color.
 
 ### Ver video
 
