@@ -15,6 +15,10 @@ Run `node web/server.mjs` from the repository root with Node.js 20 or newer. Ope
 
 Choose **Try without a board** for a [test card with channels](http://127.0.0.1:8785/?lang=en&demo=channels) or **Open .stream** to play a file up to 64 MiB on a simulated clock. Stop playback to use a board. **EN** or **ES** changes language.
 
+### Standalone C5 display
+
+Open [C5 display](http://127.0.0.1:8785/?display=c5&lang=en), select **Connect USB** and choose the Waveshare. Video stays on its screen. Choose a channel with the arrows, the list or a cell during a scan. Manual tuning pauses automatic scanning. **Save for next startup** stores the current settings on the card. For manual tuning hold BOOT without a signal. Tap for the next channel, double tap for the next band and hold to confirm. With video, double tap and hold on **Canal** to enter manual tuning. The full guide is in `video/firmware/lcd/README.md` in the source tree.
+
 ### Watch video
 
 - **ESP32-C5** works with the USB video firmware in `video/firmware`. Attach the 5.8 GHz antenna before powering the board. Click **Connect via USB** and choose its native USB port. Close any other serial monitor first.
@@ -93,6 +97,10 @@ Choose **Telemetry** to see the running graphs next to the image. Once disconnec
 Ejecutá `node web/server.mjs` desde la raíz del repositorio con Node.js 20 o posterior. Abrí [esp-fpv en español](http://127.0.0.1:8785/?lang=es) en Chrome o Edge de escritorio. En macOS, `web/Abrir.command` inicia el visor. Si macOS no lo abre, usá el mismo comando de Node.js en Terminal. Si usás el ZIP portátil, extraé todos los archivos juntos y abrí `index.html`. Conservá `capturadora.html` a su lado.
 
 Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127.0.0.1:8785/?lang=es&demo=channels) o **Abrir .stream** para reproducir un archivo de hasta 64 MiB con reloj simulado. Detené la reproducción para usar una placa. **EN** o **ES** cambia el idioma.
+
+### Pantalla C5 autónoma
+
+Abrí [Pantalla C5](http://127.0.0.1:8785/?display=c5&lang=es), pulsá **Conectar por USB** y elegí la Waveshare. El video se ve en la placa. Usá las flechas, elegí de la lista o tocá una casilla mientras busca. Elegir un canal pausa la búsqueda automática. **Guardar para el arranque** conserva los ajustes en la tarjeta. Sin señal, mantené BOOT para entrar en Manual. Un toque cambia el canal, dos cambian la banda y mantener fija la selección. Si ya tenés imagen, tocá dos veces y mantené en **Canal** para entrar en Manual. La guía completa está en `video/firmware/lcd/README.md` en el código fuente.
 
 ### Ver video
 

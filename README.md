@@ -43,6 +43,7 @@ Download the repository as a ZIP and extract it. With Node.js 20 or newer, run `
 | Goal | Board | Connection |
 | --- | --- | --- |
 | See video | [XIAO ESP32-C5](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C5-p-6609.html), 8 MB flash and 8 MB PSRAM, USD 6.90 | 5.8 GHz U.FL antenna and USB-C data cable |
+| See and record video on the board | [Waveshare ESP32-C5-LCD-1.47](video/firmware/lcd/README.md#english), separate 4 MB firmware | USB-C power, optional microSD for recordings and preferences |
 | Try the controls | ESP32-C3, 2 MiB layout, or ESP8266EX, 160 MHz and 4 MiB | Native USB for C3, CH340 for ESP8266 |
 | Watch an existing remote | ESP32-C6, 4 MiB | Native USB, receiver only |
 
@@ -229,6 +230,7 @@ Descargá el ZIP del repositorio y descomprimilo. Con Node.js 20 o posterior, ej
 | Objetivo | Placa | Conexión |
 | --- | --- | --- |
 | Ver video | [XIAO ESP32-C5](https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C5-p-6609.html), 8 MB de flash y 8 MB de PSRAM, USD 6,90 | Antena de 5,8 GHz con U.FL y cable USB-C de datos |
+| Ver y grabar video en la placa | [Waveshare ESP32-C5-LCD-1.47](video/firmware/lcd/README.md#español), firmware propio de 4 MB | Alimentación USB-C, microSD opcional para grabar y guardar ajustes |
 | Probar el control | ESP32-C3 con distribución de 2 MiB o ESP8266EX de 160 MHz y 4 MiB | USB nativo en C3, CH340 en ESP8266 |
 | Ver un mando existente | ESP32-C6 de 4 MiB | USB nativo, solo recepción |
 
