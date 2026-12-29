@@ -11,21 +11,12 @@ case $variant in
     *) echo "Usage: build.sh [psram|plain]" >&2; exit 2 ;;
 esac
 : "${IDF_PATH:?Activate ESP-IDF first}"
-src="${C5VRX:-../../reference/C5VRX}"
-rev=$(cat upstream-commit.txt)
 version=$(cat version.txt)
-git -C "$src" cat-file -e "$rev^{commit}"
 
 project="$PWD/build/project-$variant"
-rm -rf "$project"
-mkdir -p "$project"
-git -C "$src" archive "$rev" CMakeLists.txt LICENSE main partitions.csv sdkconfig.defaults sdkconfig.psram.defaults |
-    tar -xf - -C "$project"
-# --binary: one of the changed files has CRLF line endings, and so do its lines in the patch.
-patch --binary -d "$project" -p1 < c5vrx.patch
-cp src/* "$project/main/"
+./assemble.sh "$project"
 idf.py -C "$project" -DIDF_TARGET=esp32c5 "-DSDKCONFIG_DEFAULTS=$defaults" \
-    "-DC5VRX5_VERSION=5.0.0-$version" "-DC5VRX5_COMMIT=$rev-$version" build
+    "-DC5VRX5_VERSION=5.0.0-$version" "-DC5VRX5_COMMIT=$(cat upstream-commit.txt)-$version" build
 
 # With another libphy.a the receiver builds without its filter and DC correction, and only a warning says so.
 grep -q 'C5VRX_PHY_PINNED=1' "$project/build/compile_commands.json" ||

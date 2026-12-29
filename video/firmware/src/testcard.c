@@ -14,7 +14,7 @@ void testcard_row(uint8_t *out, unsigned width, bool four_bit, unsigned row, uns
     for (unsigned place = 0; place < PLACES; ++place, out += bytes) {
         const unsigned square = place / SQUARE;
         const bool white = squares ? number >> (7u - square) & 1u : place == field % PLACES;
-        const unsigned grey = white ? 15u : squares ? 0u : square * 2u;
-        memset(out, (int)(grey * 17u), bytes);
+        const unsigned gray = white ? 15u : squares ? 0u : square * 2u;
+        memset(out, (int)(gray * 17u), bytes);
     }
 }

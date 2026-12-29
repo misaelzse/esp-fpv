@@ -3,7 +3,7 @@
  * Phase steps over three samples (75 ns, unambiguous to +-6.7 MHz) that share
  * their end points. A run of joined steps telescopes: a pixel costs one phase
  * lookup for three samples, and only its two outer phases add noise. A table
- * turns the sum of a pixel into its grey value; it holds the levels of the
+ * turns the sum of a pixel into its gray value; it holds the levels of the
  * signal, so it is built again when they move.
  *
  * Portable C: no ESP-IDF headers; the same file builds in the host tests. */

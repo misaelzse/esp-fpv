@@ -33,6 +33,7 @@ static void start_round(vs_t *s)
 {
     memset(s->sent, 0, sizeof(s->sent));
     s->sent_rows = 0;
+    s->round_fields = 0;
 }
 
 static void start_picture(vs_t *s)
@@ -76,6 +77,7 @@ static void notice_field(vs_t *s)
     }
     if (s->trk.field == s->field) return;
     s->field = s->trk.field;
+    ++s->round_fields;
     if (++s->fields >= s->size->fields) start_picture(s);
 }
 
@@ -113,8 +115,10 @@ static void send(vs_t *s)
 
 static bool wanted(const vs_t *s, unsigned row)
 {
-    if (!s->sent[row]) return true;
-    return s->sent[row] != field_mark(s) && vc_lines_gone(&s->trk) - s->full_line >= REST_LINES;
+    const unsigned spread = s->size->spread;
+    const unsigned since_turn = (s->field + spread * VS_ROWS_MAX - row) % spread;   /* fields */
+    if (!s->sent[row]) return !since_turn || s->round_fields > since_turn;          /* missed in its field */
+    return !since_turn && s->sent[row] != field_mark(s) && vc_lines_gone(&s->trk) - s->full_line >= REST_LINES;
 }
 
 /* The color of the line of the waiting packet, under a copy of its header. */

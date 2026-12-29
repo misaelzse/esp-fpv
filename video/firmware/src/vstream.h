@@ -7,9 +7,12 @@
  * port costs rows, and never makes them old.
  *
  * Which rows: every row once a round, however slow the port is, so none
- * starves; a row that was sent in an earlier field goes again while the port
- * has room. A picture number lasts until every row was sent or, at most, for
- * the fields given by the size: a viewer keeps the older pixels of a missing row.
+ * starves. A size that is too large for one field spreads its rows over
+ * several, every second or third row a field, so that the port works evenly.
+ * A row that was missed in its field follows in the next one; one that was sent
+ * goes again in its next field while the port has room. A picture number lasts
+ * until every row was sent or, at most, for the fields given by the size: a
+ * viewer keeps the older pixels of a missing row.
  *
  * Packet (little endian), one per row:
  *   0  u8  0xC5, u8 0x56            magic
@@ -22,7 +25,7 @@
  * Every fourth row of a 160 wide 4-bit picture is followed by its color, if
  * the line has a burst: the same header with bit2 of the flags set, then
  * VC_CHROMA_CELLS bytes, Cb in the high and Cr in the low nibble.
- * Console text may appear between packets; receivers resynchronise on the
+ * Console text may appear between packets; receivers resynchronize on the
  * magic and drop packets whose CRC fails. */
 #pragma once
 #include <stddef.h>
@@ -70,6 +73,7 @@ typedef struct {
     uint32_t slept_field;         /* the last one whose blanking was slept through */
     uint8_t sent[VS_ROWS_MAX];    /* per row: 0 = not in this round, else a mark of the field */
     unsigned sent_rows;
+    unsigned round_fields;        /* since the round began */
     uint8_t packet[VS_PACKET_MAX];
     size_t packet_bytes;          /* 0: no packet waits */
     uint8_t color[VS_COLOR_PACKET];

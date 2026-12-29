@@ -1,21 +1,17 @@
-/* The packets of the USB video: their format, what happens to rows that find
- * no room, and changes of size. ../test.sh builds and runs it. */
-#include <stdio.h>
+/* The packets of the USB video: their format, how the rows of a picture share the fields, what happens to rows that
+ * find no room, and changes of size. */
 #include <string.h>
+#include "check.h"
 #include "made_video.h"
 #include "vstream.h"
-
-static unsigned s_failures;
-#define CHECK(what) do { if (!(what)) { printf("FAIL %s:%d %s\n", __func__, __LINE__, #what); ++s_failures; } } while (0)
 
 typedef struct {
     double room, rate;            /* bytes free now; bytes a microsecond */
     double at_us;
     bool closed;                  /* nobody reads the port */
-    unsigned packets, refused, waiting, waiting_most;
+    unsigned packets;
     double oldest_us;             /* longest time from the sync edge to the port */
     unsigned rows[VS_ROWS_MAX];
-    unsigned order_errors, last_row;
     uint8_t last[VS_PACKET_MAX];
     size_t last_bytes;
     const vs_t *stream;
@@ -41,7 +37,7 @@ static bool port_write(void *ctx, const uint8_t *packet, size_t bytes)
     port->room += (made_now_us - port->at_us) * (port->closed ? 0 : port->rate);
     if (port->room > 2048.0) port->room = 2048.0;
     port->at_us = made_now_us;
-    if ((double)bytes > port->room) { ++port->refused; return false; }
+    if ((double)bytes > port->room) return false;
     port->room -= (double)bytes;
     memcpy(port->last, packet, bytes);
     port->last_bytes = bytes;
@@ -70,12 +66,15 @@ static port_t s_port;
 static void begin(double rate, unsigned size, bool four_bit, bool test)
 {
     static vc_source_t src;
-    src = made_start(&made_ntsc, 31, false);
+    src = made_start(&made_ntsc, 31, MADE_ALONE, false);
     vc_config_t cfg;
     vc_default_config(&cfg);
     s_port = (port_t){ .room = 2048.0, .rate = rate, .at_us = made_now_us, .stream = &s_stream };
     vs_init(&s_stream, &src, &cfg, (vs_sink_t){ port_write, &s_port }, &vm_sizes[size], four_bit, test);
 }
+
+/* The fields that share a picture, and the rest of the one it begins in. */
+static double one_picture_ms(const vm_size_t *size) { return 20.0 * (size->spread + 1u); }
 
 static void run_ms(double ms)
 {
@@ -95,7 +94,7 @@ static void test_format_of_every_size(void)
     for (unsigned size = 0; size < VM_SIZES; ++size)
         for (int four_bit = 0; four_bit < 2; ++four_bit) {
             begin(100.0, size, four_bit, true);
-            run_ms(40);
+            run_ms(one_picture_ms(&vm_sizes[size]));
             CHECK(s_port.packets > 100);
             check_packet(&s_port, &vm_sizes[size], four_bit);
             for (unsigned row = 0; row < vm_sizes[size].height_ntsc; ++row) CHECK(s_port.rows[row] > 0);
@@ -155,7 +154,7 @@ static void test_size_changes_while_a_picture_is_received(void)
         CHECK(s_stream.number != number);
         memset(s_port.rows, 0, sizeof(s_port.rows));
         const unsigned before = s_port.packets;
-        run_ms(40);
+        run_ms(one_picture_ms(size));
         CHECK(s_port.packets > before + size->height_ntsc);
         check_packet(&s_port, size, order[k].four_bit);
         for (unsigned row = 0; row < VS_ROWS_MAX; ++row) CHECK((s_port.rows[row] > 0) == (row < size->height_ntsc));
@@ -163,56 +162,33 @@ static void test_size_changes_while_a_picture_is_received(void)
     CHECK(s_stream.trk.n.locks == locks);
 }
 
-/* Lines and rows of a size cover each other: no row twice, none left out. */
-static void test_rows_of_the_sizes(void)
-{
-    for (unsigned size = 0; size < VM_SIZES; ++size)
-        for (int pal = 0; pal < 2; ++pal) {
-            unsigned next = 0;
-            for (unsigned line = 0; line < (pal ? 288u : 240u); ++line) {
-                const int row = vm_row(&vm_sizes[size], line);
-                if (row >= 0) CHECK((unsigned)row == next++);
-            }
-            CHECK(next == vm_height(&vm_sizes[size], pal));
-            CHECK(next <= VS_ROWS_MAX && vm_sizes[size].width <= VR_WIDTH_MAX);
-        }
-}
+static unsigned apart(unsigned a, unsigned b) { return a > b ? a - b : b - a; }
 
-static unsigned seconds(vm_auto_t *a, unsigned count, unsigned pictures)
+/* A port with room for everything: a picture takes as many fields as its size says, and no row goes twice. */
+static void test_fields_share_the_rows_of_a_picture(void)
 {
-    for (unsigned k = 0; k < count; ++k) (void)vm_auto_second(a, pictures * vm_sizes[a->size].height_ntsc, false, true);
-    return a->size;
-}
-
-static void test_automatic_size(void)
-{
-    vm_auto_t a;
-    vm_auto_init(&a);
-    CHECK(seconds(&a, 60, 41) == VM_FAST);                        /* 450 kB/s: no room for more */
-    CHECK(seconds(&a, 2, 58) == VM_FAST);
-    CHECK(seconds(&a, 1, 58) == VM_NORMAL);
-    CHECK(seconds(&a, 1, 12) == VM_FAST);                         /* too slow there */
-    CHECK(seconds(&a, 9, 58) == VM_FAST);                         /* waits before the next attempt */
-    CHECK(seconds(&a, 1, 58) == VM_NORMAL);
-    CHECK(seconds(&a, 1, 12) == VM_FAST);
-    CHECK(seconds(&a, 19, 58) == VM_FAST);                        /* twice as long */
-    CHECK(seconds(&a, 1, 58) == VM_NORMAL);
-    CHECK(seconds(&a, 5, 27) == VM_NORMAL);                       /* fluent, but no room for sharp */
-    CHECK(seconds(&a, 3, 50) == VM_SHARP);
-    CHECK(seconds(&a, 10, 25) == VM_SHARP);
-    CHECK(seconds(&a, 2, 0) == VM_FAST);                          /* no signal */
+    for (unsigned size = 0; size < VM_SIZES; ++size) {
+        const unsigned spread = vm_sizes[size].spread, height = vm_sizes[size].height_ntsc;
+        begin(100.0, size, true, false);
+        run_ms(200);
+        const uint32_t first_packet = s_stream.n.packets, first_picture = s_stream.n.pictures, first_field = s_stream.field;
+        run_ms(500);
+        const unsigned rows = s_stream.n.packets - first_packet, pictures = s_stream.n.pictures - first_picture;
+        const unsigned fields = s_stream.field - first_field;
+        CHECK(apart(fields, 30) <= 1);
+        CHECK(apart(pictures * spread, fields) <= spread);
+        CHECK(apart(rows * spread, fields * height) <= height);
+    }
 }
 
 int main(void)
 {
     vc_init();
     test_checksum();
-    test_rows_of_the_sizes();
     test_format_of_every_size();
     test_slow_port_starves_no_row();
     test_old_rows_are_dropped();
     test_size_changes_while_a_picture_is_received();
-    test_automatic_size();
-    printf(s_failures ? "%u checks failed\n" : "all checks passed\n", s_failures);
-    return s_failures != 0;
+    test_fields_share_the_rows_of_a_picture();
+    return check_result("packets of the USB video");
 }

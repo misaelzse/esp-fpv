@@ -18,7 +18,7 @@
 #define TRACK_HALF 12            /* tracking window, steps each side (+-0.6 us) */
 #define ACQ_HALF 24
 #define SYNC_OFF 24              /* sync level window, samples after the edge */
-#define SYNC_STEPS 32            /* inside an equalising pulse too (2.35 us) */
+#define SYNC_STEPS 32            /* inside an equalizing pulse too (2.35 us) */
 #define BLANK_OFF 200            /* back porch window (burst averages out in FM) */
 #define BLANK_STEPS 80
 #define MID_OFF 600              /* 15..18 us: inside a broad pulse, picture otherwise */
@@ -63,7 +63,7 @@ void vc_default_config(vc_config_t *cfg)
 void vc_init(void)
 {
     for (int b = 0; b < 256; ++b) {
-        /* Nibbles are two's complement and floor-quantised: centre +0.5. */
+        /* Nibbles are two's complement and floor-quantized: center +0.5. */
         float i = (float)(((b >> 4) ^ 8) - 8) + .5f, q = (float)(((b & 15) ^ 8) - 8) + .5f;
         s_phase[b] = (uint8_t)((int)lrintf(atan2f(q, i) * (128.f / 3.14159265f)) & 255);
         int v = (int8_t)(uint8_t)b;
@@ -100,16 +100,16 @@ static int need(const vc_tracker_t *t, uint32_t end, uint32_t oldest)
     return w - oldest > s->safe_bytes ? VC_ERR_OVERRUN : 0;
 }
 
-/* Falling sync edge near centre: maximise level(before) - level(after), each
+/* Falling sync edge near center: maximise level(before) - level(after), each
  * over EDGE_L steps. The level before is capped at clamp (blank), so that the
  * end of a bright line (picture -> front porch) cannot win.
  * Returns the edge, *strength in step sums. */
-static VC_HOT uint32_t edge_find(const vc_tracker_t *t, uint32_t centre, int half, int32_t clamp, int32_t *strength)
+static VC_HOT uint32_t edge_find(const vc_tracker_t *t, uint32_t center, int half, int32_t clamp, int32_t *strength)
 {
     enum { MAXN = 2 * ACQ_HALF + 2 * EDGE_L + 2 };
     int32_t cum[MAXN];
     int n = 2 * half + 2 * EDGE_L + 1;
-    uint32_t base = (centre & ~1u) - STEP_BYTES * (uint32_t)(half + EDGE_L);
+    uint32_t base = (center & ~1u) - STEP_BYTES * (uint32_t)(half + EDGE_L);
     const uint8_t *r = t->src->ring;
     const uint32_t m = t->src->mask;
     uint8_t from = phase_at(r, m, base);
@@ -298,9 +298,10 @@ VC_HOT int vc_next_line(vc_tracker_t *t)
         ++t->n.locks;
     }
 
-    /* Caller was away (other tasks, USB): coast whole lines to recent data. */
+    /* Caller was away (other tasks, USB): coast whole lines to recent data. Up to there the lines are followed, which
+     * takes a tenth of their time, although the first ones may be too old for a row (vc_row_fits). */
     uint32_t lag = src->write_pos(src->ctx) - (t->edge + (t->period_q8 >> 8));
-    if ((int32_t)lag > (int32_t)(src->safe_bytes - 3u * LINE_MAX)) {
+    if ((int32_t)lag > (int32_t)(src->safe_bytes - LINE_MAX)) {
         uint32_t lines = (lag - src->safe_bytes / 2u) / (t->period_q8 >> 8) + 1u;
         if (lines > MAX_COAST) return unlock(t, VC_ERR_OVERRUN);
         int32_t skip = t->frac_q8 + (int32_t)(lines * t->period_q8);   /* < 2^31 for MAX_COAST */
@@ -371,7 +372,7 @@ VC_HOT int vc_next_line(vc_tracker_t *t)
             return VC_NO_ROW;
         }
     }
-    /* Normal or equalising line: track the levels (IIR 1/8). A line whose
+    /* Normal or equalizing line: track the levels (IIR 1/8). A line whose
      * edge was missed may be misplaced, and its levels too. */
     if (trusted) {
         int32_t s = (psum(t, t->at + SYNC_OFF, SYNC_STEPS) << 8) / SYNC_STEPS;
@@ -389,9 +390,9 @@ VC_HOT int vc_next_line(vc_tracker_t *t)
 bool vc_row_fits(const vc_tracker_t *t, uint32_t at)
 {
     const vc_source_t *s = t->src;
-    /* + one 4092-byte GDMA step: write_pos is only known per descriptor. The line may still be ahead of it. */
+    /* The line may still be ahead of the DMA. */
     const int32_t behind = (int32_t)(s->write_pos(s->ctx) - at);
-    return behind + (int32_t)(t->row_cost + LINE_MAX + 4096u) <= (int32_t)s->safe_bytes;
+    return behind + (int32_t)(t->row_cost + LINE_MAX + s->step_bytes) <= (int32_t)s->safe_bytes;
 }
 
 /* The line from `start` in one piece. */
@@ -421,7 +422,7 @@ int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, ui
     /* The data must still be there after reading it. */
     const uint32_t w1 = src->write_pos(src->ctx);
     if (w1 - at > src->safe_bytes) return late(t);
-    /* write_pos moves per descriptor: the average of the steps is unbiased. */
+    /* Where write_pos moves in steps, their average is unbiased. */
     t->row_cost = (t->row_cost * 7u + (w1 - w0) + 4u) / 8u;
     ++t->n.rows;
     return 0;

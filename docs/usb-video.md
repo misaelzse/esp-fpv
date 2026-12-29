@@ -1,6 +1,6 @@
 # USB video protocol
 
-Format of the video that the ESP32-C5 sends over USB, version `usbvideo14`.
+Format of the video that the ESP32-C5 sends over USB, version `usbvideo21`.
 
 [English](#english) · [Español](#español)
 
@@ -15,7 +15,8 @@ The [receiver program](../video/firmware/README.md) sends the picture as packets
 | USB device | `303a:1001`, the USB Serial/JTAG port of the chip |
 | Access | Serial port (CDC-ACM), or the bulk endpoints of the CDC data interface |
 | Baud rate | 115200. The USB link does not depend on it |
-| DTR, RTS | Leave them unchanged. Their sequences restart the board |
+| DTR, RTS | Leave them unchanged. With the video off, their sequences restart the board |
+| Transfers | Full USB packets of 64 bytes. A shorter or empty one ends a transfer, about every 4 ms while rows arrive |
 
 ### Session
 
@@ -65,21 +66,23 @@ G = Y − 0.344 Cb − 0.714 Cr
 B = Y + 1.772 Cb
 ```
 
-**Order.** The rows of a video field arrive from top to bottom. A row that finds no room in the port is left out and comes with a later field. The picture number changes when every row has been sent, or after the number of fields in the next table. Keep the previous pixels of a row until a new packet for it arrives.
+**Order.** The rows of a video field arrive from top to bottom. At 240 × 180 each field brings every second row, at 320 × 240 every third one, and the next fields bring the rest: place a row by its number. A row that finds no room in the port is left out and comes with a later field. A row can arrive again under the same picture number, and the newer one replaces it. The picture number changes when every row has been sent, or after the number of fields in the next table. Keep the previous pixels of a row until a new packet for it arrives.
 
 ### Sizes
 
-| Size | NTSC | PAL (preview) | Lines used of each field | Fields per picture number, up to | Packet, 4 bits | Packet, 8 bits |
-| --- | --- | --- | --- | ---: | ---: | ---: |
-| `fast` | 160 × 120 | 160 × 144 | 1 of 2 | 2 | 92 bytes | 172 bytes |
-| `normal` | 240 × 180 | 240 × 216 | 3 of 4 | 4 | 132 bytes | 252 bytes |
-| `sharp` | 320 × 240 | 320 × 288 | All | 4 | 172 bytes | 332 bytes |
+| Size | NTSC | PAL (preview) | Lines of a field that have a row | Fields that share the rows | Fields per picture number, up to | Packet, 4 bits | Packet, 8 bits |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| `fast` | 160 × 120 | 160 × 144 | 1 of 2 | 1 | 3 | 92 bytes | 172 bytes |
+| `normal` | 240 × 180 | 240 × 216 | 3 of 4 | 2 | 5 | 132 bytes | 252 bytes |
+| `sharp` | 320 × 240 | 320 × 288 | All | 3 | 6 | 172 bytes | 332 bytes |
 
-A color packet has 52 bytes. The program starts with the automatic size and 4 bits per pixel. The automatic size starts at `fast`, moves up when the measured data rate leaves room for 25 pictures per second of the next size, and moves down below 20.
+A color packet has 52 bytes. The program starts with the automatic size and 4 bits per pixel. The automatic size starts at `fast` and moves up after 3 seconds in which the data sent would carry 25 pictures per second of the next size. It moves down after 2 seconds with fewer than 24 pictures per second, or at once below 20, and then waits 10 to 40 seconds before it moves up again.
+
+**The automatic size moves to 240 × 180, which is grayscale. The size `fast` gives color.**
 
 ### Reading the stream
 
-1. Search for `C5 56`. The bytes outside packets are text.
+1. Search for `C5 56`. The bytes outside packets are text. A packet can stand in the middle of a text line, but never text inside a packet.
 2. Read the 10 bytes of the header. Accept flags 0 to 3 and 5, a width from 1 to 1024, a height from 1 to 625 and a row below the height.
 3. Get n from the flags and the width, and wait for n + 12 bytes.
 4. Calculate the CRC and compare it with the last two bytes, low byte first.
@@ -126,7 +129,7 @@ Single ASCII characters, without Enter. Uppercase and lowercase differ.
 | --- | --- | --- |
 | `USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0` | After each change of the format | Width, PAL height, NTSC height, bits per pixel, size, automatic size, test picture |
 | `USBVIDEO on std=NTSC depth=4bit …` | After `T`, video on | Standard, bits per pixel and counters since the video was switched on |
-| `USBVIDEO_RATE mode=fast … rows=5655 pictures=47.1 kBps=520 full=0 …` | After `T`, video on | Last full second: rows, refresh rate in Hz, kB/s and rows without room in the port |
+| `USBVIDEO_RATE mode=fast … rows=7190 pictures=59.9 kBps=661 full=0 … exact=1 anchors=8` | After `T`, video on | Last full second: rows, refresh rate in Hz, kB/s and rows without room in the port. `exact=1`: the processor clock gives the position in the sample ring. `anchors`: how often it was set |
 | `USBVIDEO off depth=4bit size=auto test=0` | After `T`, video off | Settings for the next start |
 | `STATUS channel=R3 freq=5732 … video=1 … signal=64 …` | Every 2 seconds | Channel, MHz, video sync present, signal strength from 0 to 100 |
 | `HB t_s=916 stage=ready gain=33 …` | Every 5 seconds | Seconds since the start, stage, receiver gain |
@@ -147,7 +150,8 @@ El [programa receptor](../video/firmware/README.md#español) manda la imagen en 
 | Dispositivo USB | `303a:1001`, el puerto USB Serial/JTAG del chip |
 | Acceso | Puerto serie (CDC-ACM) o los endpoints bulk de la interfaz de datos CDC |
 | Velocidad | 115200. El enlace USB no depende de ella |
-| DTR, RTS | Dejalos sin cambios. Sus secuencias reinician la placa |
+| DTR, RTS | Dejalos sin cambios. Con el video apagado, sus secuencias reinician la placa |
+| Transferencias | Paquetes USB completos de 64 bytes. Uno más corto o vacío termina una transferencia, cada 4 ms aproximadamente mientras llegan filas |
 
 ### Sesión
 
@@ -197,21 +201,23 @@ G = Y − 0.344 Cb − 0.714 Cr
 B = Y + 1.772 Cb
 ```
 
-**Orden.** Las filas de un campo de video llegan de arriba hacia abajo. Una fila que no encuentra lugar en el puerto se omite y llega con un campo posterior. El número de imagen cambia cuando se mandaron todas las filas, o después de la cantidad de campos de la tabla siguiente. Conservá los píxeles anteriores de una fila hasta que llegue un paquete nuevo para ella.
+**Orden.** Las filas de un campo de video llegan de arriba hacia abajo. Con 240 × 180, cada campo trae una de cada dos filas, con 320 × 240 una de cada tres, y los campos siguientes traen el resto: ubicá cada fila por su número. Una fila que no encuentra lugar en el puerto se omite y llega con un campo posterior. Una fila puede llegar otra vez con el mismo número de imagen, y la más nueva la reemplaza. El número de imagen cambia cuando se mandaron todas las filas, o después de la cantidad de campos de la tabla siguiente. Conservá los píxeles anteriores de una fila hasta que llegue un paquete nuevo para ella.
 
 ### Tamaños
 
-| Tamaño | NTSC | PAL (vista previa) | Líneas usadas de cada campo | Campos por número de imagen, hasta | Paquete, 4 bits | Paquete, 8 bits |
-| --- | --- | --- | --- | ---: | ---: | ---: |
-| `fast` | 160 × 120 | 160 × 144 | 1 de 2 | 2 | 92 bytes | 172 bytes |
-| `normal` | 240 × 180 | 240 × 216 | 3 de 4 | 4 | 132 bytes | 252 bytes |
-| `sharp` | 320 × 240 | 320 × 288 | Todas | 4 | 172 bytes | 332 bytes |
+| Tamaño | NTSC | PAL (vista previa) | Líneas de un campo que tienen fila | Campos que comparten las filas | Campos por número de imagen, hasta | Paquete, 4 bits | Paquete, 8 bits |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| `fast` | 160 × 120 | 160 × 144 | 1 de 2 | 1 | 3 | 92 bytes | 172 bytes |
+| `normal` | 240 × 180 | 240 × 216 | 3 de 4 | 2 | 5 | 132 bytes | 252 bytes |
+| `sharp` | 320 × 240 | 320 × 288 | Todas | 3 | 6 | 172 bytes | 332 bytes |
 
-Un paquete de color tiene 52 bytes. El programa arranca con el tamaño automático y 4 bits por píxel. El tamaño automático empieza en `fast`, sube cuando la cantidad de datos medida deja lugar para 25 imágenes por segundo del tamaño siguiente y baja por debajo de 20.
+Un paquete de color tiene 52 bytes. El programa arranca con el tamaño automático y 4 bits por píxel. El tamaño automático empieza en `fast` y sube después de 3 segundos en los que los datos mandados alcanzarían para 25 imágenes por segundo del tamaño siguiente. Baja después de 2 segundos con menos de 24 imágenes por segundo, o enseguida por debajo de 20, y espera de 10 a 40 segundos antes de volver a subir.
+
+**El tamaño automático pasa a 240 × 180, que es en escala de grises. El tamaño `fast` da color.**
 
 ### Leer los datos
 
-1. Buscá `C5 56`. Los bytes que están fuera de los paquetes son texto.
+1. Buscá `C5 56`. Los bytes que están fuera de los paquetes son texto. Un paquete puede quedar en medio de una línea de texto, pero nunca hay texto dentro de un paquete.
 2. Leé los 10 bytes del encabezado. Aceptá los indicadores 0 a 3 y 5, un ancho de 1 a 1024, un alto de 1 a 625 y una fila menor que el alto.
 3. Calculá n a partir de los indicadores y del ancho, y esperá n + 12 bytes.
 4. Calculá el CRC y comparalo con los dos últimos bytes, el bajo primero.
@@ -258,7 +264,7 @@ Son caracteres ASCII sueltos, sin Enter. Las mayúsculas y las minúsculas son d
 | --- | --- | --- |
 | `USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0` | Después de cada cambio de formato | Ancho, alto PAL, alto NTSC, bits por píxel, tamaño, tamaño automático, imagen de prueba |
 | `USBVIDEO on std=NTSC depth=4bit …` | Después de `T`, con video | Norma, bits por píxel y contadores desde que se prendió el video |
-| `USBVIDEO_RATE mode=fast … rows=5655 pictures=47.1 kBps=520 full=0 …` | Después de `T`, con video | Último segundo completo: filas, frecuencia de refresco en Hz, kB/s y filas sin lugar en el puerto |
+| `USBVIDEO_RATE mode=fast … rows=7190 pictures=59.9 kBps=661 full=0 … exact=1 anchors=8` | Después de `T`, con video | Último segundo completo: filas, frecuencia de refresco en Hz, kB/s y filas sin lugar en el puerto. `exact=1`: el reloj del procesador da la posición en el anillo de muestras. `anchors`: cuántas veces se fijó |
 | `USBVIDEO off depth=4bit size=auto test=0` | Después de `T`, sin video | Ajustes para el próximo arranque del video |
 | `STATUS channel=R3 freq=5732 … video=1 … signal=64 …` | Cada 2 segundos | Canal, MHz, sincronismo de video presente, intensidad de la señal de 0 a 100 |
 | `HB t_s=916 stage=ready gain=33 …` | Cada 5 segundos | Segundos desde el arranque, etapa, ganancia del receptor |

@@ -1,27 +1,412 @@
 diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
-index 066e9d7..28332d4 100644
+index 066e9d7..282c2a3 100644
 --- a/main/CMakeLists.txt
 +++ b/main/CMakeLists.txt
-@@ -4,6 +4,8 @@ idf_component_register(
+@@ -4,19 +4,21 @@ idf_component_register(
          "control.c" "calibration.c" "calibration_sphase.c" "calibration_filter.c" "calibration_dc.c"
          "calibration_bench.c" "menu.c" "menu_ui.c" "menu_raster.c" "analog_video_detect.c"
          "experimental.c" "experimental_phy.c" "settings.c" "console.c" "profile.c" "diag.c" "flightlog.c" "sense_lab.c"
 +        # USB video (console V/B): CPU rows from the raw ring to the USB port.
-+        "usb_video.c" "usb_port.c" "vstream.c" "vidcap.c" "chroma.c" "vidrow.c" "vidmode.c" "testcard.c"
++        "usb_video.c" "usb_port.c" "ring_source.c" "vstream.c" "vidcap.c" "chroma.c" "vidrow.c" "vidmode.c" "testcard.c"
      INCLUDE_DIRS "."
      REQUIRES esp_wifi esp_phy nvs_flash esp_event esp_netif esp_driver_parlio
               esp_driver_gpio esp_driver_bitscrambler esp_driver_usb_serial_jtag
-@@ -16,6 +18,8 @@ target_bitscrambler_add_src("d32.bsasm")
+              esp_driver_tsens esp_timer esp_mm hal heap esp_hw_support esp_app_format esp_partition)
  
- # The AFC decoder must not inherit the application's debug-oriented -Og.
- set_source_files_properties(control.c PROPERTIES COMPILE_OPTIONS "-O2")
-+# The USB video demodulator runs per pixel on the CPU.
-+set_source_files_properties(vidcap.c chroma.c vidrow.c vstream.c testcard.c usb_video.c PROPERTIES COMPILE_OPTIONS "-O2")
++# The text of the console goes through the ring of the USB video (usb_port.c).
++target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=usb_serial_jtag_write_bytes")
++
+ target_bitscrambler_add_src("p64.bsasm")
+ target_bitscrambler_add_src("u85q.bsasm")
+ target_bitscrambler_add_src("u50p64.bsasm")
+ target_bitscrambler_add_src("d32.bsasm")
  
+-# The AFC decoder must not inherit the application's debug-oriented -Og.
+-set_source_files_properties(control.c PROPERTIES COMPILE_OPTIONS "-O2")
+-
  # Firmware identity in every log (FIRMWARE line, fw= fields): CI passes the
  # exact head commit; local builds ask git at configure time and mark a dirty
+ # tree. The ELF SHA-256 printed beside it identifies the binary itself.
+diff --git a/main/afc.h b/main/afc.h
+index a71b6ae..2d5baa0 100644
+--- a/main/afc.h
++++ b/main/afc.h
+@@ -110,11 +110,14 @@ static inline bool afc2_envelope_stationary(const uint8_t *s, size_t n)
+     return true;
+ }
+ 
++/* afc2_power(raw) < AFC2_MIN_POWER without its two products: I and Q are 0 or -1, so all bits of a nibble are equal. */
++static inline bool afc2_at_origin(uint8_t raw) { return !((raw ^ raw >> 1) & 0x77u); }
++
+ /* Signed phase step in LUT codes, or INT16_MIN when either endpoint is too
+  * close to the origin to carry phase. */
+ static inline int afc2_delta(uint8_t a, uint8_t b, const uint8_t lut[256])
+ {
+-    if (afc2_power(a) < AFC2_MIN_POWER || afc2_power(b) < AFC2_MIN_POWER)
++    if (afc2_at_origin(a) || afc2_at_origin(b))
+         return INT16_MIN;
+     return (((int)lut[b] - (int)lut[a] + 128) & 255) - 128;
+ }
+@@ -141,35 +144,62 @@ static inline int afc2_codes_to_khz(int64_t sum_codes, uint32_t n)
+ #define AFC2_DELAY ((AFC2_BOX1 + AFC2_BOX2 - 2u) / 2u)
+ 
+ typedef struct {
+-    int32_t sum;
+-    unsigned count;
+-    int16_t delta[AFC2_BOX1];
+-    bool valid[AFC2_BOX1];
+-    int32_t sum2;
++    int32_t sum, sum2;
++    unsigned count, slot, slot2;
++    int16_t delta[AFC2_BOX1];     /* INT16_MIN: no phase */
+     int16_t stage1[AFC2_BOX2];
+ } afc2_smoother_t;
+ 
+-static inline int afc2_smooth_push(afc2_smoother_t *m, size_t k, int d)
++static inline void afc2_smooth_start(afc2_smoother_t *m)
+ {
+-    unsigned slot = (unsigned)(k % AFC2_BOX1);
+-    if (m->valid[slot]) { m->sum -= m->delta[slot]; --m->count; }
+-    m->valid[slot] = d != INT16_MIN;
+-    m->delta[slot] = (int16_t)(m->valid[slot] ? d : 0);
+-    if (m->valid[slot]) { m->sum += d; ++m->count; }
+-    int v1 = m->count ? (int)(m->sum * 2 / (int32_t)m->count) : 0;
+-    unsigned slot2 = (unsigned)(k % AFC2_BOX2);
+-    m->sum2 += v1 - m->stage1[slot2];
+-    m->stage1[slot2] = (int16_t)v1;
+-    int v = (int)(m->sum2 / (int32_t)AFC2_BOX2);
+-    return v > 127 ? 127 : v < -127 ? -127 : v;
++    *m = (afc2_smoother_t){0};
++    for (unsigned k = 0; k < AFC2_BOX1; ++k) m->delta[k] = INT16_MIN;
+ }
+ 
+-static inline bool afc2_in_sync_value(int32_t v, int pol, int32_t lo, int32_t hi)
++#define AFC2_BLOCK 128u
++
++/* Smooths the phase steps that end at samples 0..count-1 of s; s[-1] is read. The control task does this twice for every sample
++ * of its window, so the state stays in registers. With lo and hi it also widens their range by every value whose first
++ * window holds enough samples with a phase. */
++static inline __attribute__((always_inline)) void afc2_smooth_block(afc2_smoother_t *m, const uint8_t *s, unsigned count,
++                                                                    const uint8_t lut[256], int8_t out[AFC2_BLOCK],
++                                                                    int32_t *lo, int32_t *hi)
+ {
+-    /* Blanking sits 40/140 of the range from the sync extreme with a white
+-     * picture and further away in darker scenes; 15 % stays inside the tip. */
+-    int32_t span = hi - lo;
+-    return pol < 0 ? v <= lo + span * 3 / 20 : v >= hi - span * 3 / 20;
++    int32_t sum = m->sum, sum2 = m->sum2, low = lo ? *lo : 0, high = hi ? *hi : 0;
++    unsigned used = m->count, slot = m->slot, slot2 = m->slot2;
++    uint8_t phase = lut[s[-1]];
++    bool sound = !afc2_at_origin(s[-1]);
++    for (unsigned k = 0; k < count; ++k) {
++        const uint8_t next = lut[s[k]];
++        const bool was = sound;
++        sound = !afc2_at_origin(s[k]);
++        const int oldest = m->delta[slot];
++        if (oldest != INT16_MIN) { sum -= oldest; --used; }
++        if (was && sound) {
++            const int d = (int8_t)(uint8_t)(next - phase);
++            m->delta[slot] = (int16_t)d;
++            sum += d;
++            ++used;
++        } else {
++            m->delta[slot] = INT16_MIN;
++        }
++        phase = next;
++        if (++slot == AFC2_BOX1) slot = 0;
++        /* A full window needs no division instruction: the compiler multiplies by a constant instead. */
++        const int v1 = used == AFC2_BOX1 ? (int)(sum / (int32_t)(AFC2_BOX1 / 2u)) : used ? (int)(sum * 2 / (int32_t)used) : 0;
++        sum2 += v1 - m->stage1[slot2];
++        m->stage1[slot2] = (int16_t)v1;
++        if (++slot2 == AFC2_BOX2) slot2 = 0;
++        int v = (int)(sum2 / (int32_t)AFC2_BOX2);
++        v = v > 127 ? 127 : v < -127 ? -127 : v;
++        out[k] = (int8_t)v;
++        if (lo && used * 2u >= AFC2_BOX1) {
++            if (v < low) low = v;
++            if (v > high) high = v;
++        }
++    }
++    m->sum = sum; m->sum2 = sum2; m->count = used; m->slot = slot; m->slot2 = slot2;
++    if (lo) { *lo = low; *hi = high; }
+ }
+ 
+ /* A run that ended at k (exclusive, smoothed coordinates) is accepted when
+@@ -266,28 +296,36 @@ static inline afc2_result_t afc2_measure(const uint8_t *s, size_t n,
+         return r;
+ 
+     /* Pass 1: range of the smoothed frequency. */
+-    afc2_smoother_t m = {0};
++    afc2_smoother_t m;
++    int8_t block[AFC2_BLOCK];
++    afc2_smooth_start(&m);
+     int32_t lo = INT32_MAX, hi = INT32_MIN;
+-    for (size_t k = 1; k < n; ++k) {
+-        int v = afc2_smooth_push(&m, k, afc2_delta(s[k - 1], s[k], lut));
+-        if (k >= AFC2_SMOOTH && m.count * 2u >= AFC2_BOX1) {
+-            if (v < lo) lo = v;
+-            if (v > hi) hi = v;
+-        }
+-    }
++    afc2_smooth_block(&m, s + 1, AFC2_SMOOTH - 1u, lut, block, NULL, NULL);
++    for (size_t k = AFC2_SMOOTH; k < n; k += AFC2_BLOCK)
++        afc2_smooth_block(&m, s + k, n - k < AFC2_BLOCK ? (unsigned)(n - k) : AFC2_BLOCK, lut, block, &lo, &hi);
+     if (lo >= hi) return r;
+ 
+     /* Pass 2: identical smoothing into a ring; both polarities' sync runs are
+      * tracked at once and judged 14 samples after they end. */
+     static int8_t ring[AFC2_RING];
+-    afc2_smoother_t m2 = {0};
++    afc2_smooth_start(&m);
++    /* Blanking sits 40/140 of the range from the sync extreme with a white
++     * picture and further away in darker scenes; 15 % stays inside the tip. */
++    const int32_t tip = (hi - lo) * 3 / 20;
+     size_t run_len[2] = {0, 0}, pend_k[2] = {0, 0}, pend_len[2] = {0, 0};
+     size_t acc_end[2][AFC2_MAX_RUNS], acc_len[2][AFC2_MAX_RUNS];
++    uint8_t acc_std[2][AFC2_MAX_RUNS];
++    int acc_amp[2][AFC2_MAX_RUNS];
+     unsigned acc_n[2] = {0, 0}, score[2] = {0, 0};
+     for (size_t k = 1; k <= n + 14u; ++k) {
++        int v = 0;
+         if (k < n) {
+-            ring[k & (AFC2_RING - 1u)] =
+-                (int8_t)afc2_smooth_push(&m2, k, afc2_delta(s[k - 1], s[k], lut));
++            const unsigned at = (unsigned)(k - 1u) % AFC2_BLOCK;
++            if (!at) afc2_smooth_block(&m, s + k, n - k < AFC2_BLOCK ? (unsigned)(n - k) : AFC2_BLOCK, lut, block, NULL, NULL);
++            v = block[at];
++            ring[k & (AFC2_RING - 1u)] = (int8_t)v;
++            /* Most samples: no sync tip, none before, nothing to judge. */
++            if (!(pend_len[0] | pend_len[1] | run_len[0] | run_len[1]) && v > lo + tip && v < hi - tip) continue;
+         }
+         for (unsigned p = 0; p < 2u; ++p) {
+             int pol = p ? 1 : -1;
+@@ -312,13 +350,15 @@ static inline afc2_result_t afc2_measure(const uint8_t *s, size_t n,
+                         }
+                         acc_end[p][acc_n[p]] = end;
+                         acc_len[p][acc_n[p]] = pend_len[p];
++                        acc_std[p][acc_n[p]] = (uint8_t)std_id;
++                        acc_amp[p][acc_n[p]] = amp;
+                         ++acc_n[p];
+                     }
+                 }
+                 pend_len[p] = 0;
+             }
+             if (k < AFC2_SMOOTH || k > n) continue;
+-            if (k < n && afc2_in_sync_value(AFC2_AT(ring, k), pol, lo, hi)) {
++            if (k < n && (pol < 0 ? v <= lo + tip : v >= hi - tip)) {
+                 ++run_len[p];
+             } else {
+                 if (run_len[p]) { pend_k[p] = k; pend_len[p] = run_len[p]; }
+@@ -339,8 +379,8 @@ static inline afc2_result_t afc2_measure(const uint8_t *s, size_t n,
+         /* The boxcar delays edges by about half its length. */
+         size_t end = acc_end[best][a], start = end - acc_len[best][a];
+         size_t p0 = end + AFC2_PORCH_START, p1 = p0 + AFC2_PORCH_LEN;
+-        int std_id, amp;
+-        (void)afc2_run_score(s, n, end, lut, &std_id, &amp);
++        int std_id = acc_std[best][a];
++        const int amp = acc_amp[best][a];
+         if (p1 >= n) continue;
+         /* A line without a colour burst (B/W camera, a camera gone B/W in the
+          * dark, or a burst lost in noise first) is still a real sync when
+diff --git a/main/agc.c b/main/agc.c
+index 916b440..10609ed 100644
+--- a/main/agc.c
++++ b/main/agc.c
+@@ -136,24 +136,50 @@ static int axis_at(const int16_t *axis, int n, float x, float *w)
+     return n - 2;
+ }
+ 
+-/* Quality 0..100 of a carrier at input level `level_db` on a row `rel_db`
+- * under the top one: the measured U80P64-R1 table (level_quality.h) at the
+- * row's C/N and total radius. The gain sets no C/N (the noise enters before
+- * it), only the radius: rows differ by the radius window (best ~2.5-6 cells
+- * rms; a fold above ~7 costs far more than a small radius below). */
+-static int quality(float level_db, float rel_db, float noise_top)
++/* Quality 0..100 of a carrier at an input level on a row: the measured
++ * U80P64-R1 table (level_quality.h) at the row's C/N and total radius. The
++ * gain sets no C/N (the noise enters before it), only the radius: rows differ
++ * by the radius window (best ~2.5-6 cells rms; a fold above ~7 costs far more
++ * than a small radius below).
++ *
++ * So the C/N and the radius at the top row belong to the level alone. They are
++ * kept for all bins, and a row costs no logarithm: a row is calculated after
++ * every gain step, above the USB video, which bridges no more than 0.7 ms. */
++static struct {
++    float noise_top;                     /* cells^2; 0: nothing kept */
++    int target_db;
++    float level_db[AGC_BINS], rms_x100[AGC_BINS], cn_weight[AGC_BINS];
++    uint8_t cn[AGC_BINS];
++} s_bins;
++
++static void keep_bins(float noise_top, int target_db)
+ {
+-    const float c = powf(10.0f, (level_db + rel_db) / 10.0f), n = noise_top * powf(10.0f, rel_db / 10.0f);
+-    const float rms = sqrtf(c + n);
+-    if (rms * 100.0f >= level_q_rms_x100[LEVEL_Q_RMS - 1]) return 0;
+-    float wc, wr;
+-    const int i = axis_at(level_q_cn_x10, LEVEL_Q_CNS, 100.0f * log10f(c / n + 1e-9f), &wc);
+-    const int j = axis_at(level_q_rms_x100, LEVEL_Q_RMS, rms * 100.0f, &wr);
+-    const float lo = level_q[i][j] + (level_q[i][j + 1] - level_q[i][j]) * wr;
+-    const float hi = level_q[i + 1][j] + (level_q[i + 1][j + 1] - level_q[i + 1][j]) * wr;
+-    float q = lo + (hi - lo) * wc;
+-    if (rms * 100.0f < level_q_rms_x100[0]) q *= rms * 100.0f / level_q_rms_x100[0];   /* toward no signal */
+-    return (int)lroundf(q);
++    if (s_bins.noise_top == noise_top && s_bins.target_db == target_db) return;
++    s_bins.noise_top = noise_top;
++    s_bins.target_db = target_db;
++    for (int b = 0; b < AGC_BINS; ++b) {
++        const float level = AGC_LMIN_DB + (b + 0.5f) * AGC_BIN_DB - target_db, carrier = powf(10.0f, level / 10.0f);
++        s_bins.level_db[b] = level;
++        s_bins.rms_x100[b] = 100.0f * sqrtf(carrier + noise_top);
++        s_bins.cn[b] = (uint8_t)axis_at(level_q_cn_x10, LEVEL_Q_CNS, 100.0f * log10f(carrier / noise_top + 1e-9f), &s_bins.cn_weight[b]);
++    }
++}
++
++/* Of bin b on a row that lies `gain` (of the amplitude) under the top one. */
++static int quality(int b, float gain)
++{
++    const float rms = s_bins.rms_x100[b] * gain;
++    const int whole = (int)rms;          /* against whole numbers it compares like rms itself */
++    if (whole >= level_q_rms_x100[LEVEL_Q_RMS - 1]) return 0;
++    int j = 0;
++    while (whole >= level_q_rms_x100[j + 1]) ++j;
++    const int from = level_q_rms_x100[j], step = level_q_rms_x100[j + 1] - from;
++    const float wr = whole < from ? 0.0f : (rms - (float)from) / (float)step;
++    const int8_t *lower = &level_q[s_bins.cn[b]][j], *upper = &level_q[s_bins.cn[b] + 1][j];
++    const float lo = lower[0] + (lower[1] - lower[0]) * wr, hi = upper[0] + (upper[1] - upper[0]) * wr;
++    float q = lo + (hi - lo) * s_bins.cn_weight[b];
++    if (whole < level_q_rms_x100[0]) q *= rms / level_q_rms_x100[0];   /* toward no signal */
++    return (int)(q + 0.5f);
+ }
+ 
+ static void row_noise(agc_level_t *a, unsigned k)
+@@ -176,16 +202,17 @@ static void row_noise(agc_level_t *a, unsigned k)
+ #endif
+ static void home_quality(agc_level_t *a, unsigned h)
+ {
+-    const float noise_top = a->noise_top_x16 / 16.0f;
+-    const float edge_db = 10.0f * log10f(noise_top > 0.01f ? noise_top : 0.01f) + LEVEL_EDGE_CN_DB;
++    const float noise_top = a->noise_top_x16 ? a->noise_top_x16 / 16.0f : 0.01f;
++    const float edge_db = 10.0f * log10f(noise_top) + LEVEL_EDGE_CN_DB;
++    const float gain = powf(10.0f, a->rel_q8[a->home[h]] / 5120.0f);
++    keep_bins(noise_top, a->target_db);
+     for (int b = 0; b < AGC_BINS; ++b) {
+-        const float level = AGC_LMIN_DB + (b + 0.5f) * AGC_BIN_DB - a->target_db;
+-        int q = quality(level, a->rel_q8[a->home[h]] / 256.0f, noise_top);
+-        if (LEVEL_EDGE_CN_DB > -100 && h && level <= edge_db) {
+-            const int top = quality(level, a->rel_q8[a->home[0]] / 256.0f, noise_top) - (int)h;
++        int q = quality(b, gain);
++        if (LEVEL_EDGE_CN_DB > -100 && h && s_bins.level_db[b] <= edge_db) {
++            const int top = a->quality[0][b] - (int)h;
+             if (q > top) q = top;
+         }
+-        a->quality[h][b] = (int8_t)(q < -128 ? -128 : q);
++        a->quality[h][b] = (int8_t)q;
+     }
+ }
+ 
+@@ -193,8 +220,9 @@ void agc_level_options(agc_level_t *a, bool radius, uint32_t memory_us, int targ
+ {
+     a->fold_radius = radius;
+     a->fold_memory_us = memory_us;
+-    a->target_db = (int8_t)target_db;
+     a->release = (uint8_t)release;
++    if (a->target_db == target_db) return;
++    a->target_db = (int8_t)target_db;
+     for (unsigned h = 0; h < a->homes; ++h) home_quality(a, h);
+ }
+ 
+@@ -255,22 +283,35 @@ static void level_add(agc_level_t *a, int level_q8, uint32_t weight)
+     a->fast[b] += weight;
+ }
+ 
+-static int32_t level_utility(const agc_level_t *a, const uint32_t *hist, unsigned h, uint64_t total)
++/* The bins of a history that are not empty: a few of AGC_BINS, and every home looks at all of them. */
++typedef struct { uint64_t total; unsigned count; uint8_t bin[AGC_BINS]; } level_bins_t;
++
++static level_bins_t level_bins(const uint32_t *hist)
++{
++    level_bins_t f = {.total = 0, .count = 0};
++    for (unsigned b = 0; b < AGC_BINS; ++b) {
++        if (!hist[b]) continue;
++        f.total += hist[b];
++        f.bin[f.count++] = (uint8_t)b;
++    }
++    return f;
++}
++
++static int32_t level_utility(const agc_level_t *a, const uint32_t *hist, const level_bins_t *f, unsigned h)
+ {
+     int64_t u = 0;
+-    for (int b = 0; b < AGC_BINS; ++b) u += (int64_t)hist[b] * a->quality[h][b];
+-    return total ? (int32_t)(u * 256 / (int64_t)total) : 0;   /* quality x256 */
++    for (unsigned k = 0; k < f->count; ++k) u += (int64_t)hist[f->bin[k]] * a->quality[h][f->bin[k]];
++    return f->total ? (int32_t)(u * 256 / (int64_t)f->total) : 0;   /* quality x256 */
+ }
+ 
+ /* The home with the highest utility over `hist` (ties: listen high). */
+ static unsigned level_best(const agc_level_t *a, const uint32_t *hist, int32_t *best_u)
+ {
+-    uint64_t total = 0;
+-    for (int b = 0; b < AGC_BINS; ++b) total += hist[b];
++    const level_bins_t filled = level_bins(hist);
+     unsigned best = 0;
+     *best_u = INT32_MIN;
+     for (unsigned h = 0; h < a->homes; ++h) {
+-        const int32_t u = level_utility(a, hist, h, total) + (h == 0);
++        const int32_t u = level_utility(a, hist, &filled, h) + (h == 0);
+         if (u > *best_u) { *best_u = u; best = h; }
+     }
+     return best;
+@@ -354,8 +395,7 @@ uint8_t agc_level_tick(agc_level_t *a, const dg_observation_t *o, uint8_t curren
+         best_u = fast_u;
+         ++a->jumps;
+     }
+-    uint64_t total = 0;
+-    for (int b = 0; b < AGC_BINS; ++b) total += a->hist[b];
++    const level_bins_t filled = level_bins(a->hist);
+     /* Fold memory: not back into the row that folded (homes run from the top
+      * row down), unless the carrier now reads well under the fold. */
+     if (a->fold_memory_us && now_us < a->fold_until_us && a->rel_q8[a->home[best]] >= a->rel_q8[a->fold_row] &&
+@@ -364,12 +404,12 @@ uint8_t agc_level_tick(agc_level_t *a, const dg_observation_t *o, uint8_t curren
+         while (below + 1u < a->homes && a->rel_q8[a->home[below]] >= a->rel_q8[a->fold_row]) ++below;
+         if (a->rel_q8[a->home[below]] < a->rel_q8[a->fold_row]) {
+             best = below;
+-            best_u = level_utility(a, a->hist, best, total);
++            best_u = level_utility(a, a->hist, &filled, best);
+             ++a->fold_holds;
+         }
+     }
+     const unsigned cur_h = nearest_home(a->home, a->homes, a->rel_q8, current);
+-    const int32_t cur_u = level_utility(a, a->hist, cur_h, total);
++    const int32_t cur_u = level_utility(a, a->hist, &filled, cur_h);
+     const unsigned decay = a->release == 1 ? 253u : a->release == 2 ? 244u : LEVEL_DECAY_Q8;
+     for (int b = 0; b < AGC_BINS; ++b) {
+         a->hist[b] = (uint32_t)(((uint64_t)a->hist[b] * decay) >> 8);
+diff --git a/main/calibration_dc.c b/main/calibration_dc.c
+index 21cdcdc..f6b7c00 100644
+--- a/main/calibration_dc.c
++++ b/main/calibration_dc.c
+@@ -358,6 +358,7 @@ static int dco_offset(unsigned g, unsigned axis)
+ 
+ static int dco_trimmed(unsigned g, unsigned axis)
+ {
++    if (g > ARC_VENDOR_GAIN_MAX) g = ARC_VENDOR_GAIN_MAX;   /* the table ends there */
+     return dc_servo_dac_code(s_dco.e[g].code[axis] + dco_offset(g, axis));
+ }
+ 
+@@ -1495,7 +1496,8 @@ void drift_service(void)
+     const int64_t now = esp_timer_get_time();
+     static int64_t next_us;
+     if (now < next_us || now - s_last_gain_write_us < 20000) return;
+-    next_us = now + 250000;
++    /* It looks for a drift of minutes; the USB video needs the CPU. */
++    next_us = now + (usb_video_running() ? 2000000 : 250000);
+     const uint32_t context = health_context();
+     window_stats_t w;
+     const bool copied = collect_stats(24, &w, true);
 diff --git a/main/console.c b/main/console.c
-index fd6693b..b5c76f9 100644
+index fd6693b..29c52f0 100644
 --- a/main/console.c
 +++ b/main/console.c
 @@ -10,9 +10,9 @@
@@ -120,7 +505,13 @@ index fd6693b..b5c76f9 100644
              case 'C': calibration_dump_request(); break;
              case 'D': diag_report(); break;
              case 'M': receiver_print_map(); break;
-@@ -311,5 +337,6 @@ void console_start(void)
+@@ -306,10 +332,12 @@ static void console_task(void *arg)
+ 
+ void console_start(void)
+ {
++    usb_port_allow_reset(true);          /* a restart with the video on may have left it off */
+     s_keys = xQueueCreate(64, 1);
+     ESP_ERROR_CHECK(s_keys ? ESP_OK : ESP_ERR_NO_MEM);
      ESP_ERROR_CHECK(xTaskCreate(console_task, "console", 6144, NULL, 2, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
      ESP_ERROR_CHECK(xTaskCreate(usb_reader_task, "usb_reader", 3072, NULL, 10, NULL) == pdPASS ? ESP_OK :
                      ESP_ERR_NO_MEM);
@@ -128,7 +519,7 @@ index fd6693b..b5c76f9 100644
  }
  
 diff --git a/main/control.c b/main/control.c
-index 0789235..9e48b99 100644
+index 0789235..c4304a5 100644
 --- a/main/control.c
 +++ b/main/control.c
 @@ -233,13 +233,48 @@ static analog_video_t channel_confidence(uint8_t scan_gain, uint8_t max_gain, in
@@ -235,6 +626,42 @@ index 0789235..9e48b99 100644
      switch (c) {
      case 'G': receiver_set_gain_mode(receiver_gain_mode_next(receiver_gain_mode()), true); prefs_save(); break;
      /* Decoder P64 -> U85Q -> U50P64: a verified restart behind the shared 5 s guard. */
+@@ -545,6 +576,8 @@ static bool copy_afc_window(uint8_t *dst)
+     return ok;
+ }
+ 
++#define USB_VIDEO_LOCKED_TICKS 4u        /* 200 ms between two looks of a locked AFC */
++
+ static void control_task(void *arg)
+ {
+     (void)arg;
+@@ -554,6 +587,7 @@ static void control_task(void *arg)
+     uint8_t afc_lost = 0;
+     unsigned settle = RETUNE_SETTLE_TICKS, btn = 0, boot_grace = 20, menu_idle = 0, menu_refresh = 0;
+     bool long_fired = false, was_locked = false;
++    unsigned locked_ticks = 0;
+     uint32_t seen_phy = phy_generation(), seen_control = s_control_epoch;
+     for (;;) {
+         vTaskDelay(pdMS_TO_TICKS(TICK_MS));
+@@ -619,6 +653,8 @@ static void control_task(void *arg)
+             diag_window(false, false, false);
+             continue;
+         }
++        /* The USB video needs the CPU more than a locked AFC, which only watches for the loss of the signal. */
++        if (usb_video_running() && s_afc_locked && !afc_lost && ++locked_ticks % USB_VIDEO_LOCKED_TICKS) continue;
+         const bool copied = copy_control_window(s_window, CONTROL_BYTES);
+         metrics_t m = {0};
+         if (copied) {
+@@ -646,7 +682,8 @@ static void control_task(void *arg)
+          * AFC leaves out (a gain write, settle, fading): the goggles see those. */
+         picture_sync_t ps = {0, 0};
+         bool picture = false;
+-        if (copied && !s_menu_active && (afc_copied || copy_afc_window(s_afc_window))) {
++        /* It judges the analog output, which nobody watches while the picture leaves over USB. */
++        if (copied && !s_menu_active && !usb_video_running() && (afc_copied || copy_afc_window(s_afc_window))) {
+             unsigned bits;
+             const uint16_t *lut = transport_decoder_lut(&bits);
+             if (lut) {
 diff --git a/main/diag.c b/main/diag.c
 index d6066f4..8061351 100644
 --- a/main/diag.c
@@ -266,29 +693,181 @@ index d6066f4..8061351 100644
      taskENTER_CRITICAL(&s_lock);
      s_trace.ready = false;
      taskEXIT_CRITICAL(&s_lock);
+diff --git a/main/flightlog.c b/main/flightlog.c
+index 9f89414..9651311 100644
+--- a/main/flightlog.c
++++ b/main/flightlog.c
+@@ -6,9 +6,12 @@
+  * flash block every FLOG_FLUSH_US (NOR flash programs into the erased area of
+  * a block; a block's sector is erased once, when it is started), closes a full
+  * block with its CRC, and writes IQ snapshots. Video is hardware and never
+- * waits for it; a power cut loses at most the unflushed seconds. */
++ * waits for it; a power cut loses at most the unflushed seconds. While the
++ * USB video shows a picture nothing is written until the queue is half full:
++ * a power cut then loses what came since the picture began. */
+ #include "flightlog.h"
+ #include "flightlog_format.h"
++#include "flightlog_queue.h"
+ #include "receiver.h"
+ #include "cn_estimate.h"
+ #include "profile_logic.h"
+@@ -27,9 +30,16 @@
+ #include "esp_timer.h"
+ #include "rf.h"
+ #include "snapshot.h"
++#include "usb_port.h"
+ 
+ #define FLOG_SUBTYPE     0x99
++/* A sector erase stops every task for about 45 ms, so records wait while a picture is shown: some minutes in PSRAM. */
++#if CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
++#define FLOG_QUEUE       65536u
++#else
+ #define FLOG_QUEUE       1024u
++#endif
++#define FLOG_CHUNK       1024u
+ #define FLOG_FLUSH_US    5000000LL
+ #define FLOG_SNAP_GAP_US 10000000LL
+ #define FLOG_TRACE_GAP_US 30000000LL
+@@ -51,9 +61,9 @@ static bool s_block_open;
+ /* The queue is only copied, so it can live in PSRAM. s_flush_buf is an
+  * esp_partition_write source and stays internal: from PSRAM, esp_flash
+  * writes 32 bytes per page program with the cache off. */
+-static EXT_RAM_BSS_ATTR uint8_t s_queue[FLOG_QUEUE];
+-static uint8_t s_flush_buf[FLOG_QUEUE];
+-static unsigned s_queue_len;
++static EXT_RAM_BSS_ATTR uint8_t s_queue_bytes[FLOG_QUEUE];
++static uint8_t s_flush_buf[FLOG_CHUNK];
++static flog_queue_t s_queue = { .bytes = s_queue_bytes, .size = FLOG_QUEUE };
+ static uint32_t s_dropped, s_dropped_logged, s_blocks_written, s_snapshots, s_flash_errors;
+ static portMUX_TYPE s_qlock = portMUX_INITIALIZER_UNLOCKED;
+ static SemaphoreHandle_t s_flash_lock;
+@@ -76,14 +86,7 @@ void flightlog_record(uint8_t type, const void *payload, uint8_t len)
+     if (!s_ready) return;
+     if (!experimental_log_interval() && type != FLOG_T_EXP && type != FLOG_T_EVENT) return;
+     taskENTER_CRITICAL(&s_qlock);
+-    if (s_queue_len + 2u + len > FLOG_QUEUE) {
+-        ++s_dropped;
+-    } else {
+-        s_queue[s_queue_len] = type;
+-        s_queue[s_queue_len + 1u] = len;
+-        memcpy(s_queue + s_queue_len + 2u, payload, len);
+-        s_queue_len += 2u + len;
+-    }
++    if (!flog_queue_put(&s_queue, type, payload, len)) ++s_dropped;
+     taskEXIT_CRITICAL(&s_qlock);
+ }
+ 
+@@ -138,18 +141,16 @@ static void block_close(void)
+     ++s_seq;
+ }
+ 
+-/* Append the queued records; a record never splits across blocks. */
+-static void flush(void)
++/* Append the oldest FLOG_CHUNK bytes of queued records; a record never splits across blocks. False when none is left. */
++static bool flush_chunk(void)
+ {
+     taskENTER_CRITICAL(&s_qlock);
+-    const unsigned n = s_queue_len;
+-    memcpy(s_flush_buf, s_queue, n);
+-    s_queue_len = 0;
++    const unsigned n = flog_queue_take(&s_queue, s_flush_buf, sizeof(s_flush_buf));
+     const uint32_t dropped = s_dropped;
+     taskEXIT_CRITICAL(&s_qlock);
+     unsigned at = 0;
+     while (at < n) {
+-        if (!s_block_open && !block_open()) return;
++        if (!s_block_open && !block_open()) return false;
+         unsigned run = 0;   /* whole records that fit the block */
+         while (at + run < n) {
+             const unsigned rec = 2u + s_flush_buf[at + run + 1u];
+@@ -157,7 +158,7 @@ static void flush(void)
+             run += rec;
+         }
+         if (run) {
+-            if (!flash_write(block_offset(s_block) + FLOG_BLOCK_HEAD + s_used, s_flush_buf + at, run)) return;
++            if (!flash_write(block_offset(s_block) + FLOG_BLOCK_HEAD + s_used, s_flush_buf + at, run)) return false;
+             s_used += run;
+             at += run;
+         }
+@@ -169,6 +170,12 @@ static void flush(void)
+         s_dropped_logged = dropped;
+         flightlog_event(FLOG_E_DROPPED, d, 4);
+     }
++    return n != 0;
++}
++
++static void flush(void)
++{
++    while (flush_chunk()) {}
+ }
+ 
+ static void snapshot(uint8_t trigger)
+@@ -245,8 +252,12 @@ static void logger_task(void *arg)
+         taskENTER_CRITICAL(&s_snap_lock);
+         if (s_snap_request && now - s_snap_last_us >= FLOG_SNAP_GAP_US) { t = s_snap_request; s_snap_request = 0; }
+         taskEXIT_CRITICAL(&s_snap_lock);
+-        if (t) snapshot(t);   /* outside the lock: it erases and writes flash */
+-        if (now - last_flush >= FLOG_FLUSH_US || s_queue_len > FLOG_QUEUE / 2u) {
++        const bool showing = usb_video_showing();
++        if (t && showing) ++s_snap_refused;
++        else if (t) snapshot(t);   /* outside the lock: it erases and writes flash */
++        if (showing) {
++            if (flog_queue_filled(&s_queue) > FLOG_QUEUE / 2u) (void)flush_chunk();
++        } else if (now - last_flush >= FLOG_FLUSH_US || flog_queue_filled(&s_queue) > FLOG_QUEUE / 2u) {
+             flush();
+             last_flush = now;
+         }
+@@ -477,7 +488,7 @@ static void dump_usb_open(void)
+ {
+     usb_serial_jtag_driver_config_t cfg = { .tx_buffer_size = FLOG_DUMP_TX_BYTES, .rx_buffer_size = 256 };
+     s_dump_failed = false;
+-    s_dump_usb = !usb_serial_jtag_is_driver_installed() &&
++    s_dump_usb = !usb_port_is_open() && !usb_serial_jtag_is_driver_installed() &&
+                  heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= FLOG_DUMP_TX_BYTES + 1024u &&
+                  usb_serial_jtag_driver_install(&cfg) == ESP_OK;
+     if (s_dump_usb) usb_serial_jtag_vfs_use_driver();   /* other tasks' prints go through the ring too */
+@@ -575,7 +586,7 @@ static void erase_all(void)
+     flog_header(h);
+     ok = ok && esp_partition_write(s_part, 0, h, sizeof(h)) == ESP_OK;
+     taskENTER_CRITICAL(&s_qlock);
+-    s_queue_len = 0;
++    flog_queue_clear(&s_queue);
+     taskEXIT_CRITICAL(&s_qlock);
+     s_block = 0; s_used = 0; s_block_open = false; s_seq = 1; s_snap_seq = 0;
+     memset(s_slot_used, 0, sizeof(s_slot_used));
+@@ -596,7 +607,7 @@ void flightlog_console(char key)
+                "queue=%u dropped=%lu flash_errors=%lu\n", FLOG_FORMAT,
+                (unsigned long)s_session, s_block, s_used, (unsigned long)s_seq, used_blocks(),
+                (unsigned long)s_blocks_written, (unsigned long)s_snapshots, (unsigned long)s_snap_seq, (unsigned long)s_snap_skipped,
+-               (unsigned long)s_snap_no_memory, (unsigned long)s_snap_refused, s_queue_len,
++               (unsigned long)s_snap_no_memory, (unsigned long)s_snap_refused, (unsigned)flog_queue_filled(&s_queue),
+                (unsigned long)s_dropped, (unsigned long)s_flash_errors);
+     } else if (key == 'W') {
+         dump();
 diff --git a/main/receiver.c b/main/receiver.c
-index a044b7e..515efa5 100644
+index a044b7e..2529d55 100644
 --- a/main/receiver.c
 +++ b/main/receiver.c
-@@ -997,9 +997,17 @@ void receiver_dc_reset_all(void)
+@@ -997,9 +997,18 @@ void receiver_dc_reset_all(void)
  
  static uint32_t s_sat_one_sided, s_sat_two_sided, s_sat_score;
  
 +/* The gain tasks take most of the CPU at their full pace. The analog output is
 + * made in hardware and does not mind; USB video is made on the CPU from a ring of 0.8 ms. */
-+#define USB_VIDEO_TICKS 5u              /* 1 ms between two looks of gain_fast */
++#define GAIN_TICK_US 200u
++#define USB_VIDEO_TICK_US 1000u         /* between two looks of gain_fast */
 +#define USB_VIDEO_OBSERVE_US 2000       /* between two windows of gain_obs */
 +
  static void tick_cb(void *arg)
  {
      (void)arg;
-+    static unsigned skipped;
-+    if (usb_video_running() && ++skipped < USB_VIDEO_TICKS) return;
-+    skipped = 0;
++    static uint32_t period = GAIN_TICK_US;
++    const uint32_t wanted = usb_video_running() ? USB_VIDEO_TICK_US : GAIN_TICK_US;
++    if (wanted != period && esp_timer_restart(s_gain_timer, wanted) == ESP_OK) period = wanted;
      if (s_sentinel) xTaskNotifyGive(s_sentinel);
      if (s_observer) xTaskNotifyGive(s_observer);
  }
-@@ -1050,7 +1058,7 @@ static void observer_task(void *arg)
+@@ -1050,7 +1059,7 @@ static void observer_task(void *arg)
      uint32_t seen_control = UINT32_MAX, seen_table = UINT32_MAX, seen_phy = UINT32_MAX;
      bool was_active = false;
      int last_node = -1;
@@ -297,7 +876,7 @@ index a044b7e..515efa5 100644
      for (;;) {
          int64_t before_wait = esp_timer_get_time();
          if (before_wait - runnable_since >= 800) {
-@@ -1069,6 +1077,11 @@ static void observer_task(void *arg)
+@@ -1069,6 +1078,11 @@ static void observer_task(void *arg)
                  __sync_lock_release(&s_overload_state);
              continue;
          }
@@ -309,11 +888,37 @@ index a044b7e..515efa5 100644
          uint32_t control = s_control_epoch, table = rf_table_generation(), phy = phy_generation();
          const dg_map_context_t context = map_context();
          if (s_paused) continue;
+@@ -1198,13 +1212,14 @@ bool receiver_start(void)
+                              s_gain_map_saved.version == DG_MAP_VERSION && s_gain_map_saved.context_valid;
+     /* Keep the existing start point: the splash owns TX before gain runs.
+      * Stack depths are bytes in IDF; no task storage is allocated here. */
+-    s_observer = xTaskCreateStatic(observer_task, "gain_obs", OBSERVER_STACK_BYTES, NULL, 3,
++    /* Both gain tasks run above the USB video (usb_video.c): below it the gain follows a moving transmitter late. */
++    s_observer = xTaskCreateStatic(observer_task, "gain_obs", OBSERVER_STACK_BYTES, NULL, 5,
+                                   s_receiver_memory->observer_stack, &s_receiver_memory->observer);
+     if (!s_observer) return false;
+-    s_sentinel = xTaskCreateStatic(sentinel_task, "gain_fast", SENTINEL_STACK_BYTES, NULL, 4,
++    s_sentinel = xTaskCreateStatic(sentinel_task, "gain_fast", SENTINEL_STACK_BYTES, NULL, 6,
+                                   s_receiver_memory->sentinel_stack, &s_receiver_memory->sentinel);
+     /* Notifications request a fresh snapshot, not replay of missed samples. */
+-    if (s_sentinel && esp_timer_start_periodic(s_gain_timer, 200) == ESP_OK) return true;
++    if (s_sentinel && esp_timer_start_periodic(s_gain_timer, GAIN_TICK_US) == ESP_OK) return true;
+     if (s_sentinel) vTaskDelete(s_sentinel);
+     vTaskDelete(s_observer);
+     s_observer = s_sentinel = NULL;
 diff --git a/main/receiver.h b/main/receiver.h
-index 6b56f3b..4adb5eb 100644
+index 6b56f3b..826a34b 100644
 --- a/main/receiver.h
 +++ b/main/receiver.h
-@@ -195,6 +195,7 @@ extern volatile int64_t s_last_video_us;           /* last burst-confirmed sync
+@@ -57,6 +57,7 @@ extern uint8_t s_raw_ring[RAW_RING_BYTES];
+ extern int s_rx_dma_ch, s_tx_dma_ch;
+ extern ring_node_t s_rx_nodes[MAX_RING_DESCRIPTORS];
+ extern int s_rx_node_count;
++extern volatile uint32_t s_rx_epoch;   /* bumps when the DMA stops or starts, and when its sample clock slips */
+ esp_err_t transport_start(void);
+ void transport_stop_tx(void);
+ void transport_resume_live(void);
+@@ -195,6 +196,7 @@ extern volatile int64_t s_last_video_us;           /* last burst-confirmed sync
  extern QueueHandle_t s_commands;
  /* Command queue value for console l + digit: OUTPUT level index added. */
  #define CONTROL_OUTPUT_SET 0x100
@@ -321,7 +926,7 @@ index 6b56f3b..4adb5eb 100644
  void control_start(void);
  bool control_prepare(void); /* reserve control stack/TCB and command queue before driver allocations */
  video_standard_t menu_standard(void);
-@@ -360,6 +361,16 @@ bool blob_store(const char *key, const void *data, size_t size);
+@@ -360,6 +362,17 @@ bool blob_store(const char *key, const void *data, size_t size);
  
  /* ---- console.c ---- */
  void console_start(void);
@@ -334,7 +939,83 @@ index 6b56f3b..4adb5eb 100644
 +void usb_video_next_size(void);     /* console P: automatic, fast, normal, sharp */
 +void usb_video_auto_size(void);     /* console p */
 +void usb_video_toggle_test(void);   /* console t: made-up picture, no transmitter needed */
-+bool usb_video_running(void);       /* the gain tasks leave the CPU to it */
++bool usb_video_running(void);       /* gain, AFC and drift monitor look less often meanwhile */
++bool usb_video_showing(void);       /* a picture is on its way, or was a moment ago: no automatic flash writes */
  const char *firmware_id(void);   /* "<version>+<commit 12>", the fw= field of log lines */
  void firmware_print(void);       /* FIRMWARE line: version, full commit, ELF SHA-256, build time */
  
+diff --git a/main/rf.c b/main/rf.c
+index 6e636eb..17944bd 100644
+--- a/main/rf.c
++++ b/main/rf.c
+@@ -17,6 +17,7 @@
+ #include "freertos/task.h"
+ #include "nvs_flash.h"
+ #include "experimental.h"
++#include "usb_port.h"
+ #include "soc/gpio_sig_map.h"
+ #ifdef HWX_MENU_ON_IQ
+ #include "hal/parlio_periph.h"
+@@ -395,9 +396,11 @@ void rf_reboot_to_download(void)
+ {
+     /* esptool's USB reset does not reset the modem domain; the forced clocks
+      * and the running dump writer would keep the ROM loader from answering. */
++    usb_port_allow_reset(true);          /* the flash tool restarts the board with it */
+     printf("C5VRX5 download_boot=requested\n");
+     fflush(stdout);
+     vTaskDelay(pdMS_TO_TICKS(50));
++    usb_port_stop();
+     REG32(DUMP_CTRL) &= ~CTRL_ENABLE;
+     REG32(HP_SRAM_USAGE) &= ~0x00010f00u;
+     (void)esp_wifi_stop();
+diff --git a/main/transport.c b/main/transport.c
+index f92dc52..c2a1336 100644
+--- a/main/transport.c
++++ b/main/transport.c
+@@ -98,6 +98,7 @@ DMA_ATTR __attribute__((aligned(64))) static dma_descriptor_t s_live_tx_nodes[LI
+ int s_rx_dma_ch = -1, s_tx_dma_ch = -1;
+ ring_node_t s_rx_nodes[MAX_RING_DESCRIPTORS];
+ int s_rx_node_count;
++volatile uint32_t s_rx_epoch;
+ static uint32_t s_tx_empty, s_rx_overflow, s_dma_faults, s_bs_overload;
+ static struct {
+     uint32_t calls, not_ready, source_invalid, pointer_invalid, lapped, timed_out;
+@@ -432,6 +433,7 @@ static void stage_note(int stage, int64_t us)
+ }
+ static bool quiesce(void *ctx)
+ {
++    ++s_rx_epoch;
+     bool ok = tr_stop_parts(ctx, stop_part, &s_tx_enabled, &s_bs_enabled, &s_rx_enabled, true);
+     s_started = false;
+     s_rx_node_count = 0; /* observers cannot consume stopped/stale DMA */
+@@ -536,7 +538,7 @@ static int clear_eof(int ch, bool rx)
+         ++count;
+         if ((uintptr_t)d == first) break;
+     }
+-    if (rx) s_rx_node_count = count;
++    if (rx) { s_rx_node_count = count; ++s_rx_epoch; }
+     __asm__ __volatile__("fence rw, rw" ::: "memory");
+     return count;
+ }
+@@ -981,6 +983,7 @@ void rx_clock_slip(uint32_t us)
+     HAL_FORCE_MODIFY_U32_REG_FIELD(PCR.parl_clk_rx_conf, parl_clk_rx_div_num, div + 1u);
+     esp_rom_delay_us(us);
+     HAL_FORCE_MODIFY_U32_REG_FIELD(PCR.parl_clk_rx_conf, parl_clk_rx_div_num, div);
++    ++s_rx_epoch;
+     portEXIT_CRITICAL(&mux);
+ }
+ 
+diff --git a/sdkconfig.defaults b/sdkconfig.defaults
+index f07823d..6d9eaad 100644
+--- a/sdkconfig.defaults
++++ b/sdkconfig.defaults
+@@ -8,6 +8,9 @@ CONFIG_PARTITION_TABLE_CUSTOM=y
+ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+ CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+ CONFIG_FREERTOS_HZ=1000
++# Every task shares one core with the USB video: -O2 instead of -Og. Assertions still stop the program, without their text.
++CONFIG_COMPILER_OPTIMIZATION_PERF=y
++CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+ CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+ # Wi-Fi is only the RF front end (no traffic): its IRAM placement buys
+ # nothing, and that SRAM is the menu's DMA descriptor heap. The promiscuous

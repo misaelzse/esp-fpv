@@ -30,7 +30,7 @@ VR_INLINE uint8_t *put_pair(uint8_t *out, uint8_t a, uint8_t b, bool four_bit)
 }
 
 /* 13 samples a pixel: four steps cover twelve of them. */
-VR_INLINE void row_160(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict grey,
+VR_INLINE void row_160(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict gray,
                        uint8_t *restrict out, bool four_bit)
 {
     for (const uint8_t *end = iq + VR_SAMPLES; iq != end; iq += 26) {
@@ -38,12 +38,12 @@ VR_INLINE void row_160(const uint8_t *restrict iq, const uint8_t *restrict phase
         const int s = turn(b - a) + turn(c - b) + turn(d - c) + turn(e - d);
         a = P(13), b = P(16), c = P(19), d = P(22), e = P(25);
         const int u = turn(b - a) + turn(c - b) + turn(d - c) + turn(e - d);
-        out = put_pair(out, grey[s], grey[u], four_bit);
+        out = put_pair(out, gray[s], gray[u], four_bit);
     }
 }
 
 /* 26 samples for three pixels of eight samples; the first shares its start with the one before. */
-VR_INLINE void row_240(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict grey,
+VR_INLINE void row_240(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict gray,
                        uint8_t *restrict out, bool four_bit)
 {
     int a = P(0);
@@ -51,11 +51,11 @@ VR_INLINE void row_240(const uint8_t *restrict iq, const uint8_t *restrict phase
         uint8_t v[6];
         for (int half = 0; half < 6; half += 3, iq += 26) {
             int b = P(3), c = P(6), d = P(8);
-            v[half] = grey[turn(b - a) + turn(c - b) + turn(d - c)];
+            v[half] = gray[turn(b - a) + turn(c - b) + turn(d - c)];
             a = P(9), b = P(12), c = P(15), d = P(17);
-            v[half + 1] = grey[turn(b - a) + turn(c - b) + turn(d - c)];
+            v[half + 1] = gray[turn(b - a) + turn(c - b) + turn(d - c)];
             a = P(18), b = P(21), c = P(24), d = P(26);
-            v[half + 2] = grey[turn(b - a) + turn(c - b) + turn(d - c)];
+            v[half + 2] = gray[turn(b - a) + turn(c - b) + turn(d - c)];
             a = d;
         }
         for (int k = 0; k < 6; k += 2) out = put_pair(out, v[k], v[k + 1], four_bit);
@@ -63,7 +63,7 @@ VR_INLINE void row_240(const uint8_t *restrict iq, const uint8_t *restrict phase
 }
 
 /* 13 samples for two pixels of six samples. */
-VR_INLINE void row_320(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict grey,
+VR_INLINE void row_320(const uint8_t *restrict iq, const uint8_t *restrict phase, const uint8_t *restrict gray,
                        uint8_t *restrict out, bool four_bit)
 {
     int a = P(0);
@@ -73,7 +73,7 @@ VR_INLINE void row_320(const uint8_t *restrict iq, const uint8_t *restrict phase
         a = P(7), b = P(10), c = P(13);
         const int u = turn(b - a) + turn(c - b);
         a = c;
-        out = put_pair(out, grey[s], grey[u], four_bit);
+        out = put_pair(out, gray[s], gray[u], four_bit);
     }
 }
 
@@ -121,15 +121,15 @@ void vr_tone_update(vr_tone_t *tone, unsigned width, bool four_bit, int32_t sync
 
 VR_HOT void vr_demod(const vr_tone_t *tone, const uint8_t *iq, const uint8_t *phase, uint8_t *out)
 {
-    const uint8_t *grey = tone->value + VR_TONES / 2u;
+    const uint8_t *gray = tone->value + VR_TONES / 2u;
     if (tone->width == 160u) {
-        if (tone->four_bit) row_160(iq, phase, grey, out, true);
-        else row_160(iq, phase, grey, out, false);
+        if (tone->four_bit) row_160(iq, phase, gray, out, true);
+        else row_160(iq, phase, gray, out, false);
     } else if (tone->width == 240u) {
-        if (tone->four_bit) row_240(iq, phase, grey, out, true);
-        else row_240(iq, phase, grey, out, false);
+        if (tone->four_bit) row_240(iq, phase, gray, out, true);
+        else row_240(iq, phase, gray, out, false);
     } else {
-        if (tone->four_bit) row_320(iq, phase, grey, out, true);
-        else row_320(iq, phase, grey, out, false);
+        if (tone->four_bit) row_320(iq, phase, gray, out, true);
+        else row_320(iq, phase, gray, out, false);
     }
 }

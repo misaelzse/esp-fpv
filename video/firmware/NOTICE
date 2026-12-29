@@ -5,9 +5,10 @@ This folder and the image in image/ are under the GPL-3.0-only, see LICENSE.
 
 - The receiver is C5VRX by Twotoz and the C5VRX contributors, https://github.com/Twotoz/C5VRX, commit
   e8f1469c53659db68589fdc4f10cc14ff97ebf9f (GPL-3.0-only). Project page: https://twotoz.github.io/C5VRX/.
-  c5vrx.patch changes six of its files, December 2026: the console gets the keys of the USB video, a channel by name and
-  another key for the full RF optimization; the scan compares its best channels a second time; the gain tasks run less often
-  and a diagnostic trace is not printed while the USB video runs.
+  c5vrx.patch changes 13 of its files, December 2026: the console gets the keys of the USB video, a channel by name and
+  another key for the full RF optimization; the scan compares its best channels a second time; frequency and gain control
+  need less processor time; while the USB video runs, the gain, frequency and drift monitors look less often, a diagnostic
+  trace is not printed and the flight log waits in memory; the whole program is built for speed.
 - The video over USB began as c5vrx-groundstation by Adam Mikulášek, https://github.com/Ad4mk0/c5vrx-groundstation, commit
   c435eda3d12a765e2ce785acdc9ee0de5af9a1b6 (MIT, text below): src/usb_video.c, src/vidcap.c, src/vidcap.h, src/vstream.c,
   src/vstream.h, the packet format for brightness and the keys V and B. All five files were changed, December 2026.

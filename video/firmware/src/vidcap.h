@@ -29,6 +29,7 @@ typedef struct {
     const uint8_t *ring;          /* raw IQ ring, power-of-two size */
     uint32_t mask;                /* ring size - 1 */
     uint32_t safe_bytes;          /* max lag behind write_pos before data may be overwritten */
+    uint32_t step_bytes;          /* write_pos moves in steps of up to so many bytes; 0: it is exact */
     /* Absolute count of completed bytes (wraps at 2^32). Byte at absolute
      * position p lives at ring[p & mask]. Called in a spin loop. */
     uint32_t (*write_pos)(void *ctx);

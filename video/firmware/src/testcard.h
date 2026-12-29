@@ -1,6 +1,6 @@
 /* testcard: a made-up picture for the USB video, to judge the port and the CPU without a transmitter.
  *
- * Eight grey steps, a white bar that moves one of 40 places a field, and in
+ * Eight gray steps, a white bar that moves one of 40 places a field, and in
  * the lowest quarter the picture number in squares, highest bit first. */
 #pragma once
 #include <stdbool.h>
