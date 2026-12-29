@@ -4,7 +4,7 @@ Copyright (C) 2026 misaelzse <https://github.com/misaelzse>
 esp-fpv is free software under the GNU General Public License, version 3. LICENSE holds the full text. It comes without
 any warranty, see sections 15 and 16 of the license.
 
-Two folders have their own license files: video/firmware is GPL-3.0-only, radio is GPL-3.0-or-later. The parts below are
+Two folders have their own license files: video/firmware is GPL-3.0-only, radio is GPL-3.0. The parts below are
 by others and keep their licenses.
 
 
@@ -72,7 +72,7 @@ TensorFlow.js 4.22.0, COCO-SSD 2.2.3 and the SSDLite MobileNet V2 model by Googl
 Files that are not under the GPL
 --------------------------------
 
-web/radio/literadio-3.jpg, android/app/src/main/res/drawable-nodpi/literadio_3.jpg
+android/app/src/main/res/drawable-nodpi/literadio_3.jpg
   Product photo of the LiteRadio 3, rights of BETAFPV: https://betafpv.com/products/literadio-3-radio-transmitter
 
 

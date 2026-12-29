@@ -1,9 +1,10 @@
-radio, the radio part of esp-fpv, GPL-3.0-or-later (see LICENSE). Where its parts come from:
+radio, the radio part of esp-fpv, GPL-3.0 (see LICENSE). Files that allow a later version say so in their first lines.
+Where its parts come from:
 
 ESP32-C3 control (firmware, tests/firmware) and ESP32-C6 monitor (c6)
 
 - firmware/esp-sdr.patch, firmware/src/long_capture.h, hop_capture.h and c6/main/c6_capture.h build on ESP-SDR,
-  https://github.com/ESPARGOS/esp-sdr (GPL-3.0).
+  https://github.com/ESPARGOS/esp-sdr (GPL-3.0-or-later).
 - The receiver and the transmitter in firmware/src, and tests/firmware/transmitter.h, come from
   https://github.com/misaelzse/c3-elrs-rx (GPL-3.0). It began with the ESP32-C3 port and the first receiver of
   ChiplessLRS, https://github.com/HoarderSam/ChiplessLRS (GPL-3.0).

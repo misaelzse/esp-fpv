@@ -101,7 +101,7 @@ def sources():
         'web/.gitignore','web/Abrir.command','web/README.md','web/NOTICE-model.txt','web/LICENSE-groundstation.txt',
         'web/*.mjs','web/index.html','web/capturadora.html','web/viewer.css','web/object-worker.js',
         'web/package.json','web/package-lock.json',
-        'web/objects.stream','web/sample.stream','web/radio/*.mjs','web/radio/*.css','web/radio/literadio-3.jpg',
+        'web/objects.stream','web/sample.stream','web/radio/*.mjs','web/radio/*.css',
         'web/tests/*.mjs','web/tests/*.cjs','web/tests/*.py',
         'radio/LICENSE','radio/NOTICE','radio/test.sh','radio/tests/*.c','radio/tests/*.mjs',
         'radio/tests/firmware/*.c','radio/tests/firmware/*.h','radio/tests/firmware/esp_idf/*.h',

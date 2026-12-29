@@ -1,10 +1,8 @@
-ExpressLRS 3.x receiver test for the ESP8266EX, GPL-3.0-or-later (see LICENSE).
+Receiving part of the ESP8266 control. License: ../LICENSE. The transmitting part: ../NOTICE.
 
-- elrs3_receiver/lora8266.h, lora_tables.h, sampler.h and link_follow.h come from or are adapted from firmware-esp8266 of
-  https://github.com/villimikko/esp32-s3-elrs-receiver, commit f4dd4d6 (GPL-3.0-or-later). Changes: the hop sequence and checksum of
-  ExpressLRS 3.x instead of 4.0, stick packets give only their place in the hop, sync packets give the counter, later packets are
-  accepted, a binding is never printed, and everything that transmits is left out.
-- elrs_link.c, elrs_link.h and tests/transmitter.h come from https://github.com/misaelzse/c3-elrs-rx (GPL-3.0).
+- esp_fpv_tx/lora8266.h, lora_tables.h and sampler.h come from firmware-esp8266 of
+  https://github.com/villimikko/esp32-s3-elrs-receiver, commit f4dd4d6 (GPL-3.0-or-later). Changes, December 2026: lora8266.h
+  accepts packets that come up to 40 us late, and sampler.h holds the sampling and tuning of firmware-esp8266.ino.
 - The estimator registers, tuning and gain calls come from https://github.com/kaboom748/ESP-AnalogRadio (GPL-3.0) and
   https://github.com/SP8ESA/ESP8266_2.4GHz_SSB_TRX, which has this license:
 
