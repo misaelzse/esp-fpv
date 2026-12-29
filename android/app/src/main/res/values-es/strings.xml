@@ -187,8 +187,8 @@
     <string name="tx_on">ESP8266 · Prueba sin armado</string>
     <string name="radio_c6">C6 · Solo recepción</string>
     <string name="radio_wait">Buscando la radio…</string>
-    <string name="radio_air">Buscando retorno del AIR65…</string>
-    <string name="radio_good">AIR65 responde</string>
+    <string name="radio_air">Buscando la respuesta del dron…</string>
+    <string name="radio_good">El dron responde</string>
     <string name="radio_match">El modelo no coincide</string>
     <string name="radio_none">Telemetría desactivada en el mando</string>
     <string name="radio_no_profile">La C6 no tiene un perfil de radio guardado.</string>
@@ -219,6 +219,7 @@
     <string name="link_invalid">Usá de 1 a 96 caracteres ASCII.</string>
     <string name="link_needed">Falta enlazar la placa</string>
     <string name="link_failed">No se guardó el perfil. Volvé a intentarlo.</string>
+    <string name="radio_and_drone">Radio   /   Dron</string>
     <string name="link_ready">Perfil guardado</string>
     <string name="link_idle">Perfil guardado · Radio apagada</string>
     <string name="link_retry">Volver a comprobar</string>

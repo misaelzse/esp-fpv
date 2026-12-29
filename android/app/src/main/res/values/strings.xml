@@ -186,8 +186,8 @@
     <string name="tx_on">ESP8266 · Disarmed test</string>
     <string name="radio_c6">C6 · Receive only</string>
     <string name="radio_wait">Looking for the radio…</string>
-    <string name="radio_air">Waiting for AIR65 replies…</string>
-    <string name="radio_good">AIR65 responding</string>
+    <string name="radio_air">Waiting for replies from the drone…</string>
+    <string name="radio_good">The drone is responding</string>
     <string name="radio_match">Model mismatch</string>
     <string name="radio_none">Telemetry disabled on the radio</string>
     <string name="radio_no_profile">The C6 has no saved radio profile.</string>
@@ -218,6 +218,7 @@
     <string name="link_invalid">Use 1 to 96 ASCII characters.</string>
     <string name="link_needed">Link this board</string>
     <string name="link_failed">Profile was not saved. Try again.</string>
+    <string name="radio_and_drone">Radio   /   Drone</string>
     <string name="link_ready">Profile saved</string>
     <string name="link_idle">Profile saved · Radio off</string>
     <string name="link_retry">Check again</string>

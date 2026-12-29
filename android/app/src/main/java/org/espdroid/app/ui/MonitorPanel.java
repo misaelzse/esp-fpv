@@ -141,7 +141,7 @@ final class MonitorPanel {
                 set(R.id.monitor_status, state);
                 set(R.id.monitor_summary, setup ? text.getString(R.string.tx_phrase)
                         : session.phase() == MonitorSession.Phase.STREAM && r.channels() == null
-                        ? text.getString(R.string.link_ready) : "Radio   /   AIR65");
+                        ? text.getString(R.string.link_ready) : text.getString(R.string.radio_and_drone));
                 set(R.id.monitor_signal, quality);
                 set(R.id.monitor_signal_age, r.ratio() > 1 ? "1:" + r.ratio() : "—");
                 set(R.id.monitor_mode, r.mode().isEmpty() ? "—" : r.mode());

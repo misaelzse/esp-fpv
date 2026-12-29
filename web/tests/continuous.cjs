@@ -493,7 +493,7 @@ async function instrument(){
     every(s.stale===0&&!s.duplicates&&paints>1,'Stale or stalled animation');
     every(s.overTimes.length===(smooth?paints:0)&&$('processed').hidden===!smooth,
       'Mismatched display uploads, raw='+paints+' processed='+s.overTimes.length+' smooth='+smooth+' color='+color);
-    every($('damaged').textContent==='0'&&$('rate').textContent.includes('≈'),'Missing live row estimate');
+    every($('damaged').textContent==='0'&&/\d/.test($('rate').textContent),'Missing rate of complete pictures: '+$('rate').textContent);
     return result;
   };
 }

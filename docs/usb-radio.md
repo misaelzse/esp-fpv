@@ -20,12 +20,12 @@ ExpressLRS 3.x at 2.4 GHz with the built-in radio of an ESP32-C6, ESP32-C3 or ES
 | [ESP8266EX](../radio/esp8266/README.md), 160 MHz, 4 MiB, CH340 | Second bench control | Blocked in the firmware |
 
 ```text
-Radio ───────── sticks ─────►  Air65
+Radio ───────── sticks ─────►  Air75
           ◄──── telemetry ───
                    │
                  C6 ── USB ──► esp-fpv
 
-esp-fpv ── USB ──► C3 or ESP8266 ───── sticks ─────►  Air65
+esp-fpv ── USB ──► C3 or ESP8266 ───── sticks ─────►  Air75
         ◄─────────               ◄──── telemetry ───
 ```
 
@@ -37,9 +37,9 @@ Each function has its own board. Video comes from an ESP32-C5. Several boards ca
 | --- | --- | --- |
 | ESP32-C6: channels of a remote control | Experimental | ESP32-C6FH4 and radio, sticks at rest |
 | ESP32-C6: telemetry of the drone | Preview | Simulated radio signals |
-| ESP32-C3: flight mode, telemetry and arming for 2 seconds | Experimental | ESP32-C3 and BETAFPV Air65, with an earlier build |
+| ESP32-C3: flight mode, telemetry and arming for 2 seconds | Experimental | ESP32-C3 and BETAFPV Air75, with an earlier build |
 | ESP32-C3: `BENCH65` control session of the present build | Preview | Simulated board and drone |
-| ESP32-C3: `DRIVE65` control session, with an arm switch and free sticks while armed | Experimental | ESP32-C3 and BETAFPV Air65 on a bench: arming, throttle and disarming |
+| ESP32-C3: `DRIVE65` control session, with an arm switch and free sticks while armed | Experimental | ESP32-C3 and BETAFPV Air75 on a bench: arming, throttle and disarming |
 | ESP8266: control session and telemetry | Preview | Simulated board and drone |
 | Range and transmit power | Not specified | |
 
@@ -178,12 +178,12 @@ License: [GPL](../radio/LICENSE).
 | [ESP8266EX](../radio/esp8266/README.md#español), 160 MHz, 4 MiB, CH340 | Segundo mando de banco | Bloqueado en el firmware |
 
 ```text
-Radio ───────── sticks ─────►  Air65
+Radio ───────── sticks ─────►  Air75
           ◄──── telemetría ──
                    │
                  C6 ── USB ──► esp-fpv
 
-esp-fpv ── USB ──► C3 o ESP8266 ───── sticks ─────►  Air65
+esp-fpv ── USB ──► C3 o ESP8266 ───── sticks ─────►  Air75
         ◄─────────              ◄──── telemetría ──
 ```
 
@@ -195,9 +195,9 @@ Cada función tiene su placa. El video llega por una ESP32-C5. Varias placas pue
 | --- | --- | --- |
 | ESP32-C6: canales de un control remoto | Experimental | ESP32-C6FH4 y radio, sticks en reposo |
 | ESP32-C6: telemetría del dron | Vista previa | Señales de radio simuladas |
-| ESP32-C3: modo de vuelo, telemetría y armado durante 2 segundos | Experimental | ESP32-C3 y BETAFPV Air65, con una versión anterior |
+| ESP32-C3: modo de vuelo, telemetría y armado durante 2 segundos | Experimental | ESP32-C3 y BETAFPV Air75, con una versión anterior |
 | ESP32-C3: sesión de mando `BENCH65` de la versión actual | Vista previa | Placa y dron simulados |
-| ESP32-C3: sesión de mando `DRIVE65`, con llave de armado y sticks libres con el dron armado | Experimental | ESP32-C3 y BETAFPV Air65 en banco: armado, gas y desarmado |
+| ESP32-C3: sesión de mando `DRIVE65`, con llave de armado y sticks libres con el dron armado | Experimental | ESP32-C3 y BETAFPV Air75 en banco: armado, gas y desarmado |
 | ESP8266: sesión de mando y telemetría | Vista previa | Placa y dron simulados |
 | Alcance y potencia de transmisión | Sin especificar | |
 

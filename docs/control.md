@@ -20,12 +20,12 @@ Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, stat
 | Sessions | `BENCH65`, `DRIVE65` | `BENCH65` |
 | Physical stop | **BOOT** | **FLASH** |
 | State | [Experimental](usb-radio.md#status) | [Preview](usb-radio.md#status) |
-| Verified with | `DRIVE65`: BETAFPV Air65. `BENCH65`: simulated board and drone, and the Air65 with an earlier build | Simulated board and drone |
+| Verified with | `DRIVE65`: BETAFPV Air75. `BENCH65`: simulated board and drone, and the Air75 with an earlier build | Simulated board and drone |
 
 | Session | Arming | Sticks while armed | State | Verified with |
 | --- | --- | --- | --- | --- |
 | `BENCH65` | A button that is held, for 2 seconds at most | Centered | Preview | Simulated board and drone |
-| `DRIVE65` | A switch on the screen, without a time limit | Free | Experimental | BETAFPV Air65: arming, throttle and disarming on a bench |
+| `DRIVE65` | A switch on the screen, without a time limit | Free | Experimental | BETAFPV Air75: arming, throttle and disarming on a bench |
 
 In a `DRIVE65` session the motors turn for as long as the switch is on. No button of the board takes part in arming. **BOOT** stops both kinds of session.
 
@@ -196,12 +196,12 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 | Sesiones | `BENCH65`, `DRIVE65` | `BENCH65` |
 | Parada física | **BOOT** | **FLASH** |
 | Estado | [Experimental](usb-radio.md#estado) | [Vista previa](usb-radio.md#estado) |
-| Verificado con | `DRIVE65`: BETAFPV Air65. `BENCH65`: placa y dron simulados, y el Air65 con una versión anterior | Placa y dron simulados |
+| Verificado con | `DRIVE65`: BETAFPV Air75. `BENCH65`: placa y dron simulados, y el Air75 con una versión anterior | Placa y dron simulados |
 
 | Sesión | Armado | Sticks con el dron armado | Estado | Verificado con |
 | --- | --- | --- | --- | --- |
 | `BENCH65` | Un botón que se mantiene apretado, 2 segundos como máximo | Centrados | Vista previa | Placa y dron simulados |
-| `DRIVE65` | Una llave en la pantalla, sin límite de tiempo | Libres | Experimental | BETAFPV Air65: armado, gas y desarmado en banco |
+| `DRIVE65` | Una llave en la pantalla, sin límite de tiempo | Libres | Experimental | BETAFPV Air75: armado, gas y desarmado en banco |
 
 En una sesión `DRIVE65` los motores giran mientras la llave está arriba. Ningún botón de la placa interviene en el armado. **BOOT** detiene los dos tipos de sesión.
 
