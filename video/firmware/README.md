@@ -12,7 +12,7 @@ The program demodulates the video on the chip, follows its lines and sends each 
 
 ### Board
 
-For the Waveshare with built-in screen, use the [standalone LCD target](lcd/README.md#english). The USB image below is for the XIAO.
+For the Waveshare with built-in screen, use the [standalone LCD target](lcd/README.md#english). Select **C5 display** for configuration, mirrored video and AVI downloads. The USB image below is for the XIAO.
 
 - **Seeed Studio XIAO ESP32-C5** with 8 MB of flash and 8 MB of PSRAM. The image in [`image/`](image) requires the PSRAM.
 - **5.8 GHz antenna** for the U.FL connector of the board. No soldering.
@@ -173,7 +173,7 @@ El programa demodula el video en el chip, sigue sus líneas y manda cada fila de
 
 ### Placa
 
-Para la Waveshare con pantalla integrada usá el [firmware autónomo](lcd/README.md#español). La imagen USB de esta guía es para la XIAO.
+Para la Waveshare con pantalla integrada usá el [firmware autónomo](lcd/README.md#español). Elegí **Pantalla C5** para configurar la placa, ver el video por USB y descargar los AVI. La imagen USB de esta guía es para la XIAO.
 
 - **Seeed Studio XIAO ESP32-C5** con 8 MB de flash y 8 MB de PSRAM. La imagen de [`image/`](image) necesita la PSRAM.
 - **Antena de 5,8 GHz** para el conector U.FL de la placa. Sin soldaduras.

@@ -17,7 +17,9 @@ Choose **Try without a board** for a [test card with channels](http://127.0.0.1:
 
 ### Standalone C5 display
 
-Open [C5 display](http://127.0.0.1:8785/?display=c5&lang=en), select **Connect USB** and choose the Waveshare. Video stays on its screen. Choose a channel with the arrows, the list or a cell during a scan. Manual tuning pauses automatic scanning. **Save for next startup** stores the current settings on the card. For manual tuning hold BOOT without a signal. Tap for the next channel, double tap for the next band and hold to confirm. With video, double tap and hold on **Canal** to enter manual tuning. The full guide is in `video/firmware/lcd/README.md` in the source tree.
+Open [C5 display](http://127.0.0.1:8785/?display=c5&lang=en), select **Connect USB** and choose the Waveshare. Choose **Control** for setup, **Video** for a 4:3 preview on both screens, or **Files** to download finished AVI clips. Files pauses video and reads the card without writing. Return to Control or tap BOOT to leave Files. With no signal, try **Test picture · 12 s** in Video. Older LCD firmware supports Control only.
+
+Choose a channel with the arrows, the list or a cell during a scan. Manual tuning pauses automatic scanning. **Save for next startup** stores the current settings on the card. For manual tuning hold BOOT without a signal. Tap for the next channel, double tap for the next band and hold to confirm. With video, double tap and hold on **Canal** to enter manual tuning. The full guide is in `video/firmware/lcd/README.md` in the source tree.
 
 ### Watch video
 
@@ -100,7 +102,9 @@ Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127
 
 ### Pantalla C5 autónoma
 
-Abrí [Pantalla C5](http://127.0.0.1:8785/?display=c5&lang=es), pulsá **Conectar por USB** y elegí la Waveshare. El video se ve en la placa. Usá las flechas, elegí de la lista o tocá una casilla mientras busca. Elegir un canal pausa la búsqueda automática. **Guardar para el arranque** conserva los ajustes en la tarjeta. Sin señal, mantené BOOT para entrar en Manual. Un toque cambia el canal, dos cambian la banda y mantener fija la selección. Si ya tenés imagen, tocá dos veces y mantené en **Canal** para entrar en Manual. La guía completa está en `video/firmware/lcd/README.md` en el código fuente.
+Abrí [Pantalla C5](http://127.0.0.1:8785/?display=c5&lang=es), pulsá **Conectar por USB** y elegí la Waveshare. Elegí **Control** para configurarla, **Video** para ver la imagen en 4:3 en las dos pantallas o **Archivos** para descargar los AVI terminados. Archivos pausa el video y lee la tarjeta sin escribir. Volvé a Control o tocá BOOT para salir de Archivos. Sin señal podés usar **Probar imagen · 12 s** en Video. El firmware anterior de la pantalla solo admite Control.
+
+Usá las flechas, elegí de la lista o tocá una casilla mientras busca. Elegir un canal pausa la búsqueda automática. **Guardar para el arranque** conserva los ajustes en la tarjeta. Sin señal, mantené BOOT para entrar en Manual. Un toque cambia el canal, dos cambian la banda y mantener fija la selección. Si ya tenés imagen, tocá dos veces y mantené en **Canal** para entrar en Manual. La guía completa está en `video/firmware/lcd/README.md` en el código fuente.
 
 ### Ver video
 

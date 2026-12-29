@@ -29,7 +29,19 @@ Stopping or manually tuning pauses automatic searches. The channel stays fixed f
 
 ### Connect to ESP-FPV
 
-Open [C5 display](http://127.0.0.1:8785/?display=c5&lang=en) in the [local viewer](../../../web/README.md#english). Use a USB data cable, click **Connect USB** and select the display board. Change channels with the arrows or list. During a scan, click any cell or **Hold**. Choose **Save for next startup** to persist the settings. The picture stays on the LCD. Closing this panel releases the USB port and leaves the board running.
+Open [C5 display](http://127.0.0.1:8785/?display=c5&lang=en) in the [local viewer](../../../web/README.md#english). Use a USB data cable, click **Connect USB** and select the display board. Change channels with the arrows or list. During a scan, click any cell or **Hold**. Choose **Save for next startup** to persist the settings. Use desktop Chrome with Web Serial. Wait for the channel to appear while the board starts.
+
+| Mode | What to expect |
+| --- | --- |
+| **Control** | Change the channel, picture, automatic scan and meter. Video plays locally. Settings persist only after you save them. |
+| **Video** | Watch on the LCD and in the browser at the same time. The board temporarily switches to 4:3 and sends 224 × 168 JPEG frames without receiver overlays. With no signal, choose **Test picture · 12 s**. This shows a moving test pattern without recording. |
+| **Files** | Pause video and list up to eight completed C5 clips per page. Use **Download** to copy a verified AVI. A tap on BOOT or a switch to Control exits Files. |
+
+Stop recording and wait for **Guardado** before changing modes. Leave the C5 powered if it is saving to the card. Disconnecting the panel returns the board to Control. If the host disappears while power remains on, the board times out after about seven seconds. Older LCD firmware offers Control only.
+
+The [native USB Serial/JTAG controller](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-guides/usb-serial-jtag-console.html) has a fixed function. Files transfers recordings over serial. To mount the card as a disk, turn the board off and use a card reader. See the [USB protocol and test notes](USB.md).
+
+![Video mode with the test picture from a C5. Modo Video con la carta de una C5.](../../../docs/media/lcd147-modes.png)
 
 ### microSD
 
@@ -62,7 +74,17 @@ Al frenar o elegir un canal se pausa la búsqueda automática durante la sesión
 
 ### Configurar desde ESP-FPV
 
-Abrí [Pantalla C5](http://127.0.0.1:8785/?display=c5&lang=es) en el [visor local](../../../web/README.md#español). Conectá un cable USB de datos, pulsá **Conectar por USB** y elegí la placa con pantalla. Usá las flechas o la lista. Durante el barrido, tocá cualquier casilla o **Frenar**. Con **Guardar para el arranque** conservás la configuración. El video se ve en la pantalla de la placa. Al cerrar el panel se libera el puerto y la placa sigue funcionando.
+Abrí [Pantalla C5](http://127.0.0.1:8785/?display=c5&lang=es) en el [visor local](../../../web/README.md#español). Conectá un cable USB de datos, pulsá **Conectar por USB** y elegí la placa con pantalla. Usá las flechas o la lista. Durante el barrido, tocá cualquier casilla o **Frenar**. Con **Guardar para el arranque** conservás la configuración. Usá Chrome de escritorio con Web Serial. Esperá a que aparezca el canal mientras arranca la placa.
+
+| Modo | Qué podés hacer |
+| --- | --- |
+| **Control** | Ajustar el canal, la imagen, la búsqueda automática y la barra de señal. La placa muestra el video en su pantalla. Para conservar los ajustes tenés que guardarlos. |
+| **Video** | Ver la imagen en la C5 y en el navegador a la vez. La placa pasa temporalmente a 4:3 y envía cuadros JPEG de 224 × 168 sin los indicadores del receptor. Sin señal, elegí **Probar imagen · 12 s** para ver una carta en movimiento sin grabar. |
+| **Archivos** | Pausar el video y ver hasta ocho grabaciones terminadas por página. **Descargar** copia el AVI después de verificarlo. Para salir volvé a Control o tocá BOOT una vez. |
+
+Para cambiar de modo mientras grabás, primero detené la grabación y esperá **Guardado**. Dejá la placa encendida mientras guarda. Al desconectar el panel, la C5 vuelve a Control. Si el navegador deja de responder y la placa sigue alimentada, vuelve sola al cabo de unos siete segundos. El firmware anterior de la pantalla solo admite Control.
+
+El [USB Serial/JTAG nativo](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-guides/usb-serial-jtag-console.html) tiene funciones fijas. Archivos copia las grabaciones por serie. Si necesitás ver la tarjeta como disco, apagá la placa y usá un lector de microSD. Consultá el [protocolo USB y las pruebas](USB.md#español).
 
 ### microSD y grabación
 
@@ -85,16 +107,20 @@ idf.py -C "$out/src" -B "$out/build" -DIDF_TARGET=esp32c5 \
   -DC5VRX5_VERSION=5.0.0-lcd1 -DC5VRX5_COMMIT="$(git rev-parse --short HEAD)" build
 grep -q C5VRX_PHY_PINNED=1 "$out/build/compile_commands.json"
 ./video/firmware/test.sh
-node --test web/tests/display-link.test.mjs web/tests/discovery.test.mjs
+node --test web/tests/display-link.test.mjs web/tests/display-media.test.mjs web/tests/discovery.test.mjs
 # With Playwright available / Con Playwright disponible
 node web/tests/display.cjs
 WEBKIT=1 node web/tests/display.cjs
+node web/tests/display-modes.cjs
+WEBKIT=1 node web/tests/display-modes.cjs
 ```
 
 - **EN** · The tested board has 4 MB flash, DIO, no PSRAM, the original bootloader and a factory app at `0x10000` of size `0x177000`. Back up the board and check the chip, pin map, bootloader and actual partition table before writing any app. Keep the verified bootloader, table and NVS. The XIAO image uses other pins and a different layout.
 - **ES** · La placa probada tiene 4 MB de flash, DIO, sin PSRAM, el cargador original y una aplicación en `0x10000` de tamaño `0x177000`. Antes de escribir, respaldá la memoria y verificá chip, pines, cargador y tabla de particiones reales. Conservá el cargador, la tabla y la NVS verificados. La imagen para XIAO usa otros pines y otra distribución.
 
-### Bench measurements / Mediciones de banco
+### Earlier bench measurements / Mediciones de banco anteriores
+
+[USB modes and revised picture tests / Pruebas de modos USB y de imagen actualizada](USB.md)
 
 Waveshare C5 LCD 1.47, ESP-IDF `25fe69f9`, 2026-12-29. Timings are from one board. The test picture enters after demodulation. USB response time measures command acknowledgment, separate from video lock.
 
