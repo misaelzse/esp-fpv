@@ -17,6 +17,8 @@
 #define EDGE_L 32                /* edge filter arm, steps (1.6 us; front porch is 1.5-1.65 us) */
 #define TRACK_HALF 12            /* tracking window, steps each side (+-0.6 us) */
 #define ACQ_HALF 24
+#define ACQ_TIP_OFF 88u          /* second half of a horizontal pulse, beyond the edge filter */
+#define ACQ_DEPTH_Q8 (8 * 256)   /* same minimum step as the acquisition edge, 625 kHz */
 #define SYNC_OFF 24              /* sync level window, samples after the edge */
 #define SYNC_STEPS 32            /* inside an equalizing pulse too (2.35 us) */
 #define BLANK_OFF 200            /* back porch window (burst averages out in FM) */
@@ -89,6 +91,11 @@ static VC_HOT int32_t psum(const vc_tracker_t *t, uint32_t p, int n)
     }
     vc_lookups += (uint32_t)n;
     return s;
+}
+
+static inline int32_t level_q8(const vc_tracker_t *t, uint32_t pos, int steps)
+{
+    return psum(t, pos, steps) * 256 / steps;
 }
 
 static int need(const vc_tracker_t *t, uint32_t end, uint32_t oldest)
@@ -172,11 +179,23 @@ static bool acquire(vc_tracker_t *t, uint32_t p)
     /* Noise moves an edge by some samples: the mean names the standard, whose line is then nearer than the mean. */
     const uint32_t mean = (uint32_t)(d + d2) << 7, period = mean < PERIOD_SPLIT ? PERIOD_NTSC : PERIOD_PAL;
     if (s3 < EDGE_L * 8 || abs(d2 - d) > ACQ_JITTER || mean + ACQ_OFF < period || mean > period + ACQ_OFF) return false;
+    /* Noise can line up three falling edges. Each must stay low past the edge filter and then
+     * return to the porch. Otherwise a false vertical start can turn noise into picture rows. */
+    const uint32_t edge[] = { e1, e2, e3 };
+    int32_t sync = 0, blank = 0;
+    for (int k = 0; k < 3; ++k) {
+        sync = level_q8(t, edge[k] + SYNC_OFF, SYNC_STEPS);
+        const int32_t tail = level_q8(t, edge[k] + ACQ_TIP_OFF, SYNC_STEPS);
+        blank = level_q8(t, edge[k] + BLANK_OFF, BLANK_STEPS);
+        const int32_t depth = blank - (sync > tail ? sync : tail);
+        if (depth < ACQ_DEPTH_Q8 || 2 * abs(sync - tail) > depth) return false;
+    }
+    if (t->src->write_pos(t->src->ctx) - e1 > t->src->safe_bytes) return false;
     t->edge = t->at = e3;
     t->frac_q8 = 0;
     t->period_q8 = period;
-    t->sync_q8 = (psum(t, e3 + SYNC_OFF, SYNC_STEPS) << 8) / SYNC_STEPS;
-    t->blank_q8 = (psum(t, e3 + BLANK_OFF, BLANK_STEPS) << 8) / BLANK_STEPS;
+    t->sync_q8 = sync;
+    t->blank_q8 = blank;
     return true;
 }
 
@@ -365,7 +384,7 @@ VC_HOT int vc_next_line(vc_tracker_t *t)
     }
     if (searching) {
         /* Vertical: a broad pulse covers 15..18 us of the line. */
-        int32_t mid_q8 = (psum(t, t->at + MID_OFF, MID_STEPS) << 8) / MID_STEPS;
+        int32_t mid_q8 = level_q8(t, t->at + MID_OFF, MID_STEPS);
         if (!t->free_run && mid_q8 < t->sync_q8 + depth / 2) {
             ++t->broad;
             count_lines(t, 1u);
@@ -375,8 +394,8 @@ VC_HOT int vc_next_line(vc_tracker_t *t)
     /* Normal or equalizing line: track the levels (IIR 1/8). A line whose
      * edge was missed may be misplaced, and its levels too. */
     if (trusted) {
-        int32_t s = (psum(t, t->at + SYNC_OFF, SYNC_STEPS) << 8) / SYNC_STEPS;
-        int32_t b = (psum(t, t->at + BLANK_OFF, BLANK_STEPS) << 8) / BLANK_STEPS;
+        int32_t s = level_q8(t, t->at + SYNC_OFF, SYNC_STEPS);
+        int32_t b = level_q8(t, t->at + BLANK_OFF, BLANK_STEPS);
         t->sync_q8 += (s - t->sync_q8) / 8;
         t->blank_q8 += (b - t->blank_q8) / 8;
     }

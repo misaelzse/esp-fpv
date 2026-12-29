@@ -25,12 +25,15 @@ extern const vm_size_t vm_sizes[VM_SIZES];
 int vm_row(const vm_size_t *size, unsigned line);
 unsigned vm_height(const vm_size_t *size, bool pal);
 
-/* Automatic size: the largest one that gives VM_FLUENT pictures a second. */
-#define VM_FLUENT 25u
+/* Whether a color packet follows the row: every fourth row of each field, and never more than five rows of the picture apart. */
+bool vm_row_has_color(const vm_size_t *size, unsigned row);
+
+/* Automatic size: the largest one whose rows nearly all find room in the port. A field brings its share of the rows of
+ * every size, so all sizes move equally smoothly; a larger one takes more fields to renew the whole picture. */
 
 typedef struct {
     unsigned size;                /* VM_FAST .. VM_SHARP */
-    unsigned good, slow, wait;    /* seconds: with room for the next size; below VM_FLUENT; before the next attempt */
+    unsigned good, slow, wait;    /* seconds: with room for the next size; with missing rows; before the next attempt */
     unsigned penalty;             /* seconds to wait after the next step up that fails */
     bool trying;                  /* the last step went up and has not proved itself */
 } vm_auto_t;

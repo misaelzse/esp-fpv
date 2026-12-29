@@ -5,7 +5,6 @@
 
 #define CARRIED_MAX 3u           /* field starts slept through before one is looked at */
 #define WAIT_LINES 32u           /* 2 ms: longest wait of a packet */
-#define COLOR_EVERY 8u           /* rows from one with color to the next, in each of the two fields of a picture */
 #define REST_LINES 64u           /* 4 ms: time for a full port to empty before rows are repeated */
 
 uint16_t vs_crc16(const uint8_t *p, size_t n)
@@ -150,9 +149,7 @@ static void make_packet(vs_t *s, unsigned row)
     s->packet_bytes = VS_HEADER + payload + VS_CRC;
     s->packet_row = row;
     s->packet_line = vc_lines_gone(&s->trk);
-    /* Rows 0, 5, 8, 13: every fourth of a field, so that both fields need the same time in the port. */
-    s->has_color = (row + (row & 1u) * 3u) % COLOR_EVERY == 0 && width == 4u * VC_CHROMA_CELLS && s->four_bit && !s->trk.free_run &&
-                   make_color(s);
+    s->has_color = vm_row_has_color(s->size, row) && s->four_bit && !s->trk.free_run && make_color(s);
 }
 
 bool vs_time_to_sleep(vs_t *s)

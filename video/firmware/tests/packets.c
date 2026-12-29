@@ -9,7 +9,7 @@ typedef struct {
     double room, rate;            /* bytes free now; bytes a microsecond */
     double at_us;
     bool closed;                  /* nobody reads the port */
-    unsigned packets;
+    unsigned packets, color_rows;
     double oldest_us;             /* longest time from the sync edge to the port */
     unsigned rows[VS_ROWS_MAX];
     uint8_t last[VS_PACKET_MAX];
@@ -39,6 +39,11 @@ static bool port_write(void *ctx, const uint8_t *packet, size_t bytes)
     port->at_us = made_now_us;
     if ((double)bytes > port->room) return false;
     port->room -= (double)bytes;
+    if (packet[2] & VS_FLAG_COLOR) {                              /* it follows the brightness of the same row */
+        CHECK(bytes == VS_COLOR_PACKET && u16(packet + 4) == u16(port->last + 4));
+        ++port->color_rows;
+        return true;
+    }
     memcpy(port->last, packet, bytes);
     port->last_bytes = bytes;
     ++port->packets;

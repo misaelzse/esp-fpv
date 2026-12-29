@@ -22,7 +22,7 @@
  *   4  u16 row   6 u16 width   8 u16 height
  *   10 payload: width bytes (8-bit) or width/2 bytes (4-bit)
  *   .. u16 CRC-16/CCITT-FALSE over bytes 2 .. end of payload
- * Every fourth row of a 160 wide 4-bit picture is followed by its color, if
+ * Every fourth row of a field with 4-bit pixels is followed by its color, if
  * the line has a burst: the same header with bit2 of the flags set, then
  * VC_CHROMA_CELLS bytes, Cb in the high and Cr in the low nibble.
  * Console text may appear between packets; receivers resynchronize on the
