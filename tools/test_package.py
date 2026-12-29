@@ -55,6 +55,7 @@ class BundleChecks(unittest.TestCase):
         names=set(package.sources())
         required={'web/display.css','web/display.mjs','web/display-media.mjs','web/display-link.mjs',
                   'web/tests/display-modes.cjs','web/tests/display-media.test.mjs',
+                  'web/tests/display-screens.cjs','docs/c5-lcd.md',
                   'tools/lcd-art.mjs','video/firmware/lcd/assemble.sh','video/firmware/lcd/target.py',
                   'video/firmware/lcd/partitions.csv','video/firmware/lcd/sdkconfig.defaults',
                   'video/firmware/lcd/CMakeLists.txt','video/firmware/lcd/main/CMakeLists.txt',
@@ -62,6 +63,19 @@ class BundleChecks(unittest.TestCase):
                   'video/firmware/tests/card/memory.h','video/firmware/tests/card/ff.h',
                   'video/firmware/tests/card/esp_err.h'}
         self.assertEqual(required-names,set())
+
+    def test_lcd_gallery_pairs_each_screen_with_both_languages(self):
+        source=package.sources()
+        guide=source['docs/c5-lcd.md'].decode()
+        sections=guide.split('## English\n',1)[1].split('## Español\n',1)
+        for lang,section in zip(('en','es'),sections,strict=True):
+            screens=re.findall(r'!\[[^\]]+\]\(media/lcd147-([a-z]+)-([a-z]+)\.png\)',section)
+            expected=['connect','control','scan','test','video','diagnostics','recording','files','boot','card']
+            self.assertEqual(screens,[(name,lang) for name in expected])
+            for name in expected:
+                image=source[f'docs/media/lcd147-{name}-{lang}.png']
+                self.assertTrue(image.startswith(b'\x89PNG\r\n\x1a\n'))
+                self.assertNotEqual(image,source[f"docs/media/lcd147-{name}-{'es' if lang=='en' else 'en'}.png"])
 
     def test_guides_in_the_package_link_only_to_files_in_the_package(self):
         names=set(package.sources())

@@ -21,6 +21,7 @@ function serialFixture(){
     const ctx=canvas.getContext('2d');
     ctx.fillStyle='#ffe000';ctx.fillRect(0,0,224,168);
     ctx.fillStyle='black';ctx.fillRect(112,0,112,168);
+    peer.paint?.(ctx);
     const raw=Uint8Array.from(atob(canvas.toDataURL('image/jpeg').split(',')[1]),c=>c.charCodeAt(0));
     const sig=(b,k,s)=>b.set(enc.encode(s),k);
     const put=(b,k,x)=>new DataView(b.buffer).setUint32(k,x,true);
@@ -50,10 +51,10 @@ function serialFixture(){
     }
     return 'LCD_DATA '+prefix+' '+hex(~sum>>>0)+' '+btoa(String.fromCharCode(...body));
   }
-  const peer=window.c5Fixture={writes:[],fault:'',next,close(){active=false;clearInterval(timer);ctl.close();},
+  const peer=window.c5Fixture={writes:[],fault:'',next,line,close(){active=false;clearInterval(timer);ctl.close();},
     bytes:()=>Array.from(movie),
     reading:()=>line('LCD_RX ready=1 chan=B1 freq=5733 scan=0 sig=8 sync='+info.sync+
-      ' on=1 wide=1 test='+info.test+' gray=0 ms=1200 fps=20.0 ok=24 target=25 rows=4140 lost=17 stale=1 full=0 over=0 spi=0 color=1 fill=10 defer=3 sd=29822 read=1 fs=3 mount=0 t_us=1234 heap=7672 min=5540'),
+      ' on=1 wide='+info.wide+' test='+info.test+' gray='+info.gray+' ms=1200 fps=20.0 ok=24 target=25 rows=4140 lost=17 stale=1 full=0 over=0 spi=0 color=1 fill=10 defer=3 sd=29822 read=1 fs=3 mount=0 t_us=1234 heap=7672 min=5540'),
     frame(broken=false){
       const id=++info.sent;
       for(let i=0;i<picture.length;i+=512)if(!broken||i!==0)line(block('V',id,i,picture));
@@ -69,7 +70,11 @@ function serialFixture(){
     }else if(name==='TEST')info.test=1;
     else if(name==='LIST'){
       if(info.mode!==2)throw Error('unexpected LIST');
-      if(peer.fault!=='empty'){
+      if(peer.files){
+        for(const [id,n] of peer.files)
+          line('LCD_FILE id='+String(id).padStart(5,'0')+' size='+(520+n*(picture.length+16))+' frames='+n+' ms='+n*50);
+        line('LCD_LIST count='+peer.files.length+' next=0 ignored=0');
+      }else if(peer.fault!=='empty'){
         line('LCD_FILE id='+(+arg?'00003':'00002')+' size='+movie.length+' frames='+frames+' ms=2400');
         line('LCD_LIST count=1 next='+(+arg?'0':'17')+' ignored='+(+arg?'0':'16'));
       }else line('LCD_LIST count=0 next=0 ignored=0');
@@ -255,4 +260,5 @@ async function main(){
     console.log('OK · LCD · ES/EN, diagnostics, JSON, JPEG, USB dropout, BOOT, both views, missing frame, pagination, bad range, retry, cancel, AVI and 320–1190 px');
   }finally{await browser?.close();app.close();}
 }
-main().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={serialFixture};
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});

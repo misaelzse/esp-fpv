@@ -38,6 +38,16 @@ Download the repository as a ZIP and extract it. With Node.js 20 or newer, run `
 | --- | --- |
 | ![Color picture from the Air75](docs/media/drone-color.jpg) | ![Viewer before connecting](docs/media/start-en.png) |
 
+### Waveshare C5 display
+
+[All 10 screens and settings](docs/c5-lcd.md#english) · [Install the LCD firmware](video/firmware/lcd/README.md#write-the-ready-program) · [BOOT controls](video/firmware/lcd/README.md#tune-with-boot)
+
+| Receiver settings | Scan and hold a channel |
+| --- | --- |
+| [![Channel, picture, signal bar and microSD](docs/media/lcd147-control-en.png)](docs/c5-lcd.md#receiver-settings) | [![48 channels during a scan](docs/media/lcd147-scan-en.png)](docs/c5-lcd.md#scan) |
+
+The screenshots use a simulated USB connection. The gallery also shows Video, recording, downloads and picture diagnostics.
+
 ### What you need
 
 | Goal | Board | Connection |
@@ -224,6 +234,16 @@ Descargá el ZIP del repositorio y descomprimilo. Con Node.js 20 o posterior, ej
 | Señal del Air75 en B1 · 320 × 240 | Pantalla de conexión |
 | --- | --- |
 | ![Imagen en color del Air75](docs/media/drone-color.jpg) | ![Visor antes de conectar la placa](docs/media/start-es.png) |
+
+### Pantalla C5 de Waveshare
+
+[Las 10 capturas y sus opciones](docs/c5-lcd.md#español) · [Instalar el firmware de la pantalla](video/firmware/lcd/README.md#grabar-el-programa-listo) · [Controles de BOOT](video/firmware/lcd/README.md#sintonizar-con-boot)
+
+| Ajustes del receptor | Buscar y fijar un canal |
+| --- | --- |
+| [![Canal, imagen, barra de señal y microSD](docs/media/lcd147-control-es.png)](docs/c5-lcd.md#ajustes-del-receptor) | [![Los 48 canales durante la búsqueda](docs/media/lcd147-scan-es.png)](docs/c5-lcd.md#buscar) |
+
+Las capturas usan una conexión USB simulada. La galería también muestra Video, grabación, descargas y diagnóstico de imagen.
 
 ### Qué necesitás
 

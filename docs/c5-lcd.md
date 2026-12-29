@@ -1,0 +1,141 @@
+# ESP-FPV · Waveshare ESP32-C5-LCD-1.47
+
+[English](#english) · [Español](#español) · [Firmware](../video/firmware/lcd/README.md) · [USB](../video/firmware/lcd/USB.md)
+
+## English
+
+These screenshots show the ESP-FPV web viewer using a simulated USB port. The signal, picture, counters and recording names are examples. The [bench measurements](../video/firmware/lcd/USB.md#measurements--mediciones) come from separate tests.
+
+[Connect](#connect) · [Control](#receiver-settings) · [Scan](#scan) · [Video](#video-test) · [Diagnostics](#diagnostics) · [Record](#record) · [Files](#files) · [BOOT](#boot-button) · [microSD](#card-setup)
+
+### Connect
+
+Start the [local viewer](../web/README.md#english). Open [C5 display](http://127.0.0.1:8785/?display=c5&lang=en) in desktop Chrome, connect the Waveshare with a USB data cable and select **Connect USB**. The channel appears when the receiver is ready.
+
+![Connect USB and select a mode in ESP-FPV](media/lcd147-connect-en.png)
+
+### Receiver settings
+
+Use the arrows or the channel list. Select **4:3** or **Wide** and toggle color, the signal bar or automatic scan. Changes take effect immediately. **Save for next startup** writes the settings to the microSD. The vertical bar shows relative video strength from 0 to 100 after the receiver locks.
+
+![Control with B1 selected, signal bar, receiver options and card controls](media/lcd147-control-en.png)
+
+### Scan
+
+**Scan 48 channels** shows six bands of eight. The white outline tracks the tuner. Dark green marks checked channels and bright green marks possible video. Select a cell or **Hold** to stop the sweep. Wait for **Video locked** before recording.
+
+![Scan in progress with F3 selected and three candidate channels](media/lcd147-scan-en.png)
+
+### Video test
+
+**Video** mirrors the picture on the LCD and in the browser at 224 × 168. With no signal, select **Test picture · 12 s** to check the USB path. This leaves the card untouched.
+
+![Video without a signal, with the test button available](media/lcd147-test-en.png)
+
+The test pattern identifies the source and shows where to enter full screen. With a real signal, the browser shows the received picture.
+
+![Test bars and full-screen control](media/lcd147-video-en.png)
+
+### Diagnostics
+
+Expand **Picture diagnostics**. The viewer waits for two readings and summarizes up to ten complete intervals. Missing rows and repaired rows count different stages. **Save report** downloads a JSON file with counters and settings only.
+
+![LCD speed, missing rows, repaired rows, overruns, SPI errors and report export](media/lcd147-diagnostics-en.png)
+
+### Record
+
+With a mounted card and a video lock, press **Record on C5** or tap BOOT. **Stop** closes the AVI file. Wait for **Guardado** on the LCD before unplugging. Recording uses 4:3 without sound or receiver overlays.
+
+![Recording in progress with elapsed time, file name and frame count](media/lcd147-recording-en.png)
+
+### Files
+
+**Files** pauses reception. Use **Refresh** and **Download** to copy completed AVI recordings over USB. The viewer verifies each file. Return to **Control** or tap BOOT to resume. To mount the card as a disk, switch off the board and use a card reader.
+
+![Read-only list of example recordings with download buttons](media/lcd147-files-en.png)
+
+### BOOT button
+
+With USB power alone, use single taps, double taps and holds. Open **Using BOOT without a computer** for the shortcuts. The [button guide](../video/firmware/lcd/README.md#tune-with-boot) covers each screen. The physical LCD labels are in Spanish.
+
+![BOOT shortcuts for scanning, manual tuning, the menu and recording](media/lcd147-boot-en.png)
+
+### Card setup
+
+**Formatting erases the card.** Back up the contents first. Stop scanning and recording, close the menu, and turn off the video source. **Review card** starts the confirmation process for a compatible card. The example stops before confirmation.
+
+![FAT32 warning and Review card button](media/lcd147-card-en.png)
+
+## Español
+
+Estas capturas muestran el visor web de ESP-FPV con un puerto USB simulado. La señal, la imagen, los contadores y los nombres de las grabaciones son de ejemplo. Las [mediciones de banco](../video/firmware/lcd/USB.md#measurements--mediciones) se hicieron por separado.
+
+[Conectar](#conectar) · [Control](#ajustes-del-receptor) · [Buscar](#buscar) · [Video](#prueba-de-video) · [Diagnóstico](#diagnóstico) · [Grabar](#grabar) · [Archivos](#archivos) · [BOOT](#botón-boot) · [microSD](#preparar-la-tarjeta)
+
+### Conectar
+
+Iniciá el [visor local](../web/README.md#español). Abrí [Pantalla C5](http://127.0.0.1:8785/?display=c5&lang=es) en Chrome de escritorio, enchufá la Waveshare con un cable USB de datos y elegí **Conectar por USB**. Cuando el receptor esté listo vas a ver el canal.
+
+![Conexión por USB y selección de modo en ESP-FPV](media/lcd147-connect-es.png)
+
+### Ajustes del receptor
+
+Usá las flechas o la lista de canales. Elegí **4:3** o **Ancho** y activá o desactivá el color, la barra de señal y la búsqueda automática. Los cambios se aplican al instante. **Guardar para el arranque** escribe los ajustes en la microSD. Cuando el receptor sincroniza, la barra vertical muestra la intensidad relativa del video de 0 a 100.
+
+![Control con B1, barra de señal, ajustes del receptor y controles de la tarjeta](media/lcd147-control-es.png)
+
+### Buscar
+
+**Buscar en 48 canales** muestra seis bandas de ocho. El borde blanco sigue al sintonizador. El verde oscuro marca los canales revisados y el verde brillante indica posibles señales. Tocá una casilla o **Frenar** para detener el barrido. Esperá a ver **Con video** antes de grabar.
+
+![Búsqueda en F3 con tres posibles señales](media/lcd147-scan-es.png)
+
+### Prueba de video
+
+En **Video** ves la imagen en la pantalla de la C5 y en el navegador a 224 × 168. Si estás sin señal, elegí **Probar imagen · 12 s** para comprobar la conexión USB. La tarjeta queda intacta.
+
+![Modo Video sin señal con el botón para probar la imagen](media/lcd147-test-es.png)
+
+La carta de colores muestra el origen de la imagen y el botón de pantalla completa. Cuando hay señal de video, el navegador muestra lo que recibe la placa.
+
+![Carta de colores y botón de pantalla completa](media/lcd147-video-es.png)
+
+### Diagnóstico
+
+Abrí **Diagnóstico de imagen**. El visor espera dos lecturas y resume hasta diez intervalos completos. Las filas faltantes y las reconstruidas se cuentan en etapas distintas. **Guardar informe** descarga un JSON que contiene solo contadores y ajustes.
+
+![Velocidad de la pantalla, filas faltantes y reconstruidas, desbordes, errores SPI y descarga del informe](media/lcd147-diagnostics-es.png)
+
+### Grabar
+
+Con la tarjeta montada y el video sincronizado, pulsá **Grabar en la C5** o tocá BOOT. **Parar** cierra el AVI. Esperá a ver **Guardado** en la placa antes de desenchufarla. La grabación usa 4:3, sin audio ni indicadores del receptor.
+
+![Grabación en curso con tiempo, nombre de archivo y cantidad de cuadros](media/lcd147-recording-es.png)
+
+### Archivos
+
+**Archivos** pausa la recepción. Usá **Actualizar** y **Descargar** para copiar por USB los AVI terminados. El visor verifica cada archivo. Para volver, elegí **Control** o tocá BOOT. Para montar la tarjeta como disco, apagá la placa y usá un lector.
+
+![Lista de grabaciones de ejemplo en modo de solo lectura y botones de descarga](media/lcd147-files-es.png)
+
+### Botón BOOT
+
+Con alimentación USB podés usar un toque, dos toques o una pulsación larga. Desplegá **Usar BOOT sin la compu** para ver los atajos. La [guía del botón](../video/firmware/lcd/README.md#sintonizar-con-boot) detalla qué hace en cada pantalla. El menú de la placa está en español.
+
+![Atajos de BOOT para buscar, sintonizar, abrir el menú y grabar](media/lcd147-boot-es.png)
+
+### Preparar la tarjeta
+
+**Formatear borra toda la tarjeta.** Hacé una copia antes. Frená la búsqueda y la grabación, cerrá el menú y apagá la fuente de video. **Revisar tarjeta** inicia la confirmación para tarjetas compatibles. La captura llega hasta el aviso previo.
+
+![Advertencia de formateo FAT32 y opción Revisar tarjeta](media/lcd147-card-es.png)
+
+## Reproduce the screenshots / Repetir las capturas
+
+With Playwright and Chromium available, run from the repository root. The script opens its own local server and uses the [serial fixture](../web/tests/display-modes.cjs). The default output is `build/lcd147`.
+
+Con Playwright y Chromium instalados, ejecutá el comando desde la raíz del repositorio. El script inicia un servidor local y usa el [puerto de prueba](../web/tests/display-modes.cjs). Guarda las capturas en `build/lcd147` por defecto.
+
+```sh
+node web/tests/display-screens.cjs
+```

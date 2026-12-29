@@ -73,7 +73,9 @@ Stop recording and wait for **Guardado** before changing modes. Leave the C5 pow
 
 The [native USB Serial/JTAG controller](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-guides/usb-serial-jtag-console.html) has a fixed function. Files transfers recordings over serial. To mount the card as a disk, turn the board off and use a card reader. See the [USB protocol and test notes](USB.md).
 
-![Video mode with the test picture from a C5. Modo Video con la carta de una C5.](../../../docs/media/lcd147-modes.png)
+[All 10 screens and settings](../../../docs/c5-lcd.md#english) · [Test pattern from a physical C5](../../../docs/media/lcd147-modes.png)
+
+[![Example of the viewer with a simulated port and picture diagnostics open](../../../docs/media/lcd147-diagnostics-en.png)](../../../docs/c5-lcd.md#diagnostics)
 
 ### microSD
 
@@ -149,6 +151,10 @@ Abrí [Pantalla C5](http://127.0.0.1:8785/?display=c5&lang=es) en el [visor loca
 Para cambiar de modo mientras grabás, primero detené la grabación y esperá **Guardado**. Dejá la placa encendida mientras guarda. Al desconectar el panel, la C5 vuelve a Control. Si el navegador deja de responder y la placa sigue alimentada, vuelve sola al cabo de unos siete segundos. El firmware anterior de la pantalla solo admite Control.
 
 El [USB Serial/JTAG nativo](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-guides/usb-serial-jtag-console.html) tiene funciones fijas. Archivos copia las grabaciones por serie. Si necesitás ver la tarjeta como disco, apagá la placa y usá un lector de microSD. Consultá el [protocolo USB y las pruebas](USB.md#español).
+
+[Las 10 capturas y sus opciones](../../../docs/c5-lcd.md#español) · [Carta de prueba de una C5 física](../../../docs/media/lcd147-modes.png)
+
+[![Ejemplo del visor con un puerto simulado y el diagnóstico de imagen abierto](../../../docs/media/lcd147-diagnostics-es.png)](../../../docs/c5-lcd.md#diagnóstico)
 
 ### microSD y grabación
 
