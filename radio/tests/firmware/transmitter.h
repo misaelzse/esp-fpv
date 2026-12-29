@@ -17,7 +17,7 @@
 #define DATA_SYMBOLS_TX  22
 #define SAMPLES_PER_US   16
 #define AMPLITUDE        25
-#define GHOST_CHANNELS   8
+#define GHOST_CHANNELS   8 /* half the sampling rate */
 #define TWO_PI           6.283185307179586
 
 static uint8_t link_uid[4] = {0x12, 0x34, 0x56, 0x79}; /* invented */
@@ -29,7 +29,7 @@ typedef struct {
     double origin_us, clock_rate;
     double quiet_from_us, quiet_to_us;
     double loss;  /* share of packets that never arrive */
-    double ghost; /* share of packets also heard half the sampling rate, 8 channels, away */
+    double ghost; /* share of packets also heard half the sampling rate and the whole of it away */
     int64_t sent, sync_packet;
     unsigned sync_slot;
 } radio_t;
@@ -126,7 +126,8 @@ static bool is_heard(const radio_t *radio, int64_t n, double at_us, int tuned_ch
     const int distance = abs(radio->sequence[n / HOP_PACKETS % ELRS_HOPS] - tuned_channel);
     if (at_us > radio->quiet_from_us && at_us < radio->quiet_to_us) return false;
     if (packet_share(n, .6180339887) < radio->loss) return false;
-    return !distance || (distance == GHOST_CHANNELS && packet_share(n, .7548776662) < radio->ghost);
+    const bool ghost = distance == GHOST_CHANNELS || distance == 2 * GHOST_CHANNELS;
+    return !distance || (ghost && packet_share(n, .7548776662) < radio->ghost);
 }
 
 /* A LiteRadio 3 sends the first packet after its telemetry slot 31 to 37 us late, and later when it is busy. */

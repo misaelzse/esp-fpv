@@ -52,9 +52,6 @@
 #define RX_PLACE_ROUNDS 4u
 #define RX_CONFIRM_TRIES 5u
 #define RX_CONFIRM_HITS  3u
-/* The ADC also shows a strong signal half its sampling rate away, which is 8 channels. */
-#define RX_GHOST        8
-#define RX_PLACES       (3 * ELRS_HOPS / 80)
 #define RX_POOR_QUALITY (RX_QUALITY_STEP * 255u / 5) /* a wrong place still catches about 5 % of the packets */
 #define RX_CENTER_MHZ   2440u
 #define RX_FIRST_MHZ    2396u /* channel n is tuned to 2396.4 + n MHz, 4 MHz below its center */

@@ -104,7 +104,7 @@ python3 radio/c6/tests/radio.py
 node --test web/tests/radio.test.mjs web/tests/profile.test.mjs
 ```
 
-The build checks the chip, the addresses, the checksums, the memory limits and that the monitor contains no control or transmit functions. `tests/radio.py` runs eleven simulated scenarios: stop, another profile, damaged packets, a remote control without a drone and seven two-way runs with a signal outage.
+The build checks the chip, the addresses, the checksums, the memory limits and that the monitor contains no control or transmit functions. `tests/radio.py` runs thirteen simulated scenarios: stop, another profile, damaged packets, a remote control without a drone, seven two-way runs with a signal outage and two starts beside a strong transmitter.
 
 `tests/board.mjs` reads a connected board for 3 to 35 seconds and prints counters and channel ranges. It needs Node 20, Python 3 and pyserial, and the monitor closed.
 
@@ -218,7 +218,7 @@ python3 radio/c6/tests/radio.py
 node --test web/tests/radio.test.mjs web/tests/profile.test.mjs
 ```
 
-La compilación comprueba el chip, las direcciones, las sumas, los límites de memoria y que el monitor no contenga funciones de mando ni de transmisión. `tests/radio.py` ejecuta once escenarios simulados: parada, otro perfil, paquetes dañados, un control remoto sin dron y siete ensayos de ida y vuelta con un corte de señal.
+La compilación comprueba el chip, las direcciones, las sumas, los límites de memoria y que el monitor no contenga funciones de mando ni de transmisión. `tests/radio.py` ejecuta trece escenarios simulados: parada, otro perfil, paquetes dañados, un control remoto sin dron, siete ensayos de ida y vuelta con un corte de señal y dos arranques junto a un transmisor fuerte.
 
 `tests/board.mjs` lee una placa conectada durante 3 a 35 segundos y muestra contadores y rangos de los canales. Necesita Node 20, Python 3 y pyserial, y el monitor cerrado.
 

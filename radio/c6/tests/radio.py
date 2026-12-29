@@ -32,6 +32,9 @@ def run(case):
         assert not updates and end[4] == 0, case
         if name == "stop":
             assert end[0] < 260, case
+    elif name == "strong":
+        # One search takes up to 2.5 s. A second one follows only if the first did not find the place in the hop sequence.
+        assert updates[0][0] < 3000, case
     else:
         assert len(updates) > 500 and any(x[0] == "LOST" for x in lines), case
         assert all(any(start < row[0] < stop and all(row[6:]) for row in updates)
@@ -64,6 +67,7 @@ if __name__ == "__main__":
         cases = [(kind, 4, -151) for kind in ("stop", "other", "bad", "radio")]
         cases += [("both", seed, delta) for seed,delta in enumerate(
               (-151, -312, -151, 0, -312, -151, 35), 1)]
+        cases += [("strong", seed, -151) for seed in (5, 8)]
         with ThreadPoolExecutor(max_workers=min(6,os.cpu_count() or 1)) as workers:
             for line in workers.map(run, cases):
                 print("ok", line, flush=True)

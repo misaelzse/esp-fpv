@@ -10,7 +10,7 @@
 #define BANK1 upper_bank
 typedef struct { int64_t start; unsigned split, end; } capture_t;
 static int return_us;
-static bool returns, bad_crc, wrong_profile, early_stop;
+static bool returns, bad_crc, wrong_profile, early_stop, strong;
 static void radio_start(void) { prepare_rx(); lora_track_init(); }
 static void calibrate_rx(void) { prepare_rx(); }
 static void tune_rx(unsigned ch) { lo_move(ch+CHANNEL_ZERO_MHZ,400); }
@@ -85,6 +85,7 @@ int main(int argc, char **argv) {
     bad_crc = !strcmp(argv[1],"bad");
     wrong_profile = !strcmp(argv[1],"other");
     early_stop = !strcmp(argv[1],"stop");
+    strong = !strcmp(argv[1],"strong");
     srand48(7919*atoi(argv[2]));
     noise=4;
     memcpy(stored_uid,link_uid,sizeof(stored_uid));
@@ -92,8 +93,9 @@ int main(int argc, char **argv) {
     radio=(radio_t){.origin_us=-1.7e6-4e6*drand48(),.clock_rate=1-40e-6,
         .quiet_from_us=15e6,.quiet_to_us=18e6,.sync_packet=-1000,
         .sync_slot=(unsigned)(8*drand48())};
+    if (strong) radio.ghost=.8; /* also heard on channels where nobody sends */
     elrs_hop_sequence(link_uid,radio.sequence);
-    watch(returns?34:26);
+    watch(strong?10:34); /* a search after the silence can take 10 s */
     assert(!outputs);
     if (early_stop) assert(now_us<260000);
 }
