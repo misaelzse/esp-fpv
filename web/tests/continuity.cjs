@@ -10,7 +10,7 @@ const {fakeSerial}=require('./radio-device.cjs');
 const {fakeDrive}=require('./drive-device.cjs');
 const root=process.env.VIEWER_ROOT || path.resolve(__dirname,'..');
 
-async function feed({width=160,height=120}={}) {
+async function feed({width=160,height=120,wire}={}) {
   const {crc16,Stream}=await import('/stream.mjs');
   const {PictureLook}=await import('/look.mjs');
   const measure=window.timings={push:[],paint:[],uploads:[]};
@@ -29,8 +29,8 @@ async function feed({width=160,height=120}={}) {
     return put.apply(this,args);
   };
   const size=width/2+12;
-  const fields=[];
-  for(let seq=0;seq<8;seq++){
+  const fields=wire ? wire.map(s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))) : [];
+  if (!wire) for(let seq=0;seq<8;seq++){
     const pixels=new Uint8Array(size*height);
     for(let y=0;y<height;y++) {
       const row=pixels.subarray(y*size,(y+1)*size);
@@ -47,7 +47,7 @@ async function feed({width=160,height=120}={}) {
   const start=performance.now();
   const pump=()=>{
     const count=Math.floor((performance.now()-start)*.06)+1;
-    while(fed<count) port.feed(fields[(fed++)%8].slice());
+    while(fed<count) port.feed(fields[(fed++)%fields.length].slice());
     port.frames=fed;
     port.job=setTimeout(pump,Math.max(1,start+fed*1000/60-performance.now()));
   };
@@ -68,7 +68,14 @@ async function open(browser,base,rate=1) {
   const dimensions=process.env.PROBE_SIZE || '160x120';
   assert.match(dimensions,/^(160x120|160x240|240x180|240x240|320x240)$/);
   const [width,height]=dimensions.split('x').map(Number);
-  await p.evaluate(feed,{width,height});
+  const color=process.env.PROBE_COLOR==='1';
+  let wire;
+  if (color || dimensions!=='160x120'){
+    const {field,schedules}=await import('./fields.mjs');
+    const schedule=schedules.find(row=>row[0]===width && row[1]===height);
+    wire=Array.from({length:12},(_,i)=>Buffer.from(field(schedule,i,{color})).toString('base64'));
+  }
+  await p.evaluate(feed,{width,height,wire});
   await p.evaluate(fakeSerial);
   await p.evaluate(fakeDrive);
   await p.evaluate(()=>{
@@ -130,6 +137,8 @@ async function probe(browser,base,what) {
         gap:Math.round(Math.max(0,...times.slice(1).map((t,i)=>t-times[i]))),
         stop:fixture.writes.at(-1).includes('STOP'),controlClosed:fixture.closed,
         rows:Number(document.getElementById('rows').textContent),
+        color:document.getElementById('trueColor').checked,
+        size:[document.getElementById('picture').width,document.getElementById('picture').height],
         commands:times.length-1,step:intervals(times),picture:intervals(timings.uploads),
         lastToStop:fixture.stopAt ? Math.round(fixture.stopAt-fixture.times.at(-1)) : null,
         parsing:summary(timings.push),filter:summary(timings.paint),
@@ -137,6 +146,10 @@ async function probe(browser,base,what) {
     },after);
     console.log('probe',what,JSON.stringify(r));
     assert.deepEqual(errors,[]);
+    if(stress && what<250 && process.env.PROBE_COLOR==='1') {
+      assert.ok(r.color,'missing signal color');
+      assert.equal(r.size.join('x'),process.env.PROBE_SIZE||'160x120');
+    }
     if(what==='blur' || what>=250) assert.ok(r.stop && r.phase==='paused');
     if(what==='record') assert.ok(!r.blur && r.phase==='live');
     if(what==='video') assert.ok(r.stop && r.phase==='lost');

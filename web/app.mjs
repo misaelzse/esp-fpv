@@ -101,9 +101,15 @@ function updateProfile(rx, visible) {
   const size=$('videoSize'),selectedSize=p.pending?.goal ?? (p.auto?'auto':p.mode);
   if (size.value!==selectedSize) size.value=selectedSize;
   size.disabled=blocked;
+  const picture=current?.pic;
+  const selectedWidth={fast:160,normal:240,sharp:320}[p.mode];
+  const chroma=picture?.width===selectedWidth && picture.chroma?.fresh(performance.now());
+  const allColor=p.version>=23;
   set($('sizeNote'),p.failed ? tr(...messages.profile) :
     p.pending ? tr('Esperando la confirmación de la C5…','Waiting for the C5 to confirm…') :
     capture.recording ? tr('Terminá de grabar para cambiar el tamaño.','Stop recording to change size.') :
+    allColor ? tr('Los tres tamaños admiten color NTSC. Rápido prioriza el movimiento y Detalle mejora la lectura del texto.',
+                  'All three sizes support NTSC color. Fast prioritizes motion and Detail helps with small text.') :
     tr('240 y 320 px se ven en gris. Con 320 px la imagen se actualiza más despacio.',
        '240 and 320 px are grayscale. At 320 px the picture updates more slowly.'));
   for (const [id,mode] of [['fastVideo','fast'],['detailVideo','normal']]) {
@@ -113,8 +119,7 @@ function updateProfile(rx, visible) {
   }
   set($('qualityHint'), p.pending ? tr('Cambiando tamaño…','Changing size…') :
     capture.recording ? tr('Tamaño fijo al grabar','Size locked while recording') :
-    p.mode==='sharp' ? tr('320 px · En gris','320 px · Grayscale') :
-    tr('Detalle en gris','Detail in grayscale'));
+    selectedWidth+' px · '+(chroma ? tr('Color recibido','Color signal') : tr('Solo brillo','Luma only')));
 }
 
 function render() {
