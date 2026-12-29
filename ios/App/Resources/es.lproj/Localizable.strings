@@ -1,0 +1,60 @@
+/* On more than one screen */
+"close" = "Cerrar";
+
+/* First screen */
+"connect.title" = "Mirá tu dron";
+"connect.why" = "Un iPhone no puede leer el receptor por cable. Conectá el receptor a una computadora y compartí la imagen desde ahí.";
+"connect.scan" = "Escanear el código";
+"connect.look" = "Buscar en esta red";
+"connect.nearby" = "En esta red";
+"connect.looking" = "Buscando… Empezá a compartir en el otro equipo.";
+"connect.denied" = "esp-fpv no tiene permiso para usar la red local.";
+"connect.demo" = "Ver una demostración";
+"settings.open" = "Abrir Ajustes";
+
+/* Camera */
+"code.hint" = "Apuntá al código del equipo que comparte la imagen.";
+"code.foreign" = "Ese código no es de esp-fpv.";
+"code.denied" = "esp-fpv no tiene permiso para usar la cámara.";
+"code.no_camera" = "Acá no hay cámara.";
+
+/* Key of a source that was found by its name */
+"key.help" = "Escribí los seis caracteres del final de la dirección que muestra el otro equipo.";
+"key.field" = "Clave";
+"key.open" = "Ver";
+"key.no_answer" = "No responde. ¿Sigue compartiendo?";
+
+/* Picture */
+"viewer.picture" = "Video del dron";
+"viewer.back" = "Volver al inicio";
+"viewer.more" = "Más";
+"viewer.demo" = "Demostración · Imagen inventada";
+"viewer.late" = "La imagen se detuvo";
+"viewer.no_flight" = "Imagen lenta · No volar";
+"status.mhz %@" = "%@ MHz";
+"status.rate %@" = "%@ fps";
+"status.signal" = "Señal, de 0 a 100";
+"status.unknown" = "—";
+
+/* What the picture is waiting for */
+"state.connecting" = "Conectando…";
+"state.waiting" = "Esperando la imagen…";
+"state.noPicture" = "Sin señal";
+"state.searching" = "Buscando el dron…";
+"state.noBoard" = "El receptor no está conectado";
+"state.lost" = "Se cortó la conexión. Probando de nuevo…";
+"state.lost.help" = "Los dos equipos tienen que estar en el mismo Wi-Fi, y esp-fpv necesita permiso para usar la red local.";
+"state.full" = "Ya hay cuatro equipos mirando. Probando de nuevo…";
+"state.ended" = "Ya no se comparte. Escaneá el código nuevo.";
+"state.refused" = "Esa clave no sirve. Escaneá el código que se muestra ahora.";
+
+/* Choices */
+"more.size" = "Imagen";
+"more.fast" = "Rápido";
+"more.fast.help" = "Más imágenes, con color.";
+"more.detail" = "Detalle";
+"more.detail.help" = "Más puntos, menos imágenes, sin color.";
+"more.color" = "Color";
+"more.no_color" = "Ahora no llega color.";
+"more.fill" = "Llenar la pantalla";
+"more.close" = "Cerrar las opciones";

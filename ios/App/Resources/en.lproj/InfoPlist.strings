@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "To scan the code of the device that shares the picture.";
+"NSLocalNetworkUsageDescription" = "To receive the picture from the device that shares it on your Wi-Fi.";

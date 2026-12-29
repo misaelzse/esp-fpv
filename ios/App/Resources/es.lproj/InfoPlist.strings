@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Para escanear el código del equipo que comparte la imagen.";
+"NSLocalNetworkUsageDescription" = "Para recibir la imagen del equipo que la comparte en tu Wi-Fi.";

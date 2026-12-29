@@ -1,0 +1,209 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		E5F000000000000000000102 /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = E5F000000000000000000015 /* Fixtures */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E5F000000000000000000202 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E5F000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E5F000000000000000000301;
+			remoteInfo = EspFpv;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		E5F000000000000000000015 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fixtures; sourceTree = "<group>"; };
+		E5F000000000000000000016 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		E5F000000000000000000021 /* esp-fpv.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "esp-fpv.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E5F000000000000000000023 /* EspFpvScreenTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EspFpvScreenTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		E5F000000000000000000010 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		E5F000000000000000000012 /* TestSupport */ = {isa = PBXFileSystemSynchronizedRootGroup; path = TestSupport; sourceTree = "<group>"; };
+		E5F000000000000000000013 /* ScreenTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ScreenTests; sourceTree = "<group>"; };
+		E5F000000000000000000014 /* Config */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Config; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXGroup section */
+		E5F000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				E5F000000000000000000016 /* README.md */,
+				E5F000000000000000000010 /* App */,
+				E5F000000000000000000014 /* Config */,
+				E5F000000000000000000013 /* ScreenTests */,
+				E5F000000000000000000012 /* TestSupport */,
+				E5F000000000000000000015 /* Fixtures */,
+				E5F000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E5F000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E5F000000000000000000021 /* esp-fpv.app */,
+				E5F000000000000000000023 /* EspFpvScreenTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E5F000000000000000000301 /* EspFpv */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E5F000000000000000000601 /* Build configuration list for PBXNativeTarget "EspFpv" */;
+			buildPhases = (
+				E5F000000000000000000401 /* Sources */,
+				E5F000000000000000000411 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E5F000000000000000000010 /* App */,
+			);
+			name = EspFpv;
+			productName = EspFpv;
+			productReference = E5F000000000000000000021 /* esp-fpv.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E5F000000000000000000303 /* EspFpvScreenTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E5F000000000000000000603 /* Build configuration list for PBXNativeTarget "EspFpvScreenTests" */;
+			buildPhases = (
+				E5F000000000000000000403 /* Sources */,
+				E5F000000000000000000413 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E5F000000000000000000502 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E5F000000000000000000013 /* ScreenTests */,
+				E5F000000000000000000012 /* TestSupport */,
+			);
+			name = EspFpvScreenTests;
+			productName = EspFpvScreenTests;
+			productReference = E5F000000000000000000023 /* EspFpvScreenTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E5F000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					E5F000000000000000000303 = {
+						TestTargetID = E5F000000000000000000301;
+					};
+				};
+			};
+			buildConfigurationList = E5F000000000000000000600 /* Build configuration list for PBXProject "EspFpv" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				es,
+				Base,
+			);
+			mainGroup = E5F000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E5F000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E5F000000000000000000301 /* EspFpv */,
+				E5F000000000000000000303 /* EspFpvScreenTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E5F000000000000000000411 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E5F000000000000000000413 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (E5F000000000000000000102 /* Fixtures in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E5F000000000000000000401 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E5F000000000000000000403 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E5F000000000000000000502 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = E5F000000000000000000301 /* EspFpv */; targetProxy = E5F000000000000000000202 /* PBXContainerItemProxy */; };
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		E5F000000000000000000701 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		E5F000000000000000000702 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E5F000000000000000000711 /* Debug */ = {isa = XCBuildConfiguration; baseConfigurationReferenceAnchor = E5F000000000000000000014 /* Config */; baseConfigurationReferenceRelativePath = App.xcconfig; buildSettings = { }; name = Debug; };
+		E5F000000000000000000712 /* Release */ = {isa = XCBuildConfiguration; baseConfigurationReferenceAnchor = E5F000000000000000000014 /* Config */; baseConfigurationReferenceRelativePath = App.xcconfig; buildSettings = { }; name = Release; };
+		E5F000000000000000000731 /* Debug */ = {isa = XCBuildConfiguration; baseConfigurationReferenceAnchor = E5F000000000000000000014 /* Config */; baseConfigurationReferenceRelativePath = ScreenTests.xcconfig; buildSettings = { }; name = Debug; };
+		E5F000000000000000000732 /* Release */ = {isa = XCBuildConfiguration; baseConfigurationReferenceAnchor = E5F000000000000000000014 /* Config */; baseConfigurationReferenceRelativePath = ScreenTests.xcconfig; buildSettings = { }; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E5F000000000000000000600 /* Build configuration list for PBXProject "EspFpv" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E5F000000000000000000701 /* Debug */,
+				E5F000000000000000000702 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E5F000000000000000000601 /* Build configuration list for PBXNativeTarget "EspFpv" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E5F000000000000000000711 /* Debug */,
+				E5F000000000000000000712 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E5F000000000000000000603 /* Build configuration list for PBXNativeTarget "EspFpvScreenTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E5F000000000000000000731 /* Debug */,
+				E5F000000000000000000732 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E5F000000000000000000001 /* Project object */;
+}

@@ -1,0 +1,9 @@
+#include "Shared.xcconfig"
+
+PRODUCT_NAME = EspFpvScreenTests
+PRODUCT_BUNDLE_IDENTIFIER = org.espfpv.app.screentests
+GENERATE_INFOPLIST_FILE = YES
+TEST_TARGET_NAME = EspFpv
+
+// The test tools of Xcode 27 need at least this version. The app itself runs on iOS 16.
+IPHONEOS_DEPLOYMENT_TARGET = 17.0

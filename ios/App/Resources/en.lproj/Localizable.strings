@@ -1,0 +1,60 @@
+/* On more than one screen */
+"close" = "Close";
+
+/* First screen */
+"connect.title" = "Watch your drone";
+"connect.why" = "An iPhone cannot read the receiver by cable. Connect the receiver to a computer and share the picture from there.";
+"connect.scan" = "Scan the code";
+"connect.look" = "Look on this network";
+"connect.nearby" = "On this network";
+"connect.looking" = "Looking… Start sharing on the other device.";
+"connect.denied" = "esp-fpv is not allowed to use the local network.";
+"connect.demo" = "Watch a demo";
+"settings.open" = "Open Settings";
+
+/* Camera */
+"code.hint" = "Point at the code on the device that shares the picture.";
+"code.foreign" = "That code is not from esp-fpv.";
+"code.denied" = "esp-fpv is not allowed to use the camera.";
+"code.no_camera" = "There is no camera here.";
+
+/* Key of a source that was found by its name */
+"key.help" = "Type the six characters at the end of the address that the other device shows.";
+"key.field" = "Key";
+"key.open" = "Watch";
+"key.no_answer" = "It does not answer. Is it still sharing?";
+
+/* Picture */
+"viewer.picture" = "Video of the drone";
+"viewer.back" = "Back to the start";
+"viewer.more" = "More";
+"viewer.demo" = "Demo · Made-up picture";
+"viewer.late" = "The picture has stopped";
+"viewer.no_flight" = "Slow video · Do not fly";
+"status.mhz %@" = "%@ MHz";
+"status.rate %@" = "%@ fps";
+"status.signal" = "Signal, 0 to 100";
+"status.unknown" = "—";
+
+/* What the picture is waiting for */
+"state.connecting" = "Connecting…";
+"state.waiting" = "Waiting for the picture…";
+"state.noPicture" = "No signal";
+"state.searching" = "Searching for the drone…";
+"state.noBoard" = "The receiver is not connected";
+"state.lost" = "Connection lost. Trying again…";
+"state.lost.help" = "Both devices have to be on the same Wi-Fi, and esp-fpv has to be allowed to use the local network.";
+"state.full" = "Four devices are watching already. Trying again…";
+"state.ended" = "Sharing has ended. Scan the new code.";
+"state.refused" = "That key does not work. Scan the code that is shown now.";
+
+/* Choices */
+"more.size" = "Picture";
+"more.fast" = "Fast";
+"more.fast.help" = "More pictures, with color.";
+"more.detail" = "Detail";
+"more.detail.help" = "More pixels, fewer pictures, without color.";
+"more.color" = "Color";
+"more.no_color" = "No color is arriving now.";
+"more.fill" = "Fill the screen";
+"more.close" = "Close the choices";
