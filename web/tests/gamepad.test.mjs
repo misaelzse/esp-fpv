@@ -17,7 +17,7 @@ const xbox = (index=0) => ({
 const move = (pad,index,value) => {pad.axes[index]=value;return pad};
 const slots = pad => Array(pad.index).fill(null).concat(pad);
 function start(pad) {
-  const input=new GamepadInput(), name=pad.mapping?'Gamepad':'LiteRadio';
+  const input=new GamepadInput(), name=pad.mapping?'Gamepad':'Radio';
   const sample=()=>input.sample(slots(pad));
   assert.deepEqual(sample(),idle);
   move(pad,0,.75);
@@ -39,34 +39,34 @@ test('A connected pad at rest, hand tremor, one bad sample and an initial held s
   }
   move(pad,0,.63);assert.deepEqual(input.sample(slots(pad)),idle);
   move(pad,0,-.9);assert.deepEqual(input.sample(slots(pad)),idle);
-  assert.deepEqual(input.sample(slots(pad)),center('LiteRadio'));
+  assert.deepEqual(input.sample(slots(pad)),center('Radio'));
 });
 
 test('Selection after gradual motion requires two consecutive centered readings and minimum throttle',()=>{
   const input=new GamepadInput(), pad=radio();
   const at=(idx,v)=>input.sample([move(pad,idx,v)]);
   for(const x of [0,.05,.14,.22,.37,.5]) assert.deepEqual(at(3,x),idle);
-  assert.deepEqual(at(3,.7),center('LiteRadio'));
+  assert.deepEqual(at(3,.7),center('Radio'));
   at(2,1);
-  for(const v of [1,.4,.15,0,0,0]) assert.deepEqual(at(3,v),center('LiteRadio'));
-  for(const v of [-.5,-.88,-.91,-.91,-1]) assert.deepEqual(at(2,v),center('LiteRadio'));
-  assert.deepEqual(at(1,.07),center('LiteRadio'));
-  assert.deepEqual(at(1,.06),center('LiteRadio'));
-  assert.deepEqual(at(2,-.92),active('LiteRadio'));
+  for(const v of [1,.4,.15,0,0,0]) assert.deepEqual(at(3,v),center('Radio'));
+  for(const v of [-.5,-.88,-.91,-.91,-1]) assert.deepEqual(at(2,v),center('Radio'));
+  assert.deepEqual(at(1,.07),center('Radio'));
+  assert.deepEqual(at(1,.06),center('Radio'));
+  assert.deepEqual(at(2,-.92),active('Radio'));
 });
 
-test('LiteRadio 7 and 8 axis layouts use right-positive roll and yaw, up-positive pitch and full throttle',()=>{
+test('Radio 7 and 8 axis layouts use right-positive roll and yaw, up-positive pitch and full throttle',()=>{
   for(const pad of [radio(3),{...radio(),id:'BETAFPV JoyStick',axes:[0,0,-1,0,-1,0,0,1]}]){
     const input=start(pad);
     pad.axes.splice(0,4,1,1,1,1);
-    assert.deepEqual(input.sample(slots(pad)),active('LiteRadio',{yaw:1,throttle:1,roll:1,pitch:1}));
+    assert.deepEqual(input.sample(slots(pad)),active('Radio',{yaw:1,throttle:1,roll:1,pitch:1}));
     pad.axes.splice(0,4,-1,-1,-1,-1);
-    assert.deepEqual(input.sample(slots(pad)),active('LiteRadio',{yaw:-1,throttle:0,roll:-1,pitch:-1}));
+    assert.deepEqual(input.sample(slots(pad)),active('Radio',{yaw:-1,throttle:0,roll:-1,pitch:-1}));
     pad.axes.splice(0,4,.53,-.53,0,.06);
     const a=input.sample(slots(pad)).axes;
     near(a.roll,.5);near(a.pitch,-.5);near(a.throttle,.5);near(a.yaw,0);
     pad.axes.splice(0,4,-.06,.06,-.95,.04);
-    assert.deepEqual(input.sample(slots(pad)),active('LiteRadio'));
+    assert.deepEqual(input.sample(slots(pad)),active('Radio'));
   }
 });
 
@@ -95,7 +95,7 @@ test('Switches, ARM, mode guesses and buttons are excluded before and after take
   const locked=start(pad);
   for(let i=0;i<3;i++){
     pad.axes[4]=pad.axes[6]=i-1;
-    assert.deepEqual(locked.sample([pad]),active('LiteRadio'));
+    assert.deepEqual(locked.sample([pad]),active('Radio'));
   }
 });
 
@@ -138,7 +138,7 @@ test('Invalid primary input, malformed arrays and changes of identity immediatel
   for(const pads of invalid){
     const pad=radio(),input=start(pad);
     input.sample([move(pad,2,1)]);
-    assert.deepEqual(input.sample(pads),{state:'lost',name:'LiteRadio'});
+    assert.deepEqual(input.sample(pads),{state:'lost',name:'Radio'});
     assert(!input.sample([pad]).axes);
   }
 });
@@ -146,11 +146,11 @@ test('Invalid primary input, malformed arrays and changes of identity immediatel
 test('A disappearing pad during centering cannot activate with stale or replacement input',()=>{
   const pad=radio(),input=new GamepadInput();
   input.sample([pad]);input.sample([move(pad,1,.8)]);input.sample([pad]);
-  assert.deepEqual(input.sample([move(pad,1,0)]),center('LiteRadio'));
-  assert.deepEqual(input.sample([]),{state:'lost',name:'LiteRadio'});
+  assert.deepEqual(input.sample([move(pad,1,0)]),center('Radio'));
+  assert.deepEqual(input.sample([]),{state:'lost',name:'Radio'});
   for(let i=0;i<4;i++)assert(!input.sample([pad]).axes);
-  move(pad,0,.8);input.sample([pad]);assert.deepEqual(input.sample([pad]),center('LiteRadio'));
-  move(pad,0,0);input.sample([pad]);assert.deepEqual(input.sample([pad]),active('LiteRadio'));
+  move(pad,0,.8);input.sample([pad]);assert.deepEqual(input.sample([pad]),center('Radio'));
+  move(pad,0,0);input.sample([pad]);assert.deepEqual(input.sample([pad]),active('Radio'));
 });
 
 test('Backward timestamps and changed values with a repeated positive timestamp invalidate the source',()=>{

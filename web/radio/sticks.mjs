@@ -20,22 +20,22 @@ export class GamepadInput {
         typeof id !== 'string' || !id.trim() || !Number.isFinite(timestamp) || timestamp < 0 ||
         !(Array.isArray(axes) || ArrayBuffer.isView(axes)) || !(axes.length >= 4)) return;
     const model = id.toLowerCase();
-    const lite = model === 'betafpv joystick' || model === 'betafpv joystick (vendor: 0483 product: 572b)';
-    if (lite ? mapping !== '' : mapping !== 'standard') return;
+    const radio = model === 'betafpv joystick' || model === 'betafpv joystick (vendor: 0483 product: 572b)';
+    if (radio ? mapping !== '' : mapping !== 'standard') return;
 
     // The first four readings are the entire input surface. Do not inspect
     // buttons or auxiliary switch channels, even when acquiring a device.
     const [a,b,c,d] = axes;
     if (![a,b,c,d].every(x => Number.isFinite(x) && Math.abs(x) <= 1)) return;
-    const dead = lite ? .06 : .12;
+    const dead = radio ? .06 : .12;
     const stick = x => Math.abs(x) <= dead ? 0 : Math.sign(x)*(Math.abs(x)-dead)/(1-dead);
     // The radio has a non-spring throttle. The gamepad's left stick springs
     // back to zero, so only its upward travel increases throttle.
-    const normalized = lite
+    const normalized = radio
       ? {yaw:stick(d), throttle:c <= -.92 ? 0 : c < 0 ? (1+c/.92)/2 : (1+c)/2,
          roll:stick(a), pitch:stick(b)}
       : {yaw:stick(a), throttle:Math.max(0,stick(-b)), roll:stick(c), pitch:stick(-d)};
-    return {index,id,mapping,length:axes.length,timestamp,name:lite?'LiteRadio':'Gamepad',axes:normalized};
+    return {index,id,mapping,length:axes.length,timestamp,name:radio?'Radio':'Gamepad',axes:normalized};
   }
 
   #continues(previous, current) {

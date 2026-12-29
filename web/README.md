@@ -45,7 +45,7 @@ The instruments show measured roll, pitch and relative heading. Heading is relat
 
 | Board | Role | Evidence |
 | --- | --- | --- |
-| ESP32-C6, native USB | Listen to remote channels | Experimental with LiteRadio 3 at rest. Telemetry preview |
+| ESP32-C6, native USB | Listen to remote channels | Experimental with radio sticks at rest. Telemetry preview |
 | ESP32-C3, native USB | Bench control | Simulated board and drone |
 | ESP8266EX, 4 MiB, 160 MHz, CH340 | Bench control | Simulated board and drone |
 
@@ -107,7 +107,7 @@ Los instrumentos muestran alabeo, cabeceo y rumbo relativo a la referencia del d
 
 | Placa | Función | Pruebas |
 | --- | --- | --- |
-| ESP32-C6, USB nativo | Escuchar el mando | Experimental con LiteRadio 3 en reposo. Telemetría en vista previa |
+| ESP32-C6, USB nativo | Escuchar el mando | Experimental con la radio en reposo. Telemetría en vista previa |
 | ESP32-C3, USB nativo | Control en banco | Placa y dron simulados |
 | ESP8266EX, 4 MiB, 160 MHz, CH340 | Control en banco | Placa y dron simulados |
 

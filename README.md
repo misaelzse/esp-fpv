@@ -65,7 +65,7 @@ For video and radio together on a computer, connect **two boards** with separate
 | Automatic channel search | Experimental | C5 and Air65 |
 | NTSC, 160 × 240, 240 × 240 and 320 × 240 on v23 | Experimental | C5 test card for luma, synthetic color in the browser |
 | PAL up to 320 × 288 | Preview | Simulated video transmitter |
-| Remote channels | Experimental | ESP32-C6FH4 and LiteRadio 3 at rest |
+| Remote channels | Experimental | ESP32-C6FH4 and radio with sticks at rest |
 | C6 telemetry | Preview | Simulated radio signals |
 | C3, earlier build | Experimental | ESP32-C3 and BETAFPV Air65, arming for 2 s, flight mode and telemetry |
 | C3 and ESP8266, current control sessions | Preview | Simulated board and drone |
@@ -242,7 +242,7 @@ Para usar video y radio juntos en una computadora, conectá **dos placas** con c
 | Búsqueda automática de canal | Experimental | C5 y Air65 |
 | NTSC, 160 × 240, 240 × 240 y 320 × 240 con v23 | Experimental | Brillo con carta de ajuste de la C5 y color sintético en el navegador |
 | PAL hasta 320 × 288 | Vista previa | Transmisor de video simulado |
-| Canales del mando | Experimental | ESP32-C6FH4 y LiteRadio 3 en reposo |
+| Canales del mando | Experimental | ESP32-C6FH4 y radio con sticks en reposo |
 | Telemetría en la C6 | Vista previa | Señales simuladas |
 | C3, versión anterior | Experimental | ESP32-C3 y BETAFPV Air65, armado durante 2 s, modo de vuelo y telemetría |
 | C3 y ESP8266, control actual | Vista previa | Placa y dron simulados |

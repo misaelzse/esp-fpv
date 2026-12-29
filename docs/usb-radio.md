@@ -20,7 +20,7 @@ ExpressLRS 3.x at 2.4 GHz with the built-in radio of an ESP32-C6, ESP32-C3 or ES
 | [ESP8266EX](../radio/esp8266/README.md), 160 MHz, 4 MiB, CH340 | Second bench control | Blocked in the firmware |
 
 ```text
-LiteRadio ───── sticks ─────►  Air65
+Radio ───────── sticks ─────►  Air65
           ◄──── telemetry ───
                    │
                  C6 ── USB ──► esp-fpv
@@ -35,7 +35,7 @@ Each function has its own board. Video comes from an ESP32-C5. Several boards ca
 
 | Function | State | Verified with |
 | --- | --- | --- |
-| ESP32-C6: channels of a remote control | Experimental | ESP32-C6FH4 and LiteRadio 3, sticks at rest |
+| ESP32-C6: channels of a remote control | Experimental | ESP32-C6FH4 and radio, sticks at rest |
 | ESP32-C6: telemetry of the drone | Preview | Simulated radio signals |
 | ESP32-C3: flight mode, telemetry and arming for 2 seconds | Experimental | ESP32-C3 and BETAFPV Air65, with an earlier build |
 | ESP32-C3: `BENCH65` control session of the present build | Preview | Simulated board and drone |
@@ -177,7 +177,7 @@ License: [GPL](../radio/LICENSE).
 | [ESP8266EX](../radio/esp8266/README.md#español), 160 MHz, 4 MiB, CH340 | Segundo mando de banco | Bloqueado en el firmware |
 
 ```text
-LiteRadio ───── sticks ─────►  Air65
+Radio ───────── sticks ─────►  Air65
           ◄──── telemetría ──
                    │
                  C6 ── USB ──► esp-fpv
@@ -192,7 +192,7 @@ Cada función tiene su placa. El video llega por una ESP32-C5. Varias placas pue
 
 | Función | Estado | Verificado con |
 | --- | --- | --- |
-| ESP32-C6: canales de un control remoto | Experimental | ESP32-C6FH4 y LiteRadio 3, sticks en reposo |
+| ESP32-C6: canales de un control remoto | Experimental | ESP32-C6FH4 y radio, sticks en reposo |
 | ESP32-C6: telemetría del dron | Vista previa | Señales de radio simuladas |
 | ESP32-C3: modo de vuelo, telemetría y armado durante 2 segundos | Experimental | ESP32-C3 y BETAFPV Air65, con una versión anterior |
 | ESP32-C3: sesión de mando `BENCH65` de la versión actual | Vista previa | Placa y dron simulados |

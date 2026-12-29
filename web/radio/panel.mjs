@@ -21,10 +21,10 @@ const labels = {
   removed:['Se desconectó el USB','USB disconnected'],
   timeout:['La placa dejó de responder','Board stopped responding'],
   ended:['Prueba finalizada','Test complete'],
-  watch:['Esperando a la LiteRadio…','Waiting for LiteRadio…'],
-  noReturn:['LiteRadio · Telemetría apagada','LiteRadio · Telemetry off'],
-  radio:['LiteRadio · Buscando al AIR65…','LiteRadio · Waiting for AIR65…'],
-  air:['LiteRadio y AIR65 en línea','LiteRadio and AIR65 online'],
+  watch:['Esperando la radio…','Waiting for the radio…'],
+  noReturn:['Radio · Telemetría apagada','Radio · Telemetry off'],
+  radio:['Radio · Buscando al AIR65…','Radio · Waiting for AIR65…'],
+  air:['Radio y AIR65 en línea','Radio and AIR65 online'],
   mismatch:['El modelo no coincide','Model mismatch'],
   setup:['Enlazar','Link'],
   retrySetup:['No se guardó la frase','Phrase was not saved'],
@@ -193,8 +193,8 @@ export function setupFlight(videoMeasurements) {
     if (which==='padLost') return tr('Revisá el mando y volvé a iniciar en reposo.','Check the controller and restart with centered sticks.');
     if (which==='watch') return tr('Perfil guardado. El AIR65 puede estar quieto.','Profile saved. AIR65 can stay still.');
     if (which==='lost') return tr('Revisá la vinculación y la alimentación del AIR65 antes de volver a probar.','Check the AIR65 binding and power before testing again.');
-    if (isRx()) return tr('Conectá solo la C6. Si es nueva, elegí Enlazar para escuchar tu LiteRadio y el AIR65.',
-                          'Connect only the C6. If new, choose Link to listen to your LiteRadio and AIR65.');
+    if (isRx()) return tr('Conectá solo la C6. Si es nueva, elegí Enlazar para escuchar tu radio y el AIR65.',
+                          'Connect only the C6. If new, choose Link to listen to your radio and AIR65.');
     return (kind==='esp8266' ? tr('Experimental · CH340. ','Experimental · CH340. ') : '')+
       tr('Conectá por USB. Si es nueva, elegí Enlazar. La radio queda apagada hasta iniciar.', 'Connect over USB. If new, choose Link. Radio stays off until you start.');
   }
@@ -217,7 +217,7 @@ export function setupFlight(videoMeasurements) {
     $('flightRoles').hidden=transmitting || (consoleOn && connected && !rx);
     $('flightTitle').dataset.board=name();
     $('flightTitle').textContent='Radio · '+(rx?'RX':'TX')+($('flightRoles').hidden || phase==='watch'?' · '+name():'');
-    put($('flightState'), show === 'idle' ? rx ? 'LiteRadio 3  /  AIR65' : name()+tr(' · Banco',' · Bench') : tr(...labels[show]));
+    put($('flightState'), show === 'idle' ? rx ? 'Radio  /  AIR65' : name()+tr(' · Banco',' · Bench') : tr(...labels[show]));
     put($('flightHelp'),help(show));
     if (phase==='ready' && tx.session?.older) {
       put($('flightState'),armTexts[lang].older);
@@ -479,7 +479,7 @@ export function setupFlight(videoMeasurements) {
       $('benchHint').hidden=!consoleOn || !pad || status==='active';
       if (!$('benchHint').hidden) put($('benchHint'),text);
       if (!local) put($('flightHelp'),text);
-      put(deck.querySelector('[data-method="pad"]'),handheld ? tr('Mando USB','USB pad') : tr('LiteRadio USB','LiteRadio USB'));
+      put(deck.querySelector('[data-method="pad"]'),handheld ? tr('Mando USB','USB pad') : 'Radio');
     }
   }
   function showPanel() {
