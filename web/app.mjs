@@ -200,6 +200,8 @@ function render() {
   $('fullscreen').hidden = !document.fullscreenEnabled;
   $('fullscreen').ariaLabel = document.fullscreenElement ? tr('Salir de pantalla completa', 'Exit fullscreen') : tr('Pantalla completa', 'Fullscreen');
   transport.disabled = live || !!pending || !(serial && usb);
+  $('connect').dataset.link = pending || (live ? (s.rx?.known ? 'connected' : 'checking') : 'idle');
+  $('connect').dataset.choose = String(chooseAgain);
   $('connect').disabled = !!pending || !(serial || usb);
   $('chooseVideo').hidden = live || !!pending || transport.value!=='serial' || !navigator.serial?.getPorts;
   set($('connect').querySelector('span'), live ? tr('Desconectar', 'Disconnect') :
@@ -520,8 +522,12 @@ async function playback(file, previewPage) {
 }
 
 $('connect').onclick = () => connect(chooseAgain);
-$('chooseVideo').onclick = () => {
+$('chooseVideo').onclick = async () => {
   $('drawer').close();
+  if (current?.port) {
+    await stop();
+    if (notice || current || pending || !document.body.hasAttribute('data-console')) return;
+  }
   connect(true);
 };
 $('sample').onclick = () => current?.kind === 'sample' ? stop() : playback();

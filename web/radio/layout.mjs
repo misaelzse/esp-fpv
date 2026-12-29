@@ -174,7 +174,7 @@ export function layout() {
       <div id="benchSwitch"></div>
       <div id="benchLinks">
         <button id="benchVideoLink"><span></span><small></small></button>
-        <div id="benchPilot"><span></span><small id="benchSource"></small></div>
+        <button id="benchPilot"><span></span><small id="benchSource"></small></button>
         <div id="benchDrone"><span data-alt="Drone">Dron</span><small></small></div>
         <div id="benchArm">ARM</div><div id="benchFlight"><span>—</span><small></small></div>
       </div>
@@ -188,19 +188,24 @@ export function layout() {
       </div>
       <time id="benchClock">00:00</time>
       <time id="benchTime"></time><div id="benchEnd"></div>
+      <div id="benchPortMenu" role="group" hidden>
+        <button id="benchPortEnd" data-alt="Disconnect">Desconectar</button>
+        <button id="benchPortChoose" data-alt="Choose another">Elegir otra</button>
+      </div>
     </header>
     <section id="benchVideo">
       <div id="benchBlank">
-        <svg viewBox="0 0 64 46" aria-hidden="true">
-          <path d="M1 11V1h12M51 1h12v10M63 35v10H51M13 45H1V35"/>
-          <path d="M6 23h12l4-6 5 14 6-23 6 30 5-15h14"/>
-        </svg>
         <h2 data-alt="No video signal">Sin señal de video</h2>
-        <p id="benchAdvice"></p>
         <div id="benchSources">
-          <button id="benchConnect"><svg aria-hidden="true"><use href="#plug"/></svg><span></span></button>
-          <button id="benchChoose" hidden></button>
+          <div>
+            <button id="benchConnect"><strong>Video</strong><span></span><small></small></button>
+            <button id="benchChoose" hidden></button>
+          </div>
+          <div id="benchRadioCard">
+            <button id="benchRadioOff" hidden><strong>Control</strong><span></span><small></small></button>
+          </div>
         </div>
+        <p id="benchAdvice" role="status"></p>
       </div>
       <section id="benchHistory" hidden></section>
     </section>

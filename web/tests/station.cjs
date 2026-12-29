@@ -10,7 +10,7 @@ const {fakeDrive}=require('./drive-device.cjs');
 const output=path.resolve(__dirname,'../../build/web-tests');
 const sizes=[[1920,1080],[1440,790],[1366,768],[1100,640],[1280,700],[1100,720],[820,390],[568,320],[390,844],[320,568]];
 async function run(browser,base) {
-  const errors=[];
+  const errors=[], positions=new Map();
   const stream=new (await import('../stream.mjs')).Stream(()=>{});
   stream.push(await fs.readFile(path.join(__dirname,'../sample.stream')));
   const page=await browser.newPage({viewport:{width:1440,height:790}});
@@ -20,6 +20,7 @@ async function run(browser,base) {
     for(const [width,height] of sizesToTest) {
       await page.setViewportSize({width,height});
       await page.waitForTimeout(85);
+      await page.waitForFunction(()=>!document.getElementById('benchVideoLink').disabled);
       const status=await page.evaluate(()=>{
         const box=id=>document.getElementById(id).getBoundingClientRect();
         const header=box('benchHeader'),footer=box('benchDock'),picture=box('picture');
@@ -64,8 +65,21 @@ async function run(browser,base) {
         if(picture.height && innerWidth>=1280 && innerHeight>=700 && picture.height<innerHeight*.62) issues.push('image too small');
         const deck=document.getElementById('flightDeck');
         if(deck.scrollWidth>innerWidth+1 || deck.scrollHeight>innerHeight+1) issues.push('overflow');
-        return {issues,film:Math.round(picture.height),dock:footer.height};
+        const boxes={};
+        for(const el of document.querySelectorAll('#benchHeader button,#benchHeader time,#benchLinks>*,#benchEnd,#flightLeft,#flightRight,#benchSensors :is(b,strong,small),#benchEvent,#benchGuard,#benchLog,#benchWindow,#benchAttitude,#benchDials figure')) {
+          const {x,y,width,height}=el.getBoundingClientRect();
+          if(width && height && el.id) boxes[el.id]=[x,y,width,height].map(Math.round);
+        }
+        return {boxes,issues,film:Math.round(picture.height),dock:footer.height};
       });
+      const {boxes}=status;
+      delete status.boxes;
+      if(stage!=='charts' && width>=1280) for(const [id,b] of Object.entries(boxes)) {
+        const key=width+'-'+id,prev=positions.get(key);
+        if(prev && b.slice(0,id==='benchGuard'?2:4).some((p,i)=>Math.abs(p-prev[i])>1))
+          status.issues.push(id+' moved '+prev+' -> '+b);
+        if(!prev) positions.set(key,b);
+      }
       if (status.issues.length || width>=1280) console.log(stage,width,JSON.stringify(status));
       errors.push(...status.issues.map(msg=>stage+' '+width+' '+msg));
       await page.screenshot({path:path.join(output,'desk-'+stage+'-'+width+'.png')});
@@ -87,6 +101,9 @@ async function run(browser,base) {
         testPort.report('USBVIDEO_RATE mode=fast auto=1 test=0 rows=1584 pictures=5.5 kBps=398 full=0 stale=0');
       },750);
     });
+    await page.waitForFunction(()=>document.getElementById('benchConnect').hasAttribute('data-on'));
+    await check('video',[[1440,790],[390,844]]);
+    await page.setViewportSize({width:1440,height:790});
     await page.evaluate(fakeSerial);
     await page.evaluate(fakeDrive);
     await page.evaluate(()=>{fixture.kind='c3';});
@@ -128,10 +145,34 @@ async function run(browser,base) {
     assert.equal(await page.locator('#dialBearing output').textContent(),'—');
     await page.waitForFunction(()=>document.getElementById('benchArm').dataset.state==='idle');
     assert.deepEqual(await page.locator('#benchSensors b').allTextContents(),Array(6).fill('—'));
+    // Reconnect and release only the picture during a disarmed control
+    // session. The other USB owner must continue to receive replies.
+    await page.setViewportSize({width:1440,height:790});
+    await click('flightConnect');
+    await page.locator('#flightSafe').check();
+    await click('flightStart');
+    await page.waitForFunction(()=>document.getElementById('flightDeck').dataset.phase==='live');
     await page.evaluate(()=>clearInterval(statusTimer));
     await click('benchVideoLink');
+    await click('benchPortEnd');
     await page.waitForFunction(()=>testPort.closed===1);
     await page.waitForFunction(()=>document.querySelector('#dialVideo output').textContent==='—');
+    assert.equal(await page.locator('#flightDeck').getAttribute('data-phase'),'live');
+    await page.waitForFunction(()=>document.getElementById('benchAdvice').textContent.includes('sigue conectado'));
+    await click('benchPilot');
+    await click('benchPortEnd');
+    await click('flightConnect');
+    await page.locator('#flightSafe').waitFor();
+    await check('radio',[[1440,790],[390,844]]);
+    const opened=await page.evaluate(()=>fixture.opened);
+    await click('benchPilot');
+    await click('benchPortChoose');
+    await page.waitForFunction(n=>fixture.opened>n,opened);
+    await page.locator('#flightSafe').waitFor();
+    assert.equal(await page.locator('#flightSafe').isChecked(),false);
+    await click('benchPilot');
+    await click('benchPortEnd');
+    await page.locator('#flightConnect').waitFor();
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 }

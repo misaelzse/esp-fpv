@@ -116,10 +116,96 @@ export function station(deck,tr,center,stop,videoMeasurements) {
   const sizing=new MutationObserver(fitSideColumn);
   video.firstElementChild.dataset.port=c5?'C5':'USB';
   const videoLink=()=>$(c5?'connect':!$('startCamera').hidden?'startCamera':'listInputs');
-  const connect=()=>{center();videoLink().click();};
-  primary.onclick=video.onclick=connect;
   const chooser=()=>$(c5?'chooseVideo':'listInputs');
-  other.onclick=()=>{center();chooser()?.click();};
+  const radio=$('flightConnect'), choose=$('flightChoose'), disconnect=$('benchRadioOff');
+  const sources=$('benchSources'), menu=$('benchPortMenu');
+  const homes=[radio,choose].map(el=>{
+    const mark=document.createComment(el.id);
+    el.before(mark);
+    return mark;
+  });
+  const closing=()=>state.phase==='closing';
+  const radioReady=()=>state?.connected && !['select','identify','closing'].includes(state.phase);
+  const videoOpen=()=>['live','camera'].includes(document.body.dataset.input);
+  let anchor,noticeUntil=0,releasingVideo=false;
+  function closeMenu(focus=false) {
+    if (!anchor) return;
+    menu.hidden=true;
+    anchor.setAttribute('aria-expanded','false');
+    if(focus) anchor.focus({preventScroll:true});
+    anchor=null;
+  }
+  function positionMenu() {
+    if(!anchor) return;
+    const left=anchor.getBoundingClientRect().left;
+    menu.style.left=Math.max(6,Math.min(left,innerWidth-menu.offsetWidth-6))+'px';
+  }
+  function toggleMenu(button) {
+    const same=button===anchor;
+    closeMenu();
+    if(same) return;
+    anchor=button;
+    menu.hidden=false;
+    menu.ariaLabel=button.title;
+    $('benchPortChoose').hidden=button===video && c5 && !$('chooseVideo');
+    const mustStop=state.transmitting && (button===controller || $('armSlot').dataset.arm!=='disarmed');
+    put($('benchPortEnd'),mustStop ? tr('Detener y desconectar','Stop and disconnect') : tr('Desconectar','Disconnect'));
+    button.setAttribute('aria-expanded','true');
+    positionMenu();
+    $('benchPortEnd').focus({preventScroll:true});
+  }
+  function outside(event) {
+    // WebKit can focus the deck instead of the clicked menu button.
+    if(event.type==='focusin' && event.target===deck) return;
+    if(anchor && !menu.contains(event.target) && !anchor.contains(event.target)) closeMenu();
+  }
+  function escape(event) {
+    if(event.key==='Escape') closeMenu(true);
+    // Always let Escape reach the radio stop handler.
+  }
+  for(const item of [video,controller]) {
+    item.setAttribute('aria-controls',menu.id);
+    item.setAttribute('aria-expanded','false');
+    item.onclick=()=>{
+      const camera=item===video;
+      if(camera ? videoOpen() : state.connected) toggleMenu(item);
+      else (camera ? primary : radio).click();
+    };
+  }
+  function endVideo() {
+    if(!videoOpen()) return;
+    if(state.connected) noticeUntil=performance.now()+3500;
+    // Only the synchronous close initiated here is deliberate. A later USB
+    // fault is always an unexpected loss, even if the port is still closing.
+    releasingVideo=true;
+    try { videoLink().click(); } finally { releasingVideo=false; }
+  }
+  $('benchPortEnd').onclick=()=>{
+    const target=anchor;
+    closeMenu(true);
+    if(target===video) endVideo();
+    if(target===controller && state.connected) $('flightStop').click();
+  };
+  $('benchPortChoose').onclick=()=>{
+    const target=anchor;
+    closeMenu(true);
+    if(target===controller && state.connected) choose.click();
+    if(target===video && videoOpen()) {
+      if(c5) chooser().click();
+      else endVideo();
+    }
+  };
+  primary.onclick=()=>{
+    if(videoOpen()) endVideo();
+    else videoLink().click();
+  };
+  other.onclick=()=>chooser()?.click();
+  disconnect.onclick=()=>{if(state.connected) $('flightStop').click();};
+  function card(button,active,busy,model) {
+    button.toggleAttribute('data-on',active);
+    put(button.children[1],busy || (active ? tr('Conectado','Connected') : tr('Seleccionar','Select')));
+    put(button.children[2],active ? tr('Desconectar','Disconnect') : model);
+  }
   const buttons=[
     ['benchTune','channelButton'],['benchScan','scanButton'],['benchSnap','photo'],
     ['benchRecord','record'],['benchSettings','settings'],['benchLanguage','quickLanguage'],
@@ -175,31 +261,48 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     const source=document.body.dataset.input;
     const on=source && source!=='idle';
     const target=videoLink(), retry=chooser();
-    blank.hidden=picture;
+    const isOpen=videoOpen(),identified=isOpen && (!c5 || target.dataset.link==='connected');
+    const connected=radioReady(), both=identified && connected;
+    const name=state.name, linking=tr('Conectando…','Connecting…'), ending=tr('Cerrando…','Closing…');
+    if((anchor===video && !isOpen) || (anchor===controller && (!state.connected || closing()))) closeMenu();
+    blank.hidden=both && picture;
+    blank.querySelector('h2').hidden=!both;
+    sources.hidden=both;
+    blank.toggleAttribute('data-image',picture);
     video.dataset.state=picture?'picture':on?'search':'idle';
-    const title=tr('Video','Video');
-    put(video.firstElementChild,title);
+    put(video.firstElementChild,'Video');
     const rate=$('rate')?.textContent.trim();
     const status=picture ? rate && rate!=='—'?rate:video.firstElementChild.dataset.port :
       on ? tr('Buscando','Searching') : tr('Sin señal','No signal');
     put(video.lastElementChild,status);
-    const op=target.textContent.trim();
-    const caption=c5 && !on && !target.disabled && !/otr|other/i.test(op) ?
-      tr('Conectar video','Connect video')+' · C5' : op;
-    video.title=video.ariaLabel=caption;
+    const manage=tr('Gestionar ','Manage '), pick=tr('Seleccionar ','Select ');
+    video.title=video.ariaLabel=(isOpen?manage:pick)+(c5?'ESP32-C5':tr('capturadora','capture card'));
+    controller.title=controller.ariaLabel=(state.connected?manage:pick)+name;
     video.disabled=primary.disabled=target.disabled;
-    put(primary.querySelector('span'),caption);
-    other.hidden=!retry || retry.hidden || retry===target;
+    controller.disabled=state.connected ? closing() : radio.disabled;
+    const pending=c5 && ['pending','checking','closing'].includes(target.dataset.link);
+    const vidName=c5?'ESP32-C5':tr('Capturadora USB','USB capture');
+    card(primary,identified,pending ? target.dataset.link==='closing'?ending:linking :
+      !c5 && !identified ? target.textContent.trim() : '',vidName);
+    disconnect.hidden=!state.connected;
+    disconnect.disabled=closing();
+    card(disconnect,connected,closing()?ending:connected?'':linking,name);
+    card(radio,false,'',name);
+    other.hidden=!retry || retry.hidden || retry===target || c5 && target.dataset.choose!=='true';
     if (!other.hidden) {other.disabled=retry.disabled;put(other,retry.textContent.trim());}
-    if (!picture) {
-      const notice=$('notice'), help=$('help'), privacy=$('privacy');
-      const advice=notice && !notice.hidden && notice.textContent.trim() || on && help && !help.hidden && help.textContent.trim() ||
-        !c5 && !on && !select.value && privacy?.textContent.trim() ||
-        '';
-      put($('benchAdvice'),advice);
-      put(blank.querySelector('h2'),on?$('screenTitle').textContent.trim() || tr('Buscando video','Looking for video'):
-        [tr('Sin señal','No signal'),$('tuned')?.textContent.trim()].filter(Boolean).join(' · '));
-    }
+    const notice=$('notice'), help=$('help'), privacy=$('privacy');
+    const guide=c5 ? state.kind==='esp8266' ?
+      tr('En Chrome, elegí USB JTAG para video y CH340 para control.','In Chrome, choose USB JTAG for video and CH340 for control.') :
+      tr('En Chrome, las dos placas pueden aparecer como «USB JTAG/serial debug unit». Elegí un puerto distinto para cada una.',
+        'Chrome can list both boards as “USB JTAG/serial debug unit”. Choose a different port for each.') : '';
+    const advice=notice && !notice.hidden && notice.textContent.trim() ||
+      (['wrong','busy'].includes(state.phase) && $('flightState').textContent.trim()) ||
+      (noticeUntil>performance.now() && state.connected && !isOpen && tr('Video desconectado. El control sigue conectado.','Video disconnected. Control remains connected.')) ||
+      (!picture && on && help && !help.hidden && help.textContent.trim()) ||
+      (!c5 && !on && !select.value && privacy?.textContent.trim()) ||
+      (!both && guide) || '';
+    put($('benchAdvice'),advice);
+    if(!picture && both) put(blank.querySelector('h2'),$('screenTitle').textContent.trim() || tr('Buscando video','Looking for video'));
     for(const [id,origin] of buttons) {
       const dest=$(id), el=$(origin);
       dest.hidden=!el || el.hidden || (['photo','record'].includes(origin) && !picture);
@@ -231,7 +334,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     const pending=v?.switchUp || v?.arm==='disarming' || v?.arm==='refused';
     const armed=v?.drone==='armed';
     const alarm=armed?'armed':pending || v?.drone==='silent' || $('armSlot').hasAttribute('data-unconfirmed')?'search':'idle';
-    const source=state.connected?'ready':state.phase==='search'?'search':'idle';
+    const source=radioReady()?'ready':state.connected?'search':'idle';
     const air=linked?'ready':!rx && state.connected && state.transmitting?'search':'idle';
     for(const [el,value] of [[controller,source],[drone,air],[arm,alarm]]) {
       if(el.dataset.state!==value) el.dataset.state=value;
@@ -240,7 +343,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     const status=armed ? tr('ARMADO','ARMED') : local ? tr('Simulación local','Local simulation') :
       rx ? tr('Monitor del mando','Radio monitor') : alarm==='search' ? tr('Verificar armado','Check arm status') :
       linked ? tr('Dron enlazado','Drone linked') : air==='search' ? tr('Buscando dron','Searching for drone') :
-      state.connected ? tr('Radio conectada','Radio connected') : tr('Sin conexión','Offline');
+      radioReady() ? tr('Radio conectada','Radio connected') : state.connected ? tr('Verificando USB','Checking USB') : tr('Sin conexión','Offline');
     if(latest!==status) {
       latest=status;
       put(notice,clock+'  '+status+(linked && v.quality!=null?'  '+v.quality+' %':''));
@@ -293,7 +396,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
       annunciators(v,local,rx);
       const label=local?tr('Simulación local','Local simulation') : rx?tr('Escucha','Listen'):
         state.phase==='search'?tr('Buscando','Searching'):state.phase==='live'?tr('Enlace','Linked'):
-        state.connected?'USB':tr('Sin conexión','Offline');
+        radioReady()?'USB':closing()?tr('Cerrando','Closing'):state.connected?tr('Conectando','Connecting'):tr('Sin conexión','Offline');
       put($('benchSource'),label);
     }
     if (started==null && sessionAt!=null) {
@@ -308,7 +411,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     }
   }
 
-  return {setState,paint,select(on) {
+  return {setState,paint,get releasingVideo() {return releasingVideo;},select(on) {
     document.body.toggleAttribute('data-console',on);
     if(on) {
       fitSideColumn();
@@ -319,7 +422,25 @@ export function station(deck,tr,center,stop,videoMeasurements) {
       window.removeEventListener('resize',fitSideColumn);
       document.body.removeAttribute('data-side');
     }
-    if(select) { if(on) primary.before(select); else home.after(select); }
+    if(select) { if(on) sources.before(select); else home.after(select); }
+    if(on) {
+      radio.replaceChildren(...Array.from(disconnect.children,el=>el.cloneNode(true)));
+      disconnect.before(radio);
+      disconnect.after(choose);
+      document.addEventListener('pointerdown',outside,true);
+      document.addEventListener('focusin',outside,true);
+      document.addEventListener('keydown',escape,true);
+      window.addEventListener('resize',positionMenu);
+    } else {
+      closeMenu();
+      noticeUntil=0;
+      radio.replaceChildren();
+      homes[0].after(radio);homes[1].after(choose);
+      document.removeEventListener('pointerdown',outside,true);
+      document.removeEventListener('focusin',outside,true);
+      document.removeEventListener('keydown',escape,true);
+      window.removeEventListener('resize',positionMenu);
+    }
     if (!on) {
       expand(false);
       setState({connected:false,phase:'idle',kind:'c3'});

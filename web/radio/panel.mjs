@@ -172,14 +172,14 @@ export function setupFlight(videoMeasurements) {
     $('flightConnect').hidden=connected;
     $('flightConnect').disabled=!supported || playback;
     $('flightChoose').hidden=connected || !supported || playback || kind==='esp8266' ||
-      !(navigator.serial?.getPorts || show==='wrong' || show==='busy');
-    put($('flightConnect'),tr('Conectar ','Connect ')+name());
+      !(!consoleOn && navigator.serial?.getPorts || show==='wrong' || show==='busy');
+    if (!consoleOn) put($('flightConnect'),tr('Conectar ','Connect ')+name());
     $('flightStop').hidden=!connected;
     $('flightStop').disabled=phase==='closing';
     if (consoleOn) {
       if (tx.active) $('flightStop').setAttribute('aria-keyshortcuts','Escape');
       else $('flightStop').removeAttribute('aria-keyshortcuts');
-      desk.setState({phase,kind,connected,older:!!tx.session?.older,transmitting});
+      desk.setState({phase,kind,connected,name:name(),older:!!tx.session?.older,transmitting});
       $('benchHint').hidden=true;
       $('benchEnd').append($('flightStop'));
       $('flightDrive').hidden=false;
@@ -187,7 +187,7 @@ export function setupFlight(videoMeasurements) {
       deck.toggleAttribute('data-monitor',rx);
       deck.toggleAttribute('data-linked',phase==='live' || phase==='watch');
     }
-    put($('flightStop'),transmitting ? tr('Detener','Stop') : tr('Desconectar','Disconnect'));
+    put($('flightStop'),transmitting ? tr('Detener','Stop') : consoleOn ? tr('Cerrar radio','Close radio') : tr('Desconectar','Disconnect'));
     $('flightClose').ariaLabel=transmitting ? tr('Detener y cerrar','Stop and close') : tr('Cerrar radio','Close radio');
     $('flightNeutral').disabled=!canMove;
     for (const button of deck.querySelectorAll('[data-method]')) button.disabled=!canMove;
@@ -426,7 +426,13 @@ export function setupFlight(videoMeasurements) {
     else tx.open(navigator.serial,kind,{manual});
   }
   $('flightConnect').onclick=()=>connectBoard(false);
-  $('flightChoose').onclick=()=>connectBoard(true);
+  $('flightChoose').onclick=async()=>{
+    if (consoleOn && device().session) {
+      await device().close(tx.active?'stopped':'idle');
+      if (!consoleOn || exiting || device().session) return;
+    }
+    connectBoard(true);
+  };
   $('flightSafe').onchange=e => { $('flightStart').disabled=!e.target.checked; };
   $('flightStart').onclick=() => {
     if (!panel.open || document.hidden || playback || phase!=='ready' || !$('flightSafe').checked) return;
@@ -480,7 +486,10 @@ export function setupFlight(videoMeasurements) {
   let initial=true;
   return (mode,locale) => {
     const blocked=mode==='sample' || mode==='file';
-    if (!deck.hidden && hadVideoInput && mode==='idle' && tx.active) tx.close('lost');
+    // Let the operator explicitly release just the picture while disarmed.
+    // USB loss or an arm transition still closes the session as before.
+    const videoOnly=consoleOn && desk.releasingVideo && tx.bench?.arm==='disarmed';
+    if (!deck.hidden && hadVideoInput && mode==='idle' && tx.active && !videoOnly) tx.close('lost');
     hadVideoInput=mode!=='idle' && !blocked;
     if (lang!==locale || playback!==blocked) {
       lang=locale;
