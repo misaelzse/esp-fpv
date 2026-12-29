@@ -341,3 +341,52 @@ test('woven 320x480 applies color smoothly, protects 480-line white text, and in
   assert.equal(p.putColor({seq: 7, width: 320, height: 240, y: 12, lower: false, pal: false, pixels: red}, 10), false);
   assert.equal(p.putColor({seq: 7, width: 320, height: 240, y: 12, lower: true, pal: false, pixels: red}, 10), true);
 });
+
+test('Fast abandons startup halves once the same field keeps returning, even without timestamps', () => {
+  for (const h of [240, 288]) for (const steady of [false, true]) for (const timed of [false, true]) {
+    const w = 160, pic = new Picture(), look = new PictureLook(true);
+    look.steady = steady;
+    const out = new Uint8ClampedArray(4 * w * h * 2);
+    // RX learns the lower-half bit after the first two passes.
+    for (let f = 0; f < 10; f++) {
+      for (let y = f & 1; y < h; y += 2) {
+        const lower = f >= 2 && (f & 1) === 1;
+        pic.put({width:w, height:h, y, four:true, pal:h === 288, lower, seq:f >> 1,
+          pixels:new Uint8Array(w / 2).fill(f < 2 ? 0xff : 0x33)}, timed ? f * 17 : undefined);
+        look.row(pic,y);
+      }
+      if (pic.interlaced) look.paint(pic, out, true);
+    }
+    assert.equal(look.valid.reduce((s,v) => s + v), h);
+    for (let y = 0; y < h * 2; y++) {
+      assert.equal(out[(y * w + 80) * 4], new Uint8Array(look.colors.buffer)[51 * 4], `stale bright line ${y} in ${h} mode`);
+    }
+    const full = new Uint8ClampedArray(out.length);
+    look.paint(pic, full, false);
+    assert.deepEqual(full,out);
+  }
+});
+
+test('one dropped field or duplicated row preserves a real half, and a missing half can return', () => {
+  const pic = new Picture(), look = new PictureLook(true);
+  function pass(n, lower) {
+    for (let y = 0; y < 240; y++) {
+      pic.put({width:240, height:240, y, four:true, pal:false, lower, seq:n,
+        pixels:new Uint8Array(120).fill(lower ? 0x22 : 0xcc)});
+      look.row(pic,y);
+      if (lower && y === 124) for (let i = 0; i < 4; i++) look.row(pic, y);
+    }
+  }
+  pass(254, false);
+  pass(255, true);
+  pass(0, true);
+  assert.equal(look.valid[248], 1);
+  pass(1, true);
+  assert.equal(look.valid[248], 0);
+  assert.equal(look.deinterlace.visits[248], 0);
+  assert.equal(look.deinterlace.rowPass[248], -1);
+  pass(2, false);
+  assert.equal(look.valid[248], 1);
+  assert.equal(look.deinterlace.visits[248], 1);
+  assert.equal(look.valid[249], 1);
+});

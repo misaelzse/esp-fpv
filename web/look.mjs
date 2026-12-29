@@ -91,6 +91,7 @@ export class PictureLook {
     this.source = this.levels = this.low = this.seq = this.mode = this.live = this.deinterlace = this.rawWoven = this.rowBuf = this.blended = this.blendedLuma = null;
     this.interlaced = false;
     this.dirtyAll = false;
+    this.halfRuns = null;
     this.first = Infinity;
     this.last = -1;
     this.samples = 0;
@@ -125,6 +126,7 @@ export class PictureLook {
       if (wantInterlaced) {
         this.deinterlace = new FieldDeinterlacer(pic.width, this.height, true);
         this.rawWoven = this.deinterlace.curr;
+        this.halfRuns = new Uint8Array(this.height);
         if (this.steady) {
           this.levels = new Uint16Array(pic.width * this.height);
           if (pic.four && this.liveInput) {
@@ -197,6 +199,25 @@ export class PictureLook {
     this.touched[ry] = 1;
     if (this.interlaced) {
       const partner = ry ^ 1;
+      // In Fast the field step and the lower bit can lock to the same parity.
+      // A startup half must not survive forever. Tolerate one missing pass,
+      // and count new visits, never an immediate duplicate or a paint.
+      const d = this.deinterlace, runs = this.halfRuns;
+      if (d.lastY !== ry) {
+        runs[partner] = 0;
+        if (runs[ry] < 3) runs[ry]++;
+        if (runs[ry] === 3 && this.valid[partner]) {
+          this.valid[partner] = 0;
+          d.rowPass[partner] = -1;
+          d.rowTime[partner] = NaN;
+          d.visits[partner] = d.rowMoved[partner] = 0;
+          if (this.live) {
+            this.live.visits[partner] = this.live.jump[partner] = 0;
+            this.live.time[partner] = -Infinity;
+            this.live.period[partner] = 0;
+          }
+        }
+      }
       if (!this.valid[partner]) {
         this.first = Math.min(this.first,partner);
         this.last = Math.max(this.last,partner);
