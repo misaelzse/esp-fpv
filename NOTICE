@@ -23,8 +23,7 @@ c5vrx-groundstation by Adam Mikulášek, MIT
 ESP-IDF by Espressif Systems, Apache-2.0
   https://github.com/espressif/esp-idf
   In the compiled files of video/firmware/image, with radio libraries that Espressif supplies compiled under Apache-2.0
-  and components under other licenses:
-  https://docs.espressif.com/projects/esp-idf/en/latest/esp32c5/COPYRIGHT.html
+  and components under other licenses. List: video/firmware/NOTICE. Texts: video/firmware/image/licenses.
 
 ESP-SDR by ESPARGOS, GPL-3.0-or-later
   https://github.com/ESPARGOS/esp-sdr

@@ -98,7 +98,7 @@ Text lines are ASCII and end with `\n`. Ignore `\r`.
 | Decoder in this repository | Reads |
 | --- | --- |
 | [`Stream` in web/stream.mjs](../web/stream.mjs) | Brightness, color and text |
-| [`StreamReader` for Android](../android/app/src/main/java/org/espdroid/app/stream/StreamReader.java) | Brightness and text |
+| [`StreamReader` for Android](../android/app/src/main/java/org/espdroid/app/stream/StreamReader.java) | Brightness, color and text |
 
 ```js
 import {Stream} from './web/stream.mjs';
@@ -265,7 +265,7 @@ Las líneas de texto son ASCII y terminan con `\n`. Ignorá `\r`.
 | Decodificador de este repositorio | Lee |
 | --- | --- |
 | [`Stream` en web/stream.mjs](../web/stream.mjs) | Brillo, color y texto |
-| [`StreamReader` para Android](../android/app/src/main/java/org/espdroid/app/stream/StreamReader.java) | Brillo y texto |
+| [`StreamReader` para Android](../android/app/src/main/java/org/espdroid/app/stream/StreamReader.java) | Brillo, color y texto |
 
 ```js
 import {Stream} from './web/stream.mjs';

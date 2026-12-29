@@ -114,7 +114,7 @@ def sources():
         'radio/esp8266/esp_fpv_tx/*.ino','radio/esp8266/esp_fpv_tx/*.c','radio/esp8266/esp_fpv_tx/*.h',
         'radio/esp8266/tests/*.c','radio/esp8266/tests/*.cpp','radio/esp8266/tests/board/*.h',
         'android/LICENSE-usb-serial.txt','docs/media/*','tools/draw-mark.mjs',
-        'video/firmware/*','video/firmware/image/*','video/firmware/src/*','video/firmware/tests/*',
+        'video/firmware/*','video/firmware/image/*','video/firmware/image/licenses/*','video/firmware/src/*','video/firmware/tests/*',
         *('ios/'+folder+'/**/*'+kind for folder in ('App','Tests','TestSupport','Config','EspFpv.xcodeproj/xcshareddata','Fixtures','ScreenTests')
           for kind in ('.swift','.strings','.json','.png','.plist','.xcconfig','.xcscheme','.py','.stream')),
         'ios/.gitignore','ios/*.md','ios/*.swift','ios/*.sh','ios/EspFpv.xcodeproj/project.pbxproj',

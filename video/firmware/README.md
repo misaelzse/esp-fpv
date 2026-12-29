@@ -35,14 +35,16 @@ The image in [`image/`](image) is built from the source in this folder, version 
 
 1. **Attach the antenna before the board gets power.**
 2. Close the viewer and every other program that uses the port. Leave a single board connected.
-3. Install esptool 5, go to `video/firmware/image` and check the files.
+3. Go to `video/firmware/image`, install esptool 5 and check the files. It needs Python 3.10 or newer. Stay in this terminal for the next steps. The commands are for macOS and Linux.
 
 ```sh
+python3 -m venv "$HOME/esptool-env"
+. "$HOME/esptool-env/bin/activate"
 python3 -m pip install "esptool>=5"
 shasum -a 256 -c SHA256SUMS
 ```
 
-4. Put the board into its loader: unplug USB, hold **BOOT**, plug USB in and release **BOOT**. Set `PORT` to its port, for example `/dev/cu.usbmodem101` on a Mac or `/dev/ttyACM0` on Linux.
+4. Put the board into its loader: unplug USB, hold **BOOT**, plug USB in and release **BOOT**. Set `PORT` to its port, for example `export PORT=/dev/cu.usbmodem101` on a Mac or `export PORT=/dev/ttyACM0` on Linux. If Linux refuses the port, run `sudo usermod -aG dialout "$USER"` once and sign in again.
 5. Back up the whole flash. Keep the copy private, it can contain passwords.
 
 ```sh
@@ -192,14 +194,16 @@ La imagen de [`image/`](image) se compila con el código de esta carpeta, versi�
 
 1. **Poné la antena antes de dar corriente a la placa.**
 2. Cerrá el visor y cualquier otro programa que use el puerto. Dejá conectada una sola placa.
-3. Instalá esptool 5, entrá en `video/firmware/image` y comprobá los archivos.
+3. Entrá en `video/firmware/image`, instalá esptool 5 y comprobá los archivos. Necesita Python 3.10 o posterior. Seguí en esta terminal en los pasos siguientes. Los comandos son para macOS y Linux.
 
 ```sh
+python3 -m venv "$HOME/esptool-env"
+. "$HOME/esptool-env/bin/activate"
 python3 -m pip install "esptool>=5"
 shasum -a 256 -c SHA256SUMS
 ```
 
-4. Poné la placa en modo de carga: desconectá el USB, mantené apretado **BOOT**, conectá el USB y soltá **BOOT**. Asigná `PORT` a su puerto, por ejemplo `/dev/cu.usbmodem101` en Mac o `/dev/ttyACM0` en Linux.
+4. Poné la placa en modo de carga: desconectá el USB, mantené apretado **BOOT**, conectá el USB y soltá **BOOT**. Asigná `PORT` a su puerto, por ejemplo `export PORT=/dev/cu.usbmodem101` en Mac o `export PORT=/dev/ttyACM0` en Linux. Si Linux no deja usar el puerto, ejecutá una vez `sudo usermod -aG dialout "$USER"` y volvé a iniciar sesión.
 5. Guardá una copia de toda la flash. Tenela en un lugar privado, porque puede contener claves.
 
 ```sh

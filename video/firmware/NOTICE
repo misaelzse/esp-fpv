@@ -13,8 +13,14 @@ This folder and the image in image/ are under the GPL-3.0-only, see LICENSE.
   c435eda3d12a765e2ce785acdc9ee0de5af9a1b6 (MIT, text below): src/usb_video.c, src/vidcap.c, src/vidcap.h, src/vstream.c,
   src/vstream.h, the packet format for brightness and the keys V and B. All five files were changed, December 2026.
 - The other files in src/ and those in tests/ were written for this project.
-- The image also holds parts of ESP-IDF by Espressif Systems and the libraries that come with it:
-  https://docs.espressif.com/projects/esp-idf/en/latest/esp32c5/COPYRIGHT.html
+- The image also holds parts of these projects. Their license texts are in image/licenses/:
+  ESP-IDF by Espressif Systems, commit 25fe69f9, with the radio libraries that Espressif supplies compiled, and Mbed TLS
+  with TF-PSA-Crypto by the Mbed TLS contributors: Apache-2.0, apache-2.0.txt.
+  FreeRTOS kernel by Amazon.com, Inc.: MIT, freertos.txt.
+  wpa_supplicant by Jouni Malinen and contributors: BSD-3-Clause, wpa_supplicant.txt.
+  TLSF memory allocator by Matthew Conte: BSD-3-Clause, tlsf.txt.
+  picolibc by Keith Packard, The Newlib Project and others: picolibc.txt.
+  Runtime libraries of GCC by the Free Software Foundation: GPL-3.0-or-later with gcc-runtime-exception.txt.
 
 c5vrx-groundstation:
 

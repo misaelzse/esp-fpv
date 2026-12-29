@@ -15,7 +15,7 @@ esp-fpv for Android: the analog video and the ExpressLRS radio of the boards, co
 
 | Board | Function in the app | State | Verified with |
 | --- | --- | --- | --- |
-| [ESP32-C5](../video/firmware/README.md) | Analog 5.8 GHz video in grayscale | [Preview](usb-radio.md#status) | Simulated board |
+| [ESP32-C5](../video/firmware/README.md) | Analog 5.8 GHz video, in color when the board sends it | [Preview](usb-radio.md#status) | Simulated board |
 | [ESP32-C6](../radio/c6/README.md) | Sticks and switches of a remote control and telemetry of the drone | Preview | Simulated board |
 | [ESP32-C3 or ESP8266](control.md) | Bench control with two sticks on the screen | Preview | Simulated board and drone |
 
@@ -88,7 +88,7 @@ The script runs the unit tests and Android Lint, builds the app, checks its sign
 
 | Placa | Función en la app | Estado | Verificado con |
 | --- | --- | --- | --- |
-| [ESP32-C5](../video/firmware/README.md#español) | Video analógico de 5,8 GHz en escala de grises | [Vista previa](usb-radio.md#estado) | Placa simulada |
+| [ESP32-C5](../video/firmware/README.md#español) | Video analógico de 5,8 GHz, en color cuando la placa lo manda | [Vista previa](usb-radio.md#estado) | Placa simulada |
 | [ESP32-C6](../radio/c6/README.md#español) | Sticks y llaves de un control remoto y telemetría del dron | Vista previa | Placa simulada |
 | [ESP32-C3 o ESP8266](control.md#español) | Mando de banco con dos sticks en la pantalla | Vista previa | Placa y dron simulados |
 

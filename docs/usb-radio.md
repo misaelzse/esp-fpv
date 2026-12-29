@@ -47,8 +47,8 @@ Each function has its own board. Video comes from an ESP32-C5. Several boards ca
 
 ### Firmware
 
-1. Install esptool 5 with `python3 -m pip install "esptool>=5"`. Connect one board with a USB data cable and close every program that uses its port.
-2. [Build](#build-and-test) the image. The `esp-fpv-radio.zip` package made by `tools/package.py` holds the same files under `firmware/`. Check them with `shasum -a 256 -c SHA256SUMS`.
+1. [Install esptool 5](../video/firmware/README.md#write-it-to-the-board) and stay in that terminal. Connect one board with a USB data cable and close every program that uses its port.
+2. [Build](#build-and-test) the image. The repository holds no ready image for these three boards. The `esp-fpv-radio.zip` package made by `tools/package.py` holds the same files under `firmware/`. Check them with `shasum -a 256 -c SHA256SUMS`.
 3. Set `PORT` to the port of the board. Check the chip and the flash size, then back up the whole flash. Keep the copy private: it contains the link profile.
 
 ```sh
@@ -152,9 +152,10 @@ The other commands are in [Bench control](control.md#commands) and [ESP32-C6 mon
 | ESP32-C6 | ESP-IDF 6.2, ESP-SDR | `./radio/c6/build.sh` | `radio/c6/build/` |
 | ESP8266 | Arduino CLI, core `esp8266:esp8266@3.1.2` | `./radio/esp8266/build.sh` | `radio/esp8266/build/` |
 
-[ESP-SDR](https://github.com/ESPARGOS/esp-sdr) is a Git checkout that contains the revision in [upstream-commit.txt](../radio/firmware/upstream-commit.txt). The scripts never open a port.
+[ESP-SDR](https://github.com/ESPARGOS/esp-sdr) is a Git checkout that contains the revision in [upstream-commit.txt](../radio/firmware/upstream-commit.txt). The scripts never open a port. The images were built with ESP-IDF at commit `25fe69f9`.
 
 ```sh
+git clone --recursive https://github.com/ESPARGOS/esp-sdr "$HOME/esp/esp-sdr"
 . "$HOME/esp/esp-idf/export.sh"
 export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/firmware/build.sh
@@ -206,8 +207,8 @@ Cada función tiene su placa. El video llega por una ESP32-C5. Varias placas pue
 
 ### Grabar el firmware
 
-1. Instalá esptool 5 con `python3 -m pip install "esptool>=5"`. Conectá una sola placa con un cable USB de datos y cerrá todos los programas que usen su puerto.
-2. [Compilá](#compilar-y-probar) la imagen. El paquete `esp-fpv-radio.zip` que arma `tools/package.py` trae los mismos archivos en `firmware/`. Comprobalos con `shasum -a 256 -c SHA256SUMS`.
+1. [Instalá esptool 5](../video/firmware/README.md#grabarlo-en-la-placa) y seguí en esa terminal. Conectá una sola placa con un cable USB de datos y cerrá todos los programas que usen su puerto.
+2. [Compilá](#compilar-y-probar) la imagen. El repositorio no trae una imagen lista para estas tres placas. El paquete `esp-fpv-radio.zip` que arma `tools/package.py` trae los mismos archivos en `firmware/`. Comprobalos con `shasum -a 256 -c SHA256SUMS`.
 3. Asigná `PORT` al puerto de la placa. Comprobá el chip y el tamaño de la flash, y después guardá una copia de toda la flash. Tenela en un lugar privado: contiene el perfil de enlace.
 
 ```sh
@@ -311,9 +312,10 @@ Los demás comandos están en [Mando de banco](control.md#comandos) y [Monitor E
 | ESP32-C6 | ESP-IDF 6.2, ESP-SDR | `./radio/c6/build.sh` | `radio/c6/build/` |
 | ESP8266 | Arduino CLI, core `esp8266:esp8266@3.1.2` | `./radio/esp8266/build.sh` | `radio/esp8266/build/` |
 
-[ESP-SDR](https://github.com/ESPARGOS/esp-sdr) es una copia Git que contiene la revisión de [upstream-commit.txt](../radio/firmware/upstream-commit.txt). Los scripts nunca abren un puerto.
+[ESP-SDR](https://github.com/ESPARGOS/esp-sdr) es una copia Git que contiene la revisión de [upstream-commit.txt](../radio/firmware/upstream-commit.txt). Los scripts nunca abren un puerto. Las imágenes se compilaron con ESP-IDF en el commit `25fe69f9`.
 
 ```sh
+git clone --recursive https://github.com/ESPARGOS/esp-sdr "$HOME/esp/esp-sdr"
 . "$HOME/esp/esp-idf/export.sh"
 export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/firmware/build.sh
