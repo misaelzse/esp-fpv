@@ -35,7 +35,7 @@ typedef struct {
     unsigned head, tail;
 } elrs_rx_t;
 typedef enum { GAIN_AUTO, GAIN_MANUAL } burst_gain_mode_t;
-enum { BURST_SERIAL_USB = 1 };
+enum { BURST_SERIAL_UART, BURST_SERIAL_USB };
 #define PAIR_BUTTON         9
 #define MALLOC_CAP_INTERNAL 0
 #define MALLOC_CAP_8BIT     0
@@ -107,9 +107,10 @@ static unsigned hop_record(uint32_t when, long_result_t *r) {
     return RECORDING;
 }
 
-/* Button, watchdog and USB. The scenario decides what the host sends and when the cable is pulled. */
-static bool button_pressed, cable_pulled;
-static bool (*host_sends)(char *line, size_t size);
+/* Button, watchdog and USB. A pulled cable looks like a host that sends nothing. */
+static bool button_pressed;
+static int serial_port = BURST_SERIAL_USB; /* where the last line came from */
+static int (*host_sends)(char *line, size_t size); /* 1 with a line, 0 without one, -1 for one that is too long */
 static char output[1 << 17];
 static size_t output_size;
 
@@ -138,7 +139,5 @@ static void rx_send(elrs_rx_t *rx, const char *text) {
     reply(text);
 }
 static void rx_pump(elrs_rx_t *rx) { (void)rx; }
-static int burst_serial_port(void) { return cable_pulled ? 0 : BURST_SERIAL_USB; }
-static int burst_serial_poll_line(char *line, size_t size) {
-    return cable_pulled ? -1 : host_sends(line, size);
-}
+static int burst_serial_port(void) { return serial_port; }
+static int burst_serial_poll_line(char *line, size_t size) { return host_sends(line, size); }

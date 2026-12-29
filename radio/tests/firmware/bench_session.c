@@ -9,6 +9,9 @@
 #define LONGEST      4000   /* packets in a session */
 #define NEVER        INT64_MAX
 #define WEAKEST      127    /* quarters of a dB */
+#define SILENCE_US   280000 /* of the host, until the session ends */
+#define LOST_US      350000 /* from the last answer of the drone */
+#define DISARM_US    240000
 
 /* What happens in a session. Times count from the moment that the host opens it. */
 static struct {
@@ -16,9 +19,10 @@ static struct {
     bench_controls_t controls;
     int64_t controls_from_us, arm_from_us, drift_from_us;
     int64_t end_us;
-    enum { STOP_LINE, SILENT_HOST, BUTTON, PULLED_CABLE, HIGH_THROTTLE } end;
+    enum { STOP_LINE, SILENT_HOST, BUTTON, LONG_LINE, OTHER_PORT, BAD_LINE, LOST_DRONE, FAILSAFE, ENDS } end;
+    const char *bad_line; /* what follows the number */
 } script;
-static int64_t opened_us, host_next_us, last_line_us, ended_us;
+static int64_t opened_us, host_next_us, last_line_us, last_answer_us, ended_us;
 static unsigned host_lines;
 
 static struct {
@@ -29,26 +33,25 @@ static struct {
 static unsigned sent;
 static bool drone_armed;
 
-/* Returns whether the host has a line for the board. */
-static bool host(char *line, size_t size) {
+static int host(char *line, size_t size) {
     const int64_t at_us = now_us() - opened_us;
     const bool over = at_us >= script.end_us;
     if (at_us >= script.drift_from_us) drift = 3;
     if (over && !ended_us && script.end == BUTTON) button_pressed = true, ended_us = now_us();
-    if (over && !ended_us && script.end == PULLED_CABLE) cable_pulled = true, ended_us = now_us();
-    if (now_us() < host_next_us || (over && script.end == SILENT_HOST)) return false;
+    if (now_us() < host_next_us || (over && script.end == SILENT_HOST)) return 0;
     host_next_us += HOST_STEP_US;
-    if (over && !ended_us) ended_us = now_us();
-    if (over && script.end == STOP_LINE) {
-        snprintf(line, size, "STOP");
-        return true;
+    host_lines++;
+    if (over && script.end != LOST_DRONE && script.end != FAILSAFE) {
+        if (!ended_us) ended_us = now_us();
+        if (script.end == LONG_LINE) return -1;
+        if (script.end == OTHER_PORT) serial_port = BURST_SERIAL_UART;
+        if (script.end == STOP_LINE) return snprintf(line, size, "STOP") > 0;
+        if (script.end == BAD_LINE) return snprintf(line, size, "B2 %05u%s", host_lines, script.bad_line) > 0;
     }
     const bench_controls_t c = at_us >= script.controls_from_us ? script.controls : bench_idle;
-    const unsigned throttle = over && script.end == HIGH_THROTTLE ? 1194 : c.throttle;
-    snprintf(line, size, "B2 %05u %u %u %u %u %u %u", ++host_lines, c.roll, c.pitch, c.yaw, throttle, c.horizon,
-             at_us >= script.arm_from_us);
     last_line_us = now_us();
-    return true;
+    return snprintf(line, size, "B2 %05u %u %u %u %u %u %u", host_lines, c.roll, c.pitch, c.yaw, c.throttle, c.horizon,
+                    at_us >= script.arm_from_us) > 0;
 }
 
 /* Decode the packet that has just ended, if there is one. */
@@ -72,19 +75,25 @@ static void begin_packet(void) {
 /* The drone answers with its link, its mode in two pieces, and its battery in three. */
 static void answer(double *re, double *im, double begin_us) {
     static unsigned turn;
-    if (!script.drone) return;
+    static bool failsafe;
+    const bool over = now_us() - opened_us >= script.end_us;
+    if (!script.drone || (over && script.end == LOST_DRONE)) return;
+    last_answer_us = now_us();
     read_packet();
     uint8_t data[LORA_BYTES] = {3, 1, 52, 128, 93, 4};
     uint8_t mode[10] = {0xea, 8, 0x21, 'A', 'N', 'G', 'L', '*'}, battery[15] = {0xea, 10, 8, 0, 38, 0, 17, 0, 0, 119, 80};
-    if (drone_armed) mode[1] = 7, mode[7] = 0, mode[8] = bench_crc8(mode + 2, 6);
+    const unsigned piece = turn++ % 6;
+    if (piece <= 1) failsafe = over && script.end == FAILSAFE; /* both pieces of a mode say the same */
+    if (failsafe) memcpy(mode + 3, "!FS!", 4);
+    if (failsafe || drone_armed) mode[1] = 7, mode[7] = 0, mode[8] = bench_crc8(mode + 2, 6);
     else mode[9] = bench_crc8(mode + 2, 7);
     battery[11] = bench_crc8(battery + 2, 9);
-    const unsigned piece = turn++ % 6;
     if (piece) {
         const bool is_mode = piece < 3;
         const unsigned at = is_mode ? piece - 1 : piece - 3, last = is_mode ? 1 : 2;
         data[1] = (uint8_t)(2 | (at == last ? 0 : at + 1) << 2);
         memcpy(data + 2, (is_mode ? mode : battery) + 5 * at, 5);
+        if (failsafe && is_mode && at == last && !ended_us) ended_us = now_us() + RECORD_US + DECODE_US;
     }
     finish_packet(data, 0);
     const double due_us = (double)packets[0].start_us + SLOT_US * round((begin_us - (double)packets[0].start_us) / SLOT_US);
@@ -122,7 +131,8 @@ static void check_packets(void) {
 static void run_session(void) {
     sent = tones = host_lines = drift = searches = 0;
     output_size = 0;
-    button_pressed = cable_pulled = drone_armed = false;
+    button_pressed = drone_armed = false;
+    serial_port = BURST_SERIAL_USB;
     ended_us = 0;
     last_line_us = opened_us = now_us();
     host_next_us = opened_us + PREPARE_US + TUNING_CHANNELS * TUNE_US + 20000;
@@ -131,6 +141,8 @@ static void run_session(void) {
     packet_begins = begin_packet;
     const char *error = bench_run(link_uid);
     read_packet();
+    if (script.end == SILENT_HOST) ended_us = last_line_us + SILENCE_US;
+    if (script.end == LOST_DRONE) ended_us = last_answer_us + LOST_US;
     assert(script.drift_from_us != NEVER || searches == TUNING_CHANNELS);
     assert(!error && !path_open && !watchdog_on && rx_ready && gain_mode == GAIN_AUTO);
     unsigned counted = 0;
@@ -149,17 +161,43 @@ static void open_session(int64_t end_us, int end) {
     script.end = end;
 }
 
-static void silent_without_controls(void) {
-    open_session(0, SILENT_HOST);
+static const char *const bad_lines[] = {
+    "",
+    " 1500 1500 1500 1000 0",
+    " 1500 1500 1500 1000 0 0 ",
+    " 1500 1500 1500 1000 0 2",
+    " 1500 1500 1500 1194 0 0",
+    " 1500 1500 1500 0999 0 0",
+    " 1299 1500 1500 1000 0 0",
+    " 1500 1701 1500 1000 0 0",
+    " 1500 1500 1500 1001 0 1",
+    " 1500 1500 1500 1000 1 1",
+};
+#define BAD_LINES (sizeof(bad_lines) / sizeof(*bad_lines))
+
+static void silent_without_a_good_first_line(void) {
+    for (int end = STOP_LINE; end < LOST_DRONE; end++) {
+        for (unsigned i = 0; i < (end == BAD_LINE ? BAD_LINES : 1); i++) {
+            open_session(0, end);
+            script.bad_line = bad_lines[i];
+            run_session();
+            assert(!sent && strstr(output, "BEND 0 0 0 0 0\n"));
+        }
+    }
+    open_session(NEVER, STOP_LINE);
+    script.arm_from_us = 0;
     run_session();
-    assert(!sent && strstr(output, "BEND 0 0 0 0 0\n"));
+    assert(!sent);
 }
 static void every_end_is_silence(void) {
-    for (int end = STOP_LINE; end <= HIGH_THROTTLE; end++) {
-        open_session(1200000, end);
-        run_session();
-        if (end == SILENT_HOST) ended_us = last_line_us + 280000;
-        assert(sent > 200 && still_sending_us() <= SLOT_US);
+    for (int end = STOP_LINE; end < ENDS; end++) {
+        for (unsigned i = 0; i < (end == BAD_LINE ? BAD_LINES : 1); i++) {
+            open_session(1200000, end);
+            script.drone = end >= LOST_DRONE;
+            script.bad_line = bad_lines[i];
+            run_session();
+            assert(sent > 200 && ended_us && still_sending_us() <= SLOT_US);
+        }
     }
 }
 static void controls_reach_the_drone(void) {
@@ -178,19 +216,22 @@ static void controls_reach_the_drone(void) {
     assert(moved > 300 && still_sending_us() <= SLOT_US);
     assert(strstr(output, "BF ANGL*\n") && strstr(output, "BB 38 17 119 80\n") && strstr(output, " 52 0 93 4 1\n"));
 }
-static void a_stop_disarms_first(void) {
-    open_session(4000000, STOP_LINE);
-    script.drone = true;
-    script.arm_from_us = 2000000;
-    run_session();
-    int64_t first_us = 0, last_us = 0;
-    for (unsigned k = 0; k < sent; k++) {
-        if (!aux1_high(k)) continue;
-        if (!first_us) first_us = packets[k].start_us;
-        last_us = packets[k].start_us;
+static void every_end_disarms_first(void) {
+    for (int end = STOP_LINE; end < ENDS; end++) {
+        open_session(3500000, end);
+        script.drone = true;
+        script.arm_from_us = 2000000;
+        script.bad_line = bad_lines[0];
+        run_session();
+        int64_t first_us = 0, last_us = 0;
+        for (unsigned k = 0; k < sent; k++) {
+            if (!aux1_high(k)) continue;
+            if (!first_us) first_us = packets[k].start_us;
+            last_us = packets[k].start_us;
+        }
+        assert(first_us - opened_us >= 2700000 && last_us <= ended_us + SLOT_US);
+        assert(packets[sent - 1].start_us - last_us > 200000 && still_sending_us() <= DISARM_US + 2 * SLOT_US);
     }
-    assert(first_us - opened_us >= 2700000 && last_us <= ended_us + SLOT_US);
-    assert(still_sending_us() > 200000 && still_sending_us() <= 240000 + 2 * SLOT_US);
 }
 static void arming_has_a_limit(void) {
     open_session(7000000, STOP_LINE);
@@ -216,12 +257,12 @@ static void a_channel_that_drifted_is_tuned_again(void) {
 int main(void) {
     for (unsigned parity = 0; parity < 2; parity++) {
         link_uid[3] ^= 1;
-        silent_without_controls();
+        silent_without_a_good_first_line();
         every_end_is_silence();
         controls_reach_the_drone();
-        a_stop_disarms_first();
+        every_end_disarms_first();
         arming_has_a_limit();
         a_channel_that_drifted_is_tuned_again();
     }
-    printf("OK sessions: silent without controls and after every end, for both directions of the chirps\n");
+    printf("OK sessions: silent without a good first line and after every end, for both directions of the chirps\n");
 }
