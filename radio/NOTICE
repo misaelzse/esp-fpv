@@ -1,0 +1,51 @@
+radio, the radio part of esp-fpv, GPL-3.0-or-later (see LICENSE). Where its parts come from:
+
+ESP32-C3 control (firmware, tests/firmware) and ESP32-C6 monitor (c6)
+
+- firmware/esp-sdr.patch, firmware/src/long_capture.h, hop_capture.h and c6/main/c6_capture.h build on ESP-SDR,
+  https://github.com/ESPARGOS/esp-sdr (GPL-3.0).
+- The receiver and the transmitter in firmware/src, and tests/firmware/transmitter.h, come from
+  https://github.com/misaelzse/c3-elrs-rx (GPL-3.0). It began with the ESP32-C3 port and the first receiver of
+  ChiplessLRS, https://github.com/HoarderSam/ChiplessLRS (GPL-3.0).
+- The way firmware/src/lora_send.h sends, by writing the frequency of the radio's tone generator from the core, follows
+  lora_tx.h of ChiplessLRS and https://github.com/whstudio123/esp32-iq-tx (GPL-3.0-or-later).
+- Packets, hop sequence and checksum follow ExpressLRS 3.x, https://github.com/ExpressLRS/ExpressLRS (GPL-3.0).
+
+Compiled images
+
+- The builds add ESP-IDF, https://github.com/espressif/esp-idf (Apache-2.0, with radio libraries and components under the
+  licenses that it lists), and esp-dsp, https://github.com/espressif/esp-dsp (Apache-2.0), to the images of the ESP32-C3 and
+  ESP32-C6, and the Arduino core, https://github.com/esp8266/Arduino (LGPL-2.1-or-later, with the SDK of Espressif under the
+  ESPRESSIF MIT License), to the one of the ESP8266.
+
+ESP8266 control (esp8266)
+
+- lora8266.h, lora_tables.h, sampler.h, tx_radio.h and tx_chirps.h come from or are adapted from firmware-esp8266 of
+  https://github.com/villimikko/esp32-s3-elrs-receiver, commit f4dd4d6 (GPL-3.0-or-later). The changes to the first three:
+  esp8266/NOTICE.receiver. The last two are adapted from its reply.h and send the packets of a control instead of telemetry
+  replies. The notices of that project: esp8266/NOTICE.villimikko.
+- The build adds bench_protocol.h, bench_telemetry.h, elrs_link, elrs_packet and lora_modulator of firmware/src.
+- The radio registers, tuning and gain calls come from https://github.com/kaboom748/ESP-AnalogRadio (GPL-3.0) and
+  https://github.com/SP8ESA/ESP8266_2.4GHz_SSB_TRX, which has this license:
+
+MIT License
+
+Copyright (c) 2026 SP8ESA
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

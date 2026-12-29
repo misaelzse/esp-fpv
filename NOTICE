@@ -30,6 +30,11 @@ ESP-SDR by ESPARGOS, GPL-3.0-or-later
   https://github.com/ESPARGOS/esp-sdr
   Radio samples on the ESP32-C3 and ESP32-C6: radio/firmware/esp-sdr.patch, radio/c6/main/c6_capture.h.
 
+ChiplessLRS by HoarderSam, GPL-3.0, and esp32-iq-tx by whstudio123, GPL-3.0-or-later
+  https://github.com/HoarderSam/ChiplessLRS
+  https://github.com/whstudio123/esp32-iq-tx
+  First port to the ESP32-C3 and the way that radio/firmware/src/lora_send.h sends. Details: radio/NOTICE
+
 ExpressLRS by the ExpressLRS contributors, GPL-3.0
   https://github.com/ExpressLRS/ExpressLRS
   Packet layout, hop sequence and checksum of the radio link in radio.
@@ -69,11 +74,6 @@ Files that are not under the GPL
 
 web/radio/literadio-3.jpg, android/app/src/main/res/drawable-nodpi/literadio_3.jpg
   Product photo of the LiteRadio 3, rights of BETAFPV: https://betafpv.com/products/literadio-3-radio-transmitter
-
-radio/firmware/src/lora_playback.h
-  Follows ESP32-DATV, https://github.com/SP8ESA/ESP32-DATV, PolyForm Noncommercial 1.0.0:
-  https://polyformproject.org/licenses/noncommercial/1.0.0
-  Required Notice: Copyright (c) 2026 SP8ESA (https://github.com/SP8ESA)
 
 
 Names
