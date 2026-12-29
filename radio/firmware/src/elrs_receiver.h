@@ -72,7 +72,8 @@
 typedef struct {
     bool pairing;     /* asked for */
     bool pairing_active; /* under way: a new press is ignored, not restarted */
-    bool mirror, automatic, counter_known, hybrid, monitor, controls_only;
+    bool mirror, automatic, counter_known, hybrid;
+    bool controls_only; /* report the sticks, without outputs or pairing */
     uint8_t uid[4], sequence[ELRS_HOPS], counter, index;
     int32_t pace; /* what the transmitter's crystal adds to RX_PACKET_TIME */
     unsigned denominator, tried, received, failed, locks, longest_us, quality;
@@ -114,13 +115,16 @@ static void rx_watchdog(elrs_rx_t *rx, bool on) {
         wdt_hal_disable(&rx->watchdog);
     wdt_hal_write_protect_enable(&rx->watchdog);
 }
-/* Also tells whether to go on: not when the run is over, nor when pairing is asked for. */
-static bool rx_active(elrs_rx_t *rx) {
+static void rx_feed(elrs_rx_t *rx) {
     wdt_hal_write_protect_disable(&rx->watchdog);
     wdt_hal_feed(&rx->watchdog);
     wdt_hal_write_protect_enable(&rx->watchdog);
+}
+/* Also tells whether to go on: not when the run is over, nor when pairing is asked for. */
+static bool rx_active(elrs_rx_t *rx) {
+    rx_feed(rx);
     rx_pump(rx);
-    if (!rx->monitor && !rx->pairing_active && pair_button_pressed()) rx->pairing = true;
+    if (!rx->controls_only && !rx->pairing_active && pair_button_pressed()) rx->pairing = true;
     pair_led_tick(rx->pairing_active);
     if (rx->pairing || esp_timer_get_time() >= rx->end_us) return false;
     if (rx->automatic) return !burst_serial_waiting();
@@ -207,7 +211,7 @@ static void rx_output(elrs_rx_t *rx, const uint8_t *d) {
     memcpy(rx->channels, now, (rx->counter_known ? ELRS_CHANNELS : 5) * sizeof(now[0]));
     const unsigned turn = rx->hybrid ? d[6] >> 3 & 7u : rx_turn(rx->counter);
     if (rx->counter_known && turn < RX_SWITCHES) rx->switch_heard_us[turn] = esp_timer_get_time();
-    if (!rx->monitor && rx_all_heard(rx)) {
+    if (!rx->controls_only && rx_all_heard(rx)) {
         servo_packet(rx->channels);
         crsf_packet(rx->channels, rx->quality * 100 / (RX_QUALITY_STEP * 255));
     }
@@ -268,20 +272,17 @@ static bool rx_follow(elrs_rx_t *rx) {
 #include "elrs_pair.h"
 
 /* Zero seconds is an automatic run. Without a UID it begins by pairing. Returns an error reply, or NULL. */
-typedef enum { RX_STANDARD, RX_FIXTURE, RX_CONTROLS } rx_mode_t;
-static const char *rx_run_mode(const uint8_t *uid, unsigned seconds, rx_mode_t mode) {
-    const bool monitor = mode != RX_STANDARD;
+static const char *rx_run_mode(const uint8_t *uid, unsigned seconds, bool controls_only) {
     elrs_rx_t *rx = &elrs_rx;
-    if (monitor && (!seconds || !uid)) return "ERR args\n";
-    if (!monitor) {
+    if (controls_only && (!seconds || !uid)) return "ERR args\n";
+    if (!controls_only) {
         if (!servo_begin()) return "ERR servo\n";
         crsf_begin();
     }
     pair_button_begin();
     pair_led_begin();
     memset(rx, 0, sizeof(*rx));
-    rx->monitor = monitor;
-    rx->controls_only = mode == RX_CONTROLS;
+    rx->controls_only = controls_only;
     if (uid) rx_set_uid(rx, uid);
     rx->pairing = !uid;
     rx->automatic = !seconds;
@@ -315,17 +316,13 @@ static const char *rx_run_mode(const uint8_t *uid, unsigned seconds, rx_mode_t m
         rx->locks++;
         if (!rx_follow(rx) && !rx->pairing) break;
     }
-    if (!monitor) servo_end();
+    if (!controls_only) servo_end();
     rx_watchdog(rx, false);
     heap_caps_free(rx->sweep);
     if (!rx->automatic) {
         const int64_t deadline = esp_timer_get_time() + 500000;
         while (rx->head != rx->tail && esp_timer_get_time() < deadline) rx_pump(rx);
         char line[96];
-        if (mode == RX_FIXTURE) {
-            snprintf(line, sizeof(line), "HOPSEARCH %u %u %u\n", rx->preambles, rx->candidates, rx->places);
-            reply(line);
-        }
         snprintf(line, sizeof(line), "RXEND %u %u %u %u %u\n", rx->tried, rx->received, rx->failed, rx->locks,
                  rx->longest_us);
         reply(line);
@@ -339,7 +336,7 @@ static const char *rx_run_mode(const uint8_t *uid, unsigned seconds, rx_mode_t m
 }
 
 static const char *rx_run(const uint8_t *uid, unsigned seconds) {
-    return rx_run_mode(uid, seconds, RX_STANDARD);
+    return rx_run_mode(uid, seconds, false);
 }
 
 static bool elrs_receiver_command(const char *line) {

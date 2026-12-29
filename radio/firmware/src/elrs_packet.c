@@ -7,6 +7,7 @@
 #define TYPE_STICKS    0
 #define TYPE_SYNC      2
 #define RATE_250HZ     6
+#define RATIO_1_IN_16  4 /* 1 / (1 << (8 - 4)) */
 #define HOP_PACKETS    4
 
 /* Writes the checksum into the first and last bytes. Stick packets are keyed with their place in the hop,
@@ -23,68 +24,31 @@ static void sign(const uint8_t uid[4], unsigned slot, uint8_t data[LORA_BYTES]) 
     data[LORA_BYTES - 1] = (uint8_t)crc;
 }
 
-void elrs_sync_packet(const uint8_t uid[4], uint8_t index, uint8_t counter, uint8_t data[LORA_BYTES]) {
+void elrs_bench_sync(const uint8_t uid[4], uint8_t index, uint8_t counter, uint8_t data[LORA_BYTES]) {
     memset(data, 0, LORA_BYTES);
     data[0] = TYPE_SYNC;
     data[1] = index;
     data[2] = counter;
-    data[3] = RATE_250HZ << 4; /* telemetry off, Wide switches */
+    data[3] = RATE_250HZ << 4 | RATIO_1_IN_16 << 1; /* Wide switches */
     memcpy(data + 4, uid + 1, 3);
-    sign(uid, 0, data);
-}
-
-void elrs_stick_packet(const uint8_t uid[4], uint8_t counter, const uint16_t sticks[4], bool aux1,
-                       uint8_t data[LORA_BYTES]) {
-    memset(data, 0, LORA_BYTES);
-    data[0] = TYPE_STICKS;
-    uint64_t bits = 0;
-    for (unsigned i = 0; i < 4; i++) bits |= (uint64_t)(sticks[i] & 1023) << 10 * i;
-    for (unsigned i = 0; i < 5; i++) data[1 + i] = (uint8_t)(bits >> 8 * i);
-    data[6] = aux1 ? 0x80 : 0;
-    sign(uid, counter % HOP_PACKETS + 1, data);
-}
-
-/* Six precomputed packets suffice. Wide sends AUX2 twice per 16 slots,
- * once in slot 0 and once in slot 15. All other switch positions stay low. */
-int elrs_demo_index(unsigned slot) {
-    const unsigned sec = slot / 250u;
-    if (!(sec == 2 || sec == 3 || sec == 6 || sec == 7 || sec == 9 || sec == 10)) return -1;
-    if (slot % 16 == 0) return 4;
-    if (slot % 16 == 15) return 5;
-    return slot % 4;
-}
-
-void elrs_demo_packet(const uint8_t uid[4], unsigned index, uint8_t data[LORA_BYTES]) {
-    static const uint8_t counters[] = {8, 1, 2, 3, 0, 15};
-    const uint16_t sticks[4] = {512, 512, 205, 512};
-    const uint8_t counter = counters[index];
-    elrs_stick_packet(uid, counter, sticks, false, data);
-    if (index < 4) return;
-    data[0] = TYPE_STICKS;
-    data[6] = 64; /* middle of 0..127. The high bit (ARM) stays clear. */
-    sign(uid, counter % HOP_PACKETS + 1, data);
-}
-
-void elrs_bench_sync(const uint8_t uid[4], uint8_t index, uint8_t counter, uint8_t data[LORA_BYTES]) {
-    elrs_sync_packet(uid, index, counter, data);
-    data[0] = TYPE_SYNC;
-    data[3] |= 4u << 1; /* 1 / (1 << (8 - 4)) */
     sign(uid, 0, data);
 }
 
 void elrs_bench_sticks(const uint8_t uid[4], uint8_t counter, const uint16_t sticks[4], bool request_arm,
                        bool horizon, bool ack, uint8_t data[LORA_BYTES]) {
-    const unsigned index = ((counter & 7u) + ((counter >> 3) & 1u)) % 8u;
+    const unsigned turn = ((counter & 7u) + ((counter >> 3) & 1u)) % 8u; /* which switch follows AUX1 */
     /* Last line of defence. No combination of caller arguments can request
      * ARM with nonzero throttle, a displaced stick, or a mode change. */
     request_arm = request_arm && !horizon && sticks[2] == 0 && sticks[0] == 512 &&
                   sticks[1] == 512 && sticks[3] == 512;
-    elrs_stick_packet(uid, counter, sticks, request_arm, data);
-    if ((index == 0 && horizon) || (index == 7 && ack)) {
-        data[0] = TYPE_STICKS;
-        data[6] |= 64;
-        sign(uid, counter % 4 + 1, data);
-    }
+    memset(data, 0, LORA_BYTES);
+    data[0] = TYPE_STICKS;
+    uint64_t bits = 0;
+    for (unsigned i = 0; i < 4; i++) bits |= (uint64_t)(sticks[i] & 1023) << 10 * i;
+    for (unsigned i = 0; i < 5; i++) data[1 + i] = (uint8_t)(bits >> 8 * i);
+    data[6] = request_arm ? 0x80 : 0;
+    if ((turn == 0 && horizon) || (turn == 7 && ack)) data[6] |= 64;
+    sign(uid, counter % HOP_PACKETS + 1, data);
 }
 
 static void bench_read(const uint8_t uid[4], bool final, uint8_t seq, bool status, uint8_t data[LORA_BYTES]) {

@@ -1,5 +1,4 @@
-/* Turns a 250 Hz ExpressLRS packet (LoRa SF6, 812.5 kHz) into the baseband samples that the radio's
- * transmit converter takes. Portable C. */
+/* Turns a 250 Hz ExpressLRS packet (LoRa SF6, 812.5 kHz) into what a tone generator has to follow. Portable C. */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -7,13 +6,11 @@
 
 #define LORA_TX_RATE    4000000 /* samples per second */
 #define LORA_TX_SAMPLES 13312   /* 42.25 symbols */
-#define LORA_TX_DATA    6381    /* ceil(20.25 symbols): first sample dependent on the packet */
-#define LORA_TX_US      3328    /* one complete frame, without the gap between frames */
-#define LORA_PHASE_BITS 10
-#define LORA_PHASES (1u << LORA_PHASE_BITS)
+#define LORA_TX_US      3328    /* one complete packet, without the gap between packets */
+#define LORA_TX_SYMBOLS 22      /* with data */
 
-/* A chirp is a linear frequency ramp, split once if it wraps inside the symbol.
- * The DAC loop adds delta to step and step to phase. All three wrap at 2^32. */
+/* A chirp is a linear frequency ramp, split once if it wraps inside the symbol. For each sample, step is added
+ * to the phase and then delta to step. All three wrap at 2^32. */
 typedef struct {
     uint32_t step, delta, end; /* exclusive end, in samples from the start of the packet */
 } lora_ramp_t;
@@ -22,17 +19,8 @@ typedef struct {
     unsigned count;
 } lora_plan_t;
 
-/* Shared 22 data symbols for the ESP8266 tone generator and C3 sample playback. */
-void lora_payload_symbols(const uint8_t data[LORA_BYTES], uint8_t shifts[22]);
-void lora_phase_table(bool inverted, uint32_t table[LORA_PHASES]);
-void lora_plan(const uint8_t data[LORA_BYTES], uint8_t sync, lora_plan_t *plan);
-
-void lora_modulator_init(void);
-
-/* Each word holds I in bits 0 to 9 and Q in bits 10 to 19, both two's complement. `inverted` flips the
- * direction of the chirps, which the parity of the link's UID chooses. */
-void lora_modulate(const uint8_t data[LORA_BYTES], bool inverted, uint32_t words[LORA_TX_SAMPLES]);
-void lora_modulate_sync(const uint8_t data[LORA_BYTES], bool inverted, uint8_t sync, uint32_t words[LORA_TX_SAMPLES]);
-/* Rewrites only the part that depends on the packet, in words that lora_modulate filled with the same
- * direction. It takes less than half as long. */
-void lora_modulate_data(const uint8_t data[LORA_BYTES], bool inverted, uint32_t words[LORA_TX_SAMPLES]);
+/* The chip shift of each data symbol. */
+void lora_payload_symbols(const uint8_t data[LORA_BYTES], uint8_t shifts[LORA_TX_SYMBOLS]);
+/* The preamble has rising chirps. The parity of the link's UID chooses the direction, so for some links the transmitter has
+ * to mirror all of it. */
+void lora_plan(const uint8_t data[LORA_BYTES], lora_plan_t *plan);

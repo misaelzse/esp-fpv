@@ -12,10 +12,11 @@ src=(firmware/src/{elrs_packet.c,elrs_link.c,lora_modulator.c})
 "$tmp/esp8266"
 "${CC:-cc}" "${common[@]}" tests/usb_compat.c esp8266/esp_fpv_tx/bench8266.c "${src[@]}" -lm -o "$tmp/compat"
 node tests/compat.mjs "$tmp/compat"
-"${CC:-cc}" "${common[@]}" tests/firmware/modulator.c "${src[@]}" firmware/src/{lora_track.c,channel_filter.c} -lm -o "$tmp/iq"
-read -r up down <<< "$("$tmp/iq")"
-test "$up" = 40 && test "$down" = 40 || exit 1
-echo "OK C3 modulator loopback $up + $down"
+radio=(-Itests/firmware -Itests/firmware/esp_idf "${src[@]}" firmware/src/{lora_track.c,channel_filter.c} -lm)
+for name in lora_send bench_session; do
+    "${CC:-cc}" "${common[@]}" "tests/firmware/$name.c" "${radio[@]}" -o "$tmp/$name"
+    "$tmp/$name"
+done
 if [[ ${1:-} != --fast ]]; then
     python3 -B c6/tests/radio.py
 fi

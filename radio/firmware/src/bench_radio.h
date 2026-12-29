@@ -1,228 +1,197 @@
-/* USB-only, paired 250 Hz bench. The host sends fresh controls, never RF
- * packets. There is no MSP or flight-controller USB connection here. */
+/* A control session with a paired drone at 250 Hz, from BENCH65 to BEND. Included by control_command.h.
+ *
+ * The host sends fresh controls, never packets. Nothing is transmitted before the first of them, and the session ends when
+ * they stop (bench_protocol.h). One packet in sixteen is left out for the answer of the drone.
+ *
+ * Two packets are 672 us apart. A new channel is chosen first, so that the synthesizer settles while the packet is made. */
 #pragma once
 #include "bench_protocol.h"
+#include "lora_send.h"
+#include "stored_tuning.h"
+#include "bench_listen.h"
 
-#define BENCH_TRIM_KHZ 65
-#define BENCH_TAIL_US  240000
+#define BENCH_PACKET_US      4000
+#define BENCH_ANSWER_RATIO   16
+#define BENCH_QUERY_PLACE    10     /* in a round of sixteen packets */
+#define BENCH_OFFSET_KHZ     465    /* 65 kHz above the nominal channel, sending and listening */
+#define BENCH_LOWEST_CHANNEL 2      /* 2402.4 MHz. The packets of the two channels below are left out */
+#define BENCH_GAIN           40     /* of the receive path */
+#define BENCH_BEGIN_US       2000   /* from the first controls to the first packet */
+#define BENCH_LATEST_US      40     /* receivers still understand a packet that is this late */
+#define BENCH_DISARM_US      240000 /* a session that ends while it asks to arm sends disarmed packets for this long */
 
 typedef struct {
-    int offset;
-    unsigned scans, preambles, captured, failed, good, misses, peak, longest;
-    bool tracking;
-} bench_clock_t;
+    elrs_rx_t *rx; /* for its watchdog and its queue of lines */
+    const uint8_t *uid;
+    uint8_t sequence[ELRS_HOPS];
+    bool mirror;
+    bench_state_t state;
+    bench_clock_t clock;
+    lora_plan_t plan;
+    unsigned channel;
+    bool settled;
+    int64_t moved_us;
+    int64_t disarm_until_us;
+    unsigned sent, syncs, missed;
+    burst_gain_mode_t old_mode;
+    unsigned old_gain, old_mhz;
+} bench_run_t;
 
-static void bench_tlm_sample(bench_state_t *b, const uint8_t uid[4], unsigned channel, int64_t when,
-                             bench_clock_t *clock) {
-    elrs_rx_t *rx = &elrs_rx;
-    const bool search = !clock->tracking && (clock->scans++ % 3 == 0);
-    static const int offsets[] = {-300, -200, -100, 0, -400, -250, -350, -150, -50, -450, 50};
-    const int guess = clock->tracking ? clock->offset :
-        offsets[(clock->scans - 1) % (sizeof(offsets)/sizeof(*offsets))];
-    const int64_t began = esp_timer_get_time();
-    lo_move(RX_FIRST_MHZ + channel, 400 + BENCH_TRIM_KHZ);
-    long_result_t r;
-    if (!hop_record((uint32_t)(when + (search ? 160 : guess + RX_LISTEN_US)), &r)) {
-        clock->failed++;
-        return;
+/* Find the tuning of every channel, which takes some 100 ms. Only the receive path is open. */
+static void bench_learn_channels(bench_run_t *run) {
+    for (unsigned channel = 0; channel < TUNING_CHANNELS; channel++) {
+        rx_feed(run->rx);
+        stored_tuning_search(channel, RX_FIRST_MHZ + channel, BENCH_OFFSET_KHZ);
+        run->channel = channel;
     }
-    const iq_piece_t pieces[] = {
-        {LONG_LOWER, r.lower_end}, {LONG_UPPER + r.lower_end, LONG_PAIRS - r.lower_end},
-        {LONG_UPPER, r.upper_end}};
-    iq16_t *samples = (iq16_t *) LONG_LOWER;
-    unsigned peak = 0;
-    const unsigned count = channel_filter(pieces, 3, tx_mirror(uid, false), samples, &peak);
-    clock->captured++;
-    if (peak > clock->peak) clock->peak = peak;
-    int32_t start = (int32_t)(when + guess - r.start_us) * RX_TIME_ONE;
-    if (search) {
-        if (lora_find(samples, count, peak, &start)) {
-            const int delta = (int)(r.start_us - when) + start / RX_TIME_ONE;
-            if (delta >= -650 && delta <= 400) {
-                clock->preambles++;
-                clock->offset = delta;
-                clock->tracking = true;
-            }
-        }
-    } else {
-        lora_frame_t frame;
-        enum bench_reading kind = BENCH_NONE;
-        if (lora_receive(samples, count, peak, &start, &frame) && !frame.failed && frame.fixed <= 6)
-            kind = bench_accept(&b->tlm, uid, frame.data, when);
-        if (kind) {
-            clock->good++;
-            clock->tracking = true;
-            clock->misses = 0;
-            clock->offset = (int)(r.start_us - when) + start / RX_TIME_ONE;
-            const bench_telemetry_t *t = &b->tlm;
-            char line[80];
-            if (kind != BENCH_LINK) {
-                snprintf(line, sizeof(line), "BR %u\n", clock->good);
-                rx_send(rx, line);
-            }
-            if (kind == BENCH_LINK) {
-                snprintf(line, sizeof(line), "BL %u %u %u %u %d %u\n", clock->good, t->rssi1, t->rssi2,
-                         t->lq, t->snr, (unsigned)t->model_match);
-                rx_send(rx, line);
-            } else if (kind == BENCH_MODE) {
-                snprintf(line, sizeof(line), "BF %s\n", t->mode);
-                rx_send(rx, line);
-            } else if (kind == BENCH_STATUS) {
-                snprintf(line, sizeof(line), "BS %u %lu\n", (unsigned)t->disable_count,
-                         (unsigned long)t->disable_flags);
-                rx_send(rx, line);
-            } else if (kind == BENCH_ATTITUDE) {
-                snprintf(line, sizeof(line), "BI %d %d %d\n", (int)t->roll_rad1e4, (int)t->pitch_rad1e4,
-                         (int)t->yaw_rad1e4);
-                rx_send(rx, line);
-            } else if (kind == BENCH_BATTERY) {
-                if (t->from_msp)
-                    snprintf(line, sizeof(line), "BV %u %u %d %u\n", t->cells, t->centivolts, t->centiamps, t->mah);
-                else snprintf(line, sizeof(line), "BB %u %u %u %u\n", t->decivolts, t->deciamps, t->mah, t->percent);
-                rx_send(rx, line);
-            }
-        } else if (clock->tracking && ++clock->misses >= 8) {
-            clock->tracking = false;
-            clock->misses = 0;
-        }
-    }
-    const unsigned took = (unsigned)(esp_timer_get_time() - began);
-    if (took > clock->longest) clock->longest = took;
-    if (clock->captured % 16 == 0) {
-        char line[96];
-        snprintf(line, sizeof(line), "BD %u %u %u %u %u %d %u %u %u\n",
-                 clock->captured, clock->failed, clock->preambles, clock->good, b->tlm.valid_crsf,
-                 clock->offset, clock->peak, clock->longest, b->tlm.data_count);
-        rx_send(rx, line);
-        snprintf(line, sizeof(line), "BM %u %u %u\n", b->tlm.attempted, b->tlm.requests,
-                 (unsigned)b->tlm.msp_confirm);
-        rx_send(rx, line);
-        clock->peak = 0;
-    }
+    run->settled = true;
+}
+static void bench_move(bench_run_t *run, unsigned channel) {
+    if (run->channel == channel) return;
+    stored_tuning_set(channel);
+    run->channel = channel;
+    run->moved_us = esp_timer_get_time();
+    run->settled = false;
+}
+static void bench_settle(bench_run_t *run) {
+    if (run->settled) return;
+    while (esp_timer_get_time() - run->moved_us < HOP_SETTLE_US) {}
+    if (!stored_tuning_locked()) stored_tuning_search(run->channel, RX_FIRST_MHZ + run->channel, BENCH_OFFSET_KHZ);
+    run->settled = true;
 }
 
-static void bench_usb(bench_state_t *b, int64_t now) {
+static void bench_usb(bench_run_t *run, int64_t now) {
+    bench_state_t *b = &run->state;
     char line[64];
     const int result = burst_serial_poll_line(line, sizeof(line));
     if (result < 0 || burst_serial_port() != BURST_SERIAL_USB) {
         bench_cancel(b);
         return;
     }
-    if (!result || b->stopped) return;
-    if (!bench_line(b, line, now)) return; /* also handles STOP, immediately */
+    if (!result || !bench_line(b, line, now)) return;
     bench_ack(b, now, line);
-    rx_send(&elrs_rx, line);
+    rx_send(run->rx, line);
+}
+/* Whatever can end the session: the button, the age of the controls, the link and what the host says. */
+static void bench_look(bench_run_t *run) {
+    bench_state_t *b = &run->state;
+    const int64_t now = esp_timer_get_time();
+    rx_feed(run->rx);
+    if (b->stopped) return;
+    bench_watch(b, now, !gpio_get_level(PAIR_BUTTON));
+    if (!b->stopped) bench_usb(run, now);
+    if (burst_serial_port() == BURST_SERIAL_USB) rx_pump(run->rx);
+}
+static bool bench_over(const bench_run_t *run) {
+    return run->state.stopped && esp_timer_get_time() >= run->disarm_until_us;
 }
 
-static void bench_run(const uint8_t uid[4]) {
-    static uint8_t sequence[ELRS_HOPS];
-    elrs_rx_t *rx = &elrs_rx;
-    rx->head = rx->tail = 0;
-    tx_stream_t *stream = tx_allocate(tx_mirror(uid, false), 9);
-    if (!stream) return;
-    elrs_hop_sequence(uid, sequence);
-    pair_button_begin();
-    lora_track_init();
-    prepare_rx();
-    bench_state_t b = {.last_usb = esp_timer_get_time(), .request = bench_idle};
-    bench_clock_t clock = {0};
-    reply("BENCH65 READY 2\n");
-    /* A handshake alone must never transmit. */
-    while (!b.sequence && !b.stopped) {
-        const int64_t now = esp_timer_get_time();
-        bench_watch(&b, now, !gpio_get_level(PAIR_BUTTON));
-        bench_usb(&b, now);
-        if (!b.sequence) vTaskDelay(1);
+/* Sticks, a sync packet in the second place of a hop on the sync channel, or half of a question to the drone. */
+static void bench_send(bench_run_t *run, unsigned n, unsigned index, int64_t when_us) {
+    bench_state_t *b = &run->state;
+    bench_telemetry_t *t = &b->tlm;
+    const uint8_t *uid = run->uid, counter = (uint8_t)n;
+    uint8_t data[LORA_BYTES];
+    const bool request = n % BENCH_ANSWER_RATIO == BENCH_QUERY_PLACE && bench_query(b, esp_timer_get_time());
+    const bool sync = !request && run->channel == ELRS_SYNC_CHANNEL && n % 4 == 1;
+    if (request && t->query_status) elrs_status_request(uid, t->request_final, (uint8_t)t->requests, data);
+    else if (request) elrs_battery_request(uid, t->request_final, (uint8_t)t->requests, data);
+    else if (sync) elrs_bench_sync(uid, (uint8_t)index, counter, data);
+    else {
+        const bench_controls_t c = b->request;
+        const uint16_t sticks[4] = {c.roll - 988, c.pitch - 988, c.throttle == 1000 ? 0 : c.throttle - 988, c.yaw - 988};
+        elrs_bench_sticks(uid, counter, sticks, b->armed_request, c.horizon, t->confirm, data);
     }
-    if (b.stopped) {
-        heap_caps_free(stream);
-        reply("BEND 0 0 0 0 0\n");
+    lora_plan(data, &run->plan);
+    bench_settle(run);
+    if (!tx_send(&run->plan, run->mirror, run->channel, when_us, when_us + BENCH_LATEST_US)) {
+        run->missed++;
         return;
     }
-    const burst_gain_mode_t old_mode = gain_mode;
-    const unsigned old_gain = gain_code;
-    gain_mode = GAIN_MANUAL;
-    gain_code = 40;
-    rx_watchdog(rx, true);
-    /* Four hop-specific CRCs + four for AUX2/ACK, one for sync/query.
-     * Reuse only after comparing the complete signed packet. */
-    uint8_t cached[8][LORA_BYTES] = {0};
-    unsigned valid = 0;
-    unsigned tuned = sequence[0], sent = 0, syncs = 0, missed = 0;
-    tx_tune(tuned, BENCH_TRIM_KHZ);
-    const uint32_t owner = tx_on();
-    bool transmitting = true;
-    const int64_t start = esp_timer_get_time() + 900;
-    int64_t end = 0;
-    for (unsigned n = 0;; n++) {
-        const int64_t now = esp_timer_get_time(), when = start + (int64_t)n * TX_PACKET_US;
-        wdt_hal_write_protect_disable(&rx->watchdog);
-        wdt_hal_feed(&rx->watchdog);
-        wdt_hal_write_protect_enable(&rx->watchdog);
-        bench_watch(&b, now, !gpio_get_level(PAIR_BUTTON));
-        if (!b.stopped) bench_usb(&b, now);
-        if (burst_serial_port() == BURST_SERIAL_USB) rx_pump(rx);
-        if (b.stopped && !end) end = now + BENCH_TAIL_US;
-        if (end && now >= end) break;
-        if (now > when) { missed++; continue; }
-        const unsigned index = n / 4 % ELRS_HOPS, channel = sequence[index];
-        if (n && !(n % 16)) {
-            /* Leave the slot silent even if we need the next sync or are stopping.
-             * The single-core ADC + filter + demodulator may take more than a slot.
-             * Never move the RF clock or silently discard a whole sync dwell. */
-            if (!end && channel != ELRS_SYNC_CHANNEL) {
-                if (transmitting) tx_off(owner);
-                transmitting = false;
-                bench_tlm_sample(&b, uid, channel, when, &clock);
-            }
-            continue;
-        }
-        if (!transmitting || tuned != channel) {
-            if (transmitting) tx_off(owner);
-            phy_set_freq(TX_FIRST_MHZ + channel, TX_OFFSET_KHZ + BENCH_TRIM_KHZ);
-            rom_pbus_workmode();
-            rom_pbus_xpd_tx_off();
-            rom_pbus_xpd_rx_on(1);
-            (void)tx_on();
-            tuned = channel;
-            transmitting = true;
-        }
-        uint8_t data[LORA_BYTES];
-        const bool sync = channel == ELRS_SYNC_CHANNEL && n % 4 == 1;
-        unsigned plan = 8;
-        const bool request = n%16 == 10 && !end && bench_query(&b, now);
-        if (request && b.tlm.query_status)
-            elrs_status_request(uid, b.tlm.request_final, (uint8_t)b.tlm.requests, data);
-        else if (request) elrs_battery_request(uid, b.tlm.request_final, (uint8_t)b.tlm.requests, data);
-        else if (sync) elrs_bench_sync(uid, (uint8_t)index, (uint8_t)n, data);
-        else {
-            const bench_controls_t c = b.request;
-            const uint16_t sticks[4] = {c.roll - 988, c.pitch - 988,
-                                        c.throttle == 1000 ? 0 : c.throttle - 988, c.yaw - 988};
-            elrs_bench_sticks(uid, (uint8_t)n, sticks, b.armed_request, c.horizon, b.tlm.confirm, data);
-            plan = n%4 + ((data[6] & 64) ? 4 : 0);
-        }
-        if (plan == 8 || !(valid & (1u<<plan)) || memcmp(cached[plan], data, LORA_BYTES)) {
-            lora_plan(data, LORA_SYNC_ELRS, stream->plans + plan);
-            if (plan < 8) {
-                memcpy(cached[plan], data, LORA_BYTES);
-                valid |= 1u<<plan;
-            }
-        }
-        if (esp_timer_get_time() >= when) { missed++; continue; }
-        tx_send(stream, stream->plans + plan, when);
-        if (request) {
-            b.tlm.request_waiting = true;
-            b.tlm.attempted++;
-        }
-        sent++;
-        syncs += sync;
+    run->sent++;
+    run->syncs += sync;
+    if (request) {
+        t->request_waiting = true;
+        t->attempted++;
     }
-    if (transmitting) tx_off(owner);
-    gain_mode = old_mode;
-    gain_code = old_gain;
-    tx_finish(stream);
+    if (!request && !sync && b->armed_request) run->disarm_until_us = when_us + BENCH_DISARM_US;
+}
+
+static void bench_transmit(bench_run_t *run) {
+    bench_state_t *b = &run->state;
+    const int64_t begin_us = esp_timer_get_time() + BENCH_BEGIN_US;
+    for (unsigned n = 0; !bench_over(run); n++) {
+        const int64_t when_us = begin_us + (int64_t)n * BENCH_PACKET_US;
+        const unsigned index = n / 4 % ELRS_HOPS, channel = run->sequence[index];
+        const bool answer = n && n % BENCH_ANSWER_RATIO == 0;
+        const bool sends = !answer && channel >= BENCH_LOWEST_CHANNEL;
+        if (sends) bench_move(run, channel);
+        bench_look(run);
+        if (bench_over(run)) return;
+        if (esp_timer_get_time() > when_us) {
+            run->missed++;
+        } else if (sends) {
+            bench_send(run, n, index, when_us);
+        } else if (answer && !b->stopped && channel != ELRS_SYNC_CHANNEL) { /* the sync packet follows there */
+            lo_move(RX_FIRST_MHZ + channel, BENCH_OFFSET_KHZ); /* also opens the receive path */
+            run->channel = channel;
+            run->settled = true;
+            bench_listen(run->rx, &b->tlm, &run->clock, run->uid, run->mirror, when_us);
+        } else {
+            while (esp_timer_get_time() < when_us && !bench_over(run)) bench_look(run);
+        }
+    }
+}
+
+/* The receive path at a fixed gain. Its calibration is done in the middle of the band. */
+static void bench_radio_open(bench_run_t *run) {
+    run->old_mode = gain_mode;
+    run->old_gain = gain_code;
+    run->old_mhz = frequency_mhz;
+    gain_mode = GAIN_MANUAL;
+    gain_code = BENCH_GAIN;
+    frequency_mhz = RX_CENTER_MHZ;
+    rx_ready = false;
+    rx_watchdog(run->rx, true);
+    prepare_rx();
+    bench_learn_channels(run);
+}
+static void bench_radio_close(bench_run_t *run) {
+    rx_watchdog(run->rx, false);
+    gain_mode = run->old_mode;
+    gain_code = run->old_gain;
+    frequency_mhz = run->old_mhz;
+    rx_ready = false;
+    prepare_rx();
+}
+
+/* Returns an error reply, or NULL after a session. */
+static const char *bench_run(const uint8_t uid[4]) {
+    bench_run_t *run = heap_caps_calloc(1, sizeof(*run), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!run) return "ERR bench\n";
+    bench_state_t *b = &run->state;
+    run->rx = &elrs_rx;
+    run->rx->head = run->rx->tail = 0;
+    run->uid = uid;
+    run->mirror = !(uid[3] & 1); /* the parity of the UID chooses the direction of the chirps */
+    elrs_hop_sequence(uid, run->sequence);
+    pair_button_begin();
+    lora_track_init();
+    bench_radio_open(run);
+    b->request = bench_idle;
+    b->last_usb = esp_timer_get_time();
+    reply("BENCH65 READY 2\n");
+    while (!b->sequence && !b->stopped) {
+        bench_look(run);
+        if (!b->sequence) vTaskDelay(1);
+    }
+    if (!b->stopped) bench_transmit(run);
+    bench_radio_close(run);
     char line[90];
-    snprintf(line, sizeof(line), "BEND %u %u %u %u %u\n", sent, syncs, missed, clock.captured, clock.good);
+    snprintf(line, sizeof(line), "BEND %u %u %u %u %u\n", run->sent, run->syncs, run->missed, run->clock.captured,
+             run->clock.good);
     reply(line);
+    memset(run, 0, sizeof(*run));
+    heap_caps_free(run);
+    return NULL;
 }

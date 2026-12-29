@@ -15,7 +15,6 @@
 #define LORA_ALIGN_QUARTERS 73 /* 18.25 symbols */
 #define LORA_END_QUARTERS   169
 #define LORA_SYNC_ELRS      0x12
-#define LORA_SYNC_PEER      0x34 /* separate from the radio reader */
 
 typedef struct {
     uint8_t data[LORA_BYTES]; /* the caller checks the checksum */
