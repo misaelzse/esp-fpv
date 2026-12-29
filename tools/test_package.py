@@ -43,11 +43,25 @@ class BundleChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(package,'ROOT',Path(folder).resolve()):
             for name in ('README.md','LICENSE','NOTICE','android/.android-cache/debug.keystore','android/local.properties',
                          'android/app/build/local.json','radio/c6/private/profile.bin','web/tests/real.stream',
-                         'web/user.stream','build/pre-integration/original.tar','radio/esp8266/build/key.h'):
+                         'web/user.stream','build/pre-integration/original.tar','radio/esp8266/build/key.h',
+                         'video/firmware/lcd/sd.img','video/firmware/lcd/main/FPV00001.AVI',
+                         'video/firmware/lcd/receiver/session.bin','video/firmware/tests/card/results.log'):
                 p=Path(folder)/name
                 p.parent.mkdir(parents=True,exist_ok=True)
                 p.write_text('test')
             self.assertEqual(package.sources(),{name:b'test' for name in ('README.md','LICENSE','NOTICE')})
+
+    def test_source_has_the_complete_lcd_panel_and_its_fixture_headers(self):
+        names=set(package.sources())
+        required={'web/display.css','web/display.mjs','web/display-media.mjs','web/display-link.mjs',
+                  'web/tests/display-modes.cjs','web/tests/display-media.test.mjs',
+                  'tools/lcd-art.mjs','video/firmware/lcd/assemble.sh','video/firmware/lcd/target.py',
+                  'video/firmware/lcd/partitions.csv','video/firmware/lcd/sdkconfig.defaults',
+                  'video/firmware/lcd/CMakeLists.txt','video/firmware/lcd/main/CMakeLists.txt',
+                  'video/firmware/lcd/main/lcd_art.h','video/firmware/lcd/receiver/lcd_media_tx.c',
+                  'video/firmware/tests/card/memory.h','video/firmware/tests/card/ff.h',
+                  'video/firmware/tests/card/esp_err.h'}
+        self.assertEqual(required-names,set())
 
     def test_guides_in_the_package_link_only_to_files_in_the_package(self):
         names=set(package.sources())
