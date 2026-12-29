@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {DisplayLink,canPrepare,settingsCommand} from './display-link.mjs';
 import {bands,channels} from './tuner.mjs';
+import {CONTROL,VIDEO,FILES,fetchRecording,fileName as file} from './display-media.mjs';
 
 export function setupDisplay(locale,videoInUse){
   const {tr}=locale;
@@ -12,7 +13,6 @@ export function setupDisplay(locale,videoInUse){
   const aspect=[...dialog.querySelectorAll('button[data-wide]')];
   const cells=[], lamps=[];
   let link=null, state=null, map=null, busy='', toast='', clip=null, dirty=false, challenge=null, expire;
-  const file=n=>'FPV'+String(n).padStart(5,'0')+'.AVI';
   const duration=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
   const capacity=s=>(s.sd/1024).toFixed(1).replace('.',tr(',','.'))+' GiB';
   const phrase=()=>tr('BORRAR','ERASE');
@@ -43,10 +43,203 @@ export function setupDisplay(locale,videoInUse){
       saved:['Ajustes guardados en la microSD.','Settings saved to the microSD.'],
       held:['Canal fijo. Se pausó la búsqueda automática.','Channel held. Automatic scan is paused.'],
       formatted:['Tarjeta preparada en FAT32.','Card formatted as FAT32.'],
+      INCOMPLETE:['Datos incompletos. Volvé a intentar la lectura.','Incomplete data. Try reading again.'],
+      CARD:['No se pudo leer la tarjeta. Revisala con la C5 apagada.','Card read failed. Check it with the C5 turned off.'],
+      FILE:['El archivo no está disponible. Actualizá la lista.','File unavailable. Refresh the list.'],
+      LINK:['El USB dejó de recibir datos. Reintentá la descarga.','USB data stalled. Try downloading again.'],
+      MEMORY:['Memoria insuficiente en la C5. Probá de nuevo al reiniciar.','C5 memory is low. Try again after restarting.'],
+      FULLSCREEN:['No se pudo abrir la pantalla completa.','Full screen is unavailable.'],
       wrongVideo:['Desconectá primero el receptor de video USB.','Disconnect the USB video receiver first.'],
     };
     return tr(...(words[code]||words.failed));
   }
+
+  // Only the latest completed frame is worth decoding. Never keep a stale
+  // picture on screen across a channel change, lost signal or a new session.
+  const canvas=get('Video'), stage=get('Stage'), ctx=canvas.getContext('2d',{alpha:false});
+  const modes=[...get('Modes').querySelectorAll('button')];
+  let latest=null, decoding=false, source='', generation=0, stale, drawn=0, since=0;
+  function blank(){
+    generation++;
+    clearTimeout(stale);
+    latest=null;
+    drawn=since=0;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    canvas.hidden=true;
+    stage.dataset.live='false';
+    get('Waiting').hidden=false;
+    line('Speed','224 × 168');
+  }
+  async function preview(jpeg){
+    if(!source)return;
+    latest=jpeg;
+    if(decoding)return;
+    decoding=true;
+    try{
+      while(latest&&source){
+        const version=generation, bytes=latest;
+        latest=null;
+        let image;
+        try{
+          image=await createImageBitmap(new Blob([bytes],{type:'image/jpeg'}));
+          if(version!==generation||image.width!==224||image.height!==168)continue;
+          ctx.drawImage(image,0,0);
+          canvas.hidden=false;
+          get('Waiting').hidden=true;
+          stage.dataset.live=String(!state.test);
+          clearTimeout(stale);
+          stale=setTimeout(blank,850);
+          const now=performance.now();
+          if(!since)since=now;
+          else drawn++;
+          if(now-since>=1000){
+            line('Speed',locale.fps(drawn*1000/(now-since)));
+            since=now;drawn=0;
+          }
+        }catch{/* Drop damaged JPEG data. The next frame is independent. */}
+        finally{image?.close();}
+      }
+    }finally{decoding=false;}
+  }
+
+  function mediaPane(s){
+    const mode=s?.mode??CONTROL, mirror=mode===VIDEO, files=mode===FILES;
+    dialog.dataset.mode=String(mode);
+    get('Modes').ariaLabel=tr('Modo USB de la C5','C5 USB mode');
+    for(const [i,el] of modes.entries()){
+      el.setAttribute('aria-pressed',String(mode===i));
+      el.disabled=mode===i||!s?.media||!!busy||s.busy||s.rec||!!challenge||
+        [4,5,10].includes(s.page)||i===FILES&&(!s.fs||s.test);
+      el.title=!s?tr('Conectá la C5 por USB','Connect your C5 over USB'):
+        !s.media?tr('Actualizá el firmware de la pantalla','Update the display firmware'):
+        i===FILES&&!s.fs?message('NO_FS'):'';
+    }
+    get('Body').hidden=files;
+    get('Files').hidden=!files;
+    get('Help').hidden=mode!==CONTROL;
+    stage.hidden=!mirror;
+    const id=mirror&&!s.scan&&!s.page&&(s.sync||s.test)?s.ch.id+(s.test?'-test':'-live'):'';
+    if(id!==source){source=id;blank();}
+    if(!mirror&&document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});
+    if(mirror){
+      line('Source',s.test?tr('Prueba','Test pattern'):'USB · '+s.ch.id);
+      line('WaitingText',s.scan?tr('Buscando señal…','Scanning…'):
+          s.page?tr('Cerrá el menú en la C5','Close the menu on the C5'):
+          id?tr('Esperando imagen…','Waiting for picture…'):tr('Sin señal de video','No video signal'));
+      get('Pattern').hidden=!!(id||s.scan||s.page||s.rec);
+      get('Pattern').disabled=!!busy||s.busy;
+      get('Full').hidden=!document.fullscreenEnabled||!stage.requestFullscreen;
+      canvas.ariaLabel=s.test?tr('Carta de prueba de la C5','C5 test pattern'):tr('Video desde la C5','Video from C5');
+    }
+    if(files){
+      line('FileInfo',capacity(s)+tr(' · Solo lectura',' · Read only'));
+      get('Reload').disabled=!!busy;
+      get('Back').disabled=!!busy||!pages.length;
+      get('More').disabled=!!busy||!nextPage;
+      for(const b of get('List').querySelectorAll('button'))b.disabled=!!busy;
+    }
+    if(mode!==CONTROL)get('FormatBox').open=false;
+  }
+
+  let transfer=null, pages=[], page=0, nextPage=0, listed=false;
+  function clearFiles(){
+    transfer?.abort();
+    transfer=null;
+    pages=[];page=nextPage=0;listed=false;
+    get('List').replaceChildren();
+    get('Pages').hidden=true;
+    get('Transfer').hidden=true;
+    line('FilesNotice','');
+  }
+  function fileRow(item){
+    const row=document.createElement('li'), info=document.createElement('div');
+    const title=document.createElement('strong'), meta=document.createElement('small');
+    title.textContent=file(item.id);
+    const size=item.size<1048576?Math.ceil(item.size/1024)+' KiB':
+        (item.size/1048576).toFixed(1).replace('.',tr(',','.'))+' MiB';
+    meta.textContent=duration(Math.floor(item.ms/1000))+' · '+size+' · '+item.frames+tr(' cuadros',' frames');
+    info.append(title,meta);
+    const button=document.createElement('button');
+    button.type='button';
+    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span></span>';
+    const label=tr('Descargar','Download');
+    button.title=button.ariaLabel=label+' '+title.textContent;
+    button.querySelector('span').textContent=label;
+    button.onclick=()=>download(item);
+    row.append(info,button);
+    return row;
+  }
+  async function recordings(cursor=0,history=[]){
+    if(!link||busy||state?.mode!==FILES)return;
+    const owner=link;
+    busy='LIST';toast='';listed=true;render();
+    line('FilesNotice',tr('Leyendo la microSD…','Reading the microSD…'));
+    try{
+      const list=await owner.send('LIST '+cursor);
+      if(owner!==link||state?.mode!==FILES)return;
+      page=cursor;pages=history;nextPage=list.next;
+      get('List').replaceChildren(...list.items.map(fileRow));
+      line('FilesNotice',list.ignored?tr('Archivos incompletos omitidos · ','Incomplete files skipped · ')+list.ignored:
+        list.items.length?'':list.next||cursor?tr('Sin grabaciones en esta página.','No recordings on this page.'):
+        tr('La C5 todavía no tiene grabaciones completas.','No completed C5 recordings yet.'));
+      get('Pages').hidden=!nextPage&&!pages.length;
+      line('Page',tr('Página ','Page ')+(pages.length+1));
+    }catch(e){
+      if(owner===link&&state?.mode===FILES){clearFiles();listed=true;toast=e.message;}
+    }finally{if(owner===link){busy='';render();}}
+  }
+  async function download(item){
+    if(!link||busy||state?.mode!==FILES)return;
+    const owner=link, task=transfer=new AbortController();
+    const name=file(item.id), bar=get('Progress');
+    busy='READ';toast='';
+    bar.max=item.size;bar.value=0;bar.ariaLabel=name;
+    line('TransferName',name);line('Percent','0 %');
+    get('Transfer').hidden=false;
+    get('Abort').disabled=false;
+    render();
+    get('Transfer').scrollIntoView({block:'nearest'});
+    try{
+      const data=await fetchRecording(owner,item,task.signal,n=>{
+        bar.value=n;
+        line('Percent',Math.floor(n*100/item.size)+' %');
+      });
+      if(task.signal.aborted||link!==owner||state?.mode!==FILES)return;
+      const url=URL.createObjectURL(new Blob([data],{type:'video/x-msvideo'}));
+      const a=document.createElement('a');
+      a.href=url;a.download=name;a.hidden=true;
+      document.body.append(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      line('FilesNotice',name+tr(' verificado. Descarga iniciada.',' verified. Download started.'));
+    }catch(e){
+      if(owner===link&&state?.mode===FILES){
+        if(task.signal.aborted)line('FilesNotice',tr('Descarga cancelada.','Download canceled.'));
+        else toast=e.message;
+      }
+    }finally{
+      if(owner===link){get('Transfer').hidden=true;transfer=null;busy='';render();}
+    }
+  }
+  get('Reload').onclick=()=>recordings();
+  get('More').onclick=()=>nextPage&&recordings(nextPage,[...pages,page]);
+  get('Back').onclick=()=>pages.length&&recordings(pages.at(-1),pages.slice(0,-1));
+  get('Abort').onclick=()=>{transfer?.abort();get('Abort').disabled=true;};
+  for(const b of modes)b.onclick=()=>run('MODE '+b.dataset.mode);
+  get('Pattern').onclick=()=>run('TEST');
+  function fullLabel(){
+    const active=document.fullscreenElement===stage;
+    get('Full').ariaLabel=get('Full').title=active?tr('Salir de pantalla completa','Exit full screen'):tr('Pantalla completa','Full screen');
+    get('Full').setAttribute('aria-pressed',String(active));
+  }
+  get('Full').onclick=async()=>{
+    try{
+      if(document.fullscreenElement===stage)await document.exitFullscreen();
+      else await stage.requestFullscreen();
+    }catch{toast='FULLSCREEN';render();}
+  };
+  document.addEventListener('fullscreenchange',fullLabel);
+  fullLabel();
+  blank();
 
   function paintGrid(){
     let count=0;
@@ -72,6 +265,7 @@ export function setupDisplay(locale,videoInUse){
     const working=!!link&&!s;
     const recording=!!s?.rec;
     dialog.dataset.connected=String(connected);
+    mediaPane(s);
     get('Connect').disabled=!!busy||!supported||!!closing;
     line('Connect',connected?tr('Desconectar','Disconnect'):working?tr('Cancelar','Cancel'):tr('Conectar por USB','Connect USB'));
     get('Close').ariaLabel=tr('Cerrar pantalla C5','Close C5 display');
@@ -80,13 +274,17 @@ export function setupDisplay(locale,videoInUse){
     const text=!supported?tr('Usá Chrome de escritorio con Web Serial y un cable de datos.','Use desktop Chrome with Web Serial and a data cable.'):
       busy==='ERASE'?tr('Formateando. Dejá la placa conectada.','Formatting. Leave the board connected.'):
       toast&&!s?.busy&&!s?.rec&&!s?.scan&&!(toast==='held'&&s?.page)?message(toast):
+      working&&link.starting?tr('La pantalla está encendida. Esperando al receptor…','Display started. Waiting for the receiver…'):
       working?tr('Elegí la C5. Espero que se identifique la pantalla…','Select the C5. Waiting for the display to identify itself…'):
-      !s?tr('Conectá la placa con pantalla. El video se ve en la C5.','Connect the display board. Video stays on its LCD.'):
+      !s?tr('Conectá por USB la C5 con pantalla para elegir un modo.','Connect the C5 display via USB to select a mode.'):
+      s.mode===FILES?tr('Video en pausa. Volvé a Control o tocá BOOT para salir.','Video paused. Return to Control or tap BOOT to exit.'):
       s.busy?tr('Guardando. No desconectes la placa.','Saving. Do not unplug the board.'):
       s.rec?tr('Grabando en 4:3. Esperá a que cierre el archivo antes de apagar.','Recording in 4:3. Let the file close before powering down.'):
-      s.scan?tr('Tocá una casilla o Frenar para fijar el canal.','Tap a cell or Stop to hold the channel.'):
+      s.scan?tr('Tocá una casilla o Frenar para fijar el canal.','Tap a cell or Hold to keep the channel.'):
       s.page===2?tr('Sintonía manual. Mantené BOOT para fijar y salir.','Manual tuning. Hold BOOT to tune and exit.'):
       s.test?tr('Carta de prueba en la pantalla.','Test pattern on the display.'):
+      s.mode===VIDEO?tr('Imagen 4:3 en la C5 y en este visor. Solo se graba al pulsar Grabar.','4:3 on the C5 and in this viewer. Press Record to save video.'):
+      !s.media?tr('Control conectado. Actualizá el firmware de la pantalla para usar Video y Archivos.','Control connected. Update the display firmware for Video and Files.'):
       dirty?tr('Cambios en vivo. Guardalos para el próximo encendido.','Live changes. Save them to use at next startup.'):
       tr('Los cambios se aplican en la C5 al instante.','Changes take effect immediately on the C5.');
     line('Message',text);
@@ -119,8 +317,8 @@ export function setupDisplay(locale,videoInUse){
     get('Scan').dataset.scan=String(!!s?.scan);
     say(get('Scan').querySelector('span'),s?.scan?tr('Frenar en ','Hold ')+s.ch.id:tr('Buscar en 48 canales','Scan 48 channels'));
     for(const b of aspect){
-      b.disabled=locked;
-      b.setAttribute('aria-pressed',String(!!s&&Number(b.dataset.wide)===Number(s.wide&&!s.rec)));
+      b.disabled=locked||s?.mode!==CONTROL;
+      b.setAttribute('aria-pressed',String(!!s&&Number(b.dataset.wide)===Number(s.wide&&!s.rec&&s.mode===CONTROL)));
     }
     for(const [i,el] of config.entries()){
       el.checked=!!s&&[!s.gray,s.meter,s.auto][i];
@@ -135,7 +333,7 @@ export function setupDisplay(locale,videoInUse){
       clip?.verified?file(clip.file)+' · '+clip.frames+tr(' cuadros',' frames')+(clip.test?tr(' · Prueba',' · Test'):''):
       clip?tr('No se verificó el archivo.','File verification failed.'):
       tr('AVI · 224 × 168 sin indicadores','AVI · 224 × 168 without overlays'));
-    get('FormatBox').hidden=!connected;
+    get('FormatBox').hidden=!connected||s.mode!==CONTROL;
     get('Prepare').hidden=!!challenge;
     get('Prepare').disabled=!canPrepare(s)||!!busy;
     line('FormatInfo',!s?.canfmt?tr('Se requiere una tarjeta compatible de 1 a 32 GiB.','A compatible 1 to 32 GiB card is required.'):
@@ -145,7 +343,13 @@ export function setupDisplay(locale,videoInUse){
   }
 
   function handle(e){
+    if(e.kind==='boot'){render();return;}
+    if(e.kind==='preview'){preview(e.jpeg);return;}
     if(e.kind==='state'){
+      if(state?.mode!==e.s.mode){
+        clearFiles();invalidate();toast='';
+        dialog.scrollTop=0;
+      }
       if(state&&(state.page!==e.s.page||state.ch.id!==e.s.ch.id||state.rec!==e.s.rec||
           state.scan!==e.s.scan||state.auto!==e.s.auto)&&['held','saved','formatted'].includes(toast))
         toast='';
@@ -161,9 +365,11 @@ export function setupDisplay(locale,videoInUse){
     else if(e.kind==='clip')clip=e;
     else return;
     render();
+    if(state?.mode===FILES&&!listed&&!busy)recordings();
   }
 
   function reset(){
+    clearFiles();source='';blank();
     state=link=map=clip=null;busy=toast='';dirty=false;
     invalidate();
     get('FormatBox').open=false;
@@ -216,7 +422,12 @@ export function setupDisplay(locale,videoInUse){
       else if(op==='START')clip=null;
       else if(op==='SCAN')map=null;
     }catch(e){if(owner===link)toast=e.message;}
-    finally{if(owner===link){busy='';render();}}
+    finally{
+      if(owner===link){
+        busy='';render();
+        if(state?.mode===FILES&&!listed)recordings();
+      }
+    }
   }
 
   const change=patch=>state&&run(settingsCommand({...state,...patch}));
@@ -265,7 +476,7 @@ export function setupDisplay(locale,videoInUse){
   dialog.oncancel=e=>{if(busy==='ERASE'||state?.busy)e.preventDefault();};
   dialog.onclose=()=>{disconnect();};
   window.addEventListener('pagehide',disconnect);
-  function label(){open.ariaLabel=open.title=tr('Pantalla C5','C5 display');}
+  function label(){fullLabel();open.ariaLabel=open.title=tr('Pantalla C5','C5 display');}
   label();
   new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   open.onclick=()=>{render();dialog.showModal();};

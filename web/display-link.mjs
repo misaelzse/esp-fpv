@@ -4,6 +4,7 @@
 import {serialTransport} from './usb.mjs';
 import {PortReader} from './port-reader.mjs';
 import {byName} from './tuner.mjs';
+import {CONTROL,VIDEO,FILES,CHUNK,mediaEvent,Pictures} from './display-media.mjs';
 
 const bitKeys = ['wide','gray','auto','scan','sync','test','canfmt','busy','rec','meter','mute'];
 const limits = {sd:4194304,fs:4,sec:4294967295,file:99999,frames:4294967295,page:255};
@@ -12,7 +13,12 @@ const channel = (name,mhz) => {
   if(c && String(c.mhz)===mhz)return c;
 };
 export function displayEvent(line) {
+  if(line.length<=756&&/^LCD_(DATA|FILE|LIST) /.test(line))return mediaEvent(line);
   if(line.length>512 || !/^[ -~]+$/.test(line))return;
+  // The LCD logo is up before the receiver finishes initialization. A
+  // single boot hint extends discovery but never authorizes a USB write.
+  const boot=/^LCD_RX ready=0 chan=([RABEFL][1-8]) freq=(\d{4}) scan=0 sig=-?\d+ sync=0 on=0 .*\bms=0 fps=0\.0 .*\bmin=\d+$/.exec(line);
+  if(boot&&channel(boot[1],boot[2]))return {kind:'boot'};
   if(line.startsWith('LCD_STATE v=1 ')){
     const r=Object.create(null);
     for(const token of line.slice(14).split(' ')){
@@ -32,7 +38,18 @@ export function displayEvent(line) {
       if(!/^\d{1,10}$/.test(r[k]) || +r[k]>max)return;
       s[k]=+r[k];
     }
-    if(!s.sync || s.scan || s.test)s.signal=-1;
+    s.media=false;
+    s.mode=CONTROL;
+    if(r.media!==undefined || r.mode!==undefined){
+      if(r.media!=='1'||!/^[012]$/.test(r.mode))return;
+      for(const key of ['sent','drops']){
+        if(!/^\d{1,10}$/.test(r[key])||+r[key]>4294967295)return;
+        s[key]=+r[key];
+      }
+      s.mode=+r.mode;
+      s.media=true;
+    }
+    if(!s.sync || s.scan || s.test || s.mode===FILES)s.signal=-1;
     return {kind:'state',s};
   }
   let m=/^LCD_STEP chan=([RABEFL][1-8]) mhz=(\d{4})$/.exec(line);
@@ -63,11 +80,14 @@ export function settingsCommand(s,save=false){
 }
 
 export function canPrepare(s){
-  return !!(s?.canfmt && s.sd>=1024 && s.sd<=32768 && !s.rec && !s.busy &&
+  return !!(s?.canfmt && !s.mode && s.sd>=1024 && s.sd<=32768 && !s.rec && !s.busy &&
     !s.scan && !s.test && !s.sync && s.page===0);
 }
 
 const command=/^(?:SCAN|CANCEL [RABEFL][1-8]|START|STOP|(?:SET|SAVE) [RABEFL][1-8](?: [01]){4}|PREPARE|ERASE [A-F0-9]{8})$/;
+const mediaCommand=/^(?:MODE (?:CONTROL|VIDEO|FILES)|LIST \d{1,5}|READ \d{5} \d{1,8}|CLOSE|TEST)$/;
+const modes=['CONTROL','VIDEO','FILES'];
+const encode=body=>new TextEncoder().encode(':'+body+'\n');
 const bounded = (p,ms)=>new Promise(resolve=>{
   const t=setTimeout(resolve,ms);
   Promise.resolve(p).catch(()=>{}).finally(()=>{clearTimeout(t);resolve();});
@@ -76,6 +96,7 @@ const bounded = (p,ms)=>new Promise(resolve=>{
 export class DisplayLink {
   constructor(onEvent,onLoss){
     this.notify=onEvent;
+    this.pictures=new Pictures();
     this.lost=onLoss;
     this.closed=false;
   }
@@ -87,7 +108,7 @@ export class DisplayLink {
     if(this.closed){await port.close().catch(()=>{});return;}
     this.port=port;
     try{
-      this.reader=new PortReader(port);
+      this.reader=new PortReader(port,8192);
       this.writer=port.writable.getWriter();
       this.deadline(7500);
       this.receive();
@@ -105,7 +126,7 @@ export class DisplayLink {
         const {value,done}=await reader.read();
         if(this.closed)return;
         if(done)break;
-        if(cuts!==reader.cuts){cuts=reader.cuts;skip=true;buffer='';}
+        if(cuts!==reader.cuts){cuts=reader.cuts;skip=true;buffer='';this.pictures.reset();}
         for(const c of decode.decode(value,{stream:true})){
           if(c==='\n'){
             if(!skip){
@@ -113,25 +134,82 @@ export class DisplayLink {
               if(event)this.accept(event);
             }
             buffer='';skip=false;
-          }else if(buffer.length>=512)skip=true;
+          }else if(buffer.length>=756)skip=true;
           else if(!skip)buffer+=c;
         }
       }
     }catch{/* Treat removal like EOF. */}
     this.fail('lost');
   }
+  // Only a live connection may keep the radio in Video or Files.
+  heartbeat(){
+    clearInterval(this.pulse);
+    if(!this.state.mode)return;
+    this.pulse=setInterval(()=>{
+      if(this.closed||this.pending||this.pinging||!this.writer)return;
+      this.pinging=true;
+      this.writer.write(encode('KEEP')).catch(()=>this.fail('lost')).finally(()=>{this.pinging=false;});
+    },2000);
+  }
+  done(p){
+    clearTimeout(p.timer);
+    this.pending=null;
+  }
+  packet(e,p){
+    if(e.kind==='picture'){
+      const s=this.state;
+      if(s?.mode===VIDEO&&(s.sync||s.test)&&!s.scan&&!s.page){
+        const jpeg=this.pictures.push(e);
+        if(jpeg)this.notify({kind:'preview',jpeg,id:e.id});
+      }
+      return;
+    }
+    if(this.state?.mode!==FILES||!p||p.invalid)return;
+    if(e.kind==='sector'&&p.name==='READ'){
+      if(e.id!==p.id||e.at!==p.at+p.used||p.used+e.bytes.length>CHUNK||p.size&&p.size!==e.size){
+        p.invalid=true;return;
+      }
+      p.size=e.size;
+      p.data.set(e.bytes,p.used);
+      p.used+=e.bytes.length;
+    }else if(p.name==='LIST'){
+      if(e.kind==='file'&&!p.list&&p.items.length<8&&!p.items.some(f=>f.id===e.id))p.items.push(e);
+      else if(e.kind==='list'&&!p.list&&(!e.next||e.next>p.at))p.list=e;
+      else p.invalid=true;
+    }
+  }
   accept(e){
     if(this.closed)return;
     const p=this.pending;
+    if(e.kind==='boot'){
+      if(!this.state&&!this.starting){
+        this.starting=true;
+        this.deadline(10000);
+        this.notify(e);
+      }
+      return;
+    }
+    if(['picture','sector','file','list'].includes(e.kind))return this.packet(e,p);
     if(e.kind==='state'){
+      const prior=this.state;
       this.state=e.s;
+      if(prior?.mode!==e.s.mode)this.heartbeat();
+      if(e.s.mode!==VIDEO||e.s.scan||e.s.page||(!e.s.sync&&!e.s.test)||
+          prior?.ch.id!==e.s.ch.id||prior?.test!==e.s.test)this.pictures.reset();
+      if(p?.name==='MODE'&&p.acknowledged&&p.mode===e.s.mode){
+        this.done(p);p.resolve();
+      }
+      if(p&&['LIST','READ'].includes(p.name)&&e.s.mode!==FILES)p.invalid=true;
       if(!canPrepare(e.s)||this.approval?.size!==e.s.sd)this.approval=null;
       if(p?.name!=='ERASE')this.deadline(5100);
     }else if(e.kind==='map'){
       this.map=e;
       if(!this.state)return;
     }else if(!this.state)return;
-    if(e.kind==='step'||e.kind==='end')this.approval=null;
+    if(e.kind==='step'||e.kind==='end'){
+      this.approval=null;this.pictures.reset();
+      this.state={...this.state,ch:e.ch,scan:e.kind==='step',sync:false,signal:-1};
+    }
     if(e.kind==='confirmation'){
       if(p?.name==='PREPARE' && this.state.sd===e.size && canPrepare(this.state))
         p.confirmation={...e,expires:performance.now()+19000};
@@ -140,9 +218,18 @@ export class DisplayLink {
     if(e.kind==='ack'){
       if(p?.name!==e.name)return;
       if(p.name==='ERASE')this.deadline(5100);
-      this.pending=null;
-      clearTimeout(p.timer);
+      if(p.name==='MODE'&&e.result==='OK'&&this.state.mode!==p.mode){
+        p.acknowledged=true;return; // Wait for the board's own mode beacon.
+      }
+      this.done(p);
       if(e.result!=='OK')p.reject(Error(e.result));
+      else if(p.name==='LIST'){
+        if(p.invalid||!p.list||p.list.count!==p.items.length)p.reject(Error('INCOMPLETE'));
+        else p.resolve({...p.list,items:p.items});
+      }else if(p.name==='READ'){
+        if(p.invalid||!p.size||p.used!==Math.min(CHUNK,p.size-p.at))p.reject(Error('INCOMPLETE'));
+        else p.resolve({data:p.data.subarray(0,p.used),size:p.size});
+      }
       else if(p.name==='PREPARE'){
         if(!p.confirmation||!canPrepare(this.state)||p.confirmation.size!==this.state.sd)
           p.reject(Error('DENIED'));
@@ -159,8 +246,18 @@ export class DisplayLink {
   send(body){
     if(this.closed||!this.state||!this.writer)return Promise.reject(Error('lost'));
     if(this.pending)return Promise.reject(Error('BUSY'));
-    if(body.includes('\n')||!command.test(body))return Promise.reject(Error('INVALID'));
-    const name=body.split(' ')[0];
+    const s=this.state;
+    if(typeof body!=='string'||/[\r\n]/.test(body)||
+        !(command.test(body)||s.media&&mediaCommand.test(body)))return Promise.reject(Error('INVALID'));
+    const [name,arg,start]=body.split(' ');
+    const fileOp=['READ','LIST','CLOSE'].includes(name);
+    if(name!=='MODE'&&fileOp!==(s.mode===FILES))return Promise.reject(Error('INVALID'));
+    if(name==='MODE'&&(s.busy||s.rec||s.page===4||s.page===5||s.page===10||
+        (arg==='FILES'&&s.test)))return Promise.reject(Error('BUSY'));
+    if(name==='MODE'&&arg==='FILES'&&!s.fs)return Promise.reject(Error('NO_FS'));
+    if(name==='TEST'&&(s.mode!==VIDEO||s.page||s.test||s.scan||s.sync||s.busy||s.rec))return Promise.reject(Error('BUSY'));
+    if((name==='LIST'&&+arg>65535)||(name==='READ'&&(!+arg||+start%CHUNK||+start>=30000000)))
+      return Promise.reject(Error('INVALID'));
     // Only this connection's most recent PREPARE may authorize a single request.
     const approval=this.approval;
     this.approval=null;
@@ -171,10 +268,13 @@ export class DisplayLink {
     return new Promise((resolve,reject)=>{
       const wait=name==='ERASE'?240000:6500;
       const p={name,resolve,reject,timer:setTimeout(()=>this.fail('timeout'),wait)};
+      if(name==='MODE')p.mode=modes.indexOf(arg);
+      if(name==='LIST')Object.assign(p,{items:[],at:+arg});
+      if(name==='READ')Object.assign(p,{id:+arg,at:+start,used:0,data:new Uint8Array(CHUNK)});
       this.pending=p;
       this.deadline(wait+1000);
       // Never repeat a command on an ACK timeout. STOP/START/ERASE are not idempotent.
-      this.writer.write(new TextEncoder().encode(':'+body+'\n')).catch(()=>this.fail('lost'));
+      this.writer.write(encode(body)).catch(()=>this.fail('lost'));
     });
   }
   fail(reason){
@@ -184,7 +284,10 @@ export class DisplayLink {
   async close(){
     if(this.closed)return this.closing;
     this.closed=true;
+    const exit=(this.state?.mode||this.pending?.name==='MODE')&&!this.state?.rec&&!this.state?.busy;
     clearTimeout(this.timer);
+    clearInterval(this.pulse);
+    this.pictures.reset();
     if(this.pending){
       clearTimeout(this.pending.timer);
       this.pending.reject(Error('lost'));
@@ -192,6 +295,7 @@ export class DisplayLink {
     }
     this.state=this.approval=null;
     this.closing=(async()=>{
+      try{if(exit&&this.writer)await bounded(this.writer.write(encode('MODE CONTROL')),250);}catch{}
       try{if(this.reader)await bounded(this.reader.cancel(),450);}catch{}
       try{this.reader?.releaseLock();}catch{}
       try{this.writer?.releaseLock();}catch{}

@@ -208,8 +208,37 @@
           <button type="button" id="displayConnect"></button>
           <button type="button" id="displayClose" class="icon"><svg aria-hidden="true"><use href="#close"/></svg></button>
         </header>
+        <div class="lcd-modes" role="group" id="displayModes">
+          <button type="button" data-mode="CONTROL" aria-pressed="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
+            <span>Control</span>
+          </button>
+          <button type="button" data-mode="VIDEO" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+            <span>Video</span>
+          </button>
+          <button type="button" data-mode="FILES" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7h10"/></svg>
+            <span data-en="Files">Archivos</span>
+          </button>
+        </div>
         <p id="displayMessage" role="status"></p>
-        <div class="lcd-body">
+        <div class="lcd-body" id="displayBody">
+          <section id="displayStage" hidden>
+            <div class="lcd-picture">
+              <canvas id="displayVideo" width="224" height="168" role="img" hidden></canvas>
+              <div id="displayWaiting">
+                <svg aria-hidden="true" viewBox="0 0 44 36"><path d="M3 12V4h9m20 0h9v8M3 24v8h9m20 0h9v-8M12 18h5l3-7 4 14 3-7h5"/></svg>
+                <span id="displayWaitingText"></span>
+                <button type="button" id="displayPattern" data-en="Test picture · 12 s">Probar imagen · 12 s</button>
+              </div>
+            </div>
+            <div class="lcd-video-info">
+              <strong id="displaySource"></strong>
+              <span id="displaySpeed"></span>
+              <button type="button" id="displayFull"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></svg></button>
+            </div>
+          </section>
           <section class="lcd-card">
             <div class="lcd-readout">
               <div>
@@ -251,7 +280,29 @@
             </section>
           </div>
         </div>
-        <details class="lcd-help">
+        <section id="displayFiles" hidden>
+          <header>
+            <div>
+              <h3 data-en="Recordings on the microSD">Grabaciones en la microSD</h3>
+              <p id="displayFileInfo"></p>
+            </div>
+            <button type="button" id="displayReload" data-en="Refresh">Actualizar</button>
+          </header>
+          <div id="displayTransfer" hidden>
+            <strong id="displayTransferName"></strong>
+            <span id="displayPercent"></span>
+            <progress id="displayProgress"></progress>
+            <button type="button" id="displayAbort" data-en="Cancel">Cancelar</button>
+          </div>
+          <p id="displayFilesNotice" role="status"></p>
+          <ul id="displayList"></ul>
+          <div class="lcd-pages" hidden id="displayPages">
+            <button type="button" id="displayBack" data-en="Previous">Anterior</button>
+            <span id="displayPage"></span>
+            <button type="button" id="displayMore" data-en="Next">Siguiente</button>
+          </div>
+        </section>
+        <details class="lcd-help" id="displayHelp">
           <summary data-en="Using BOOT without a computer">Usar BOOT sin la compu</summary>
           <dl>
             <dt data-en="One tap">Un toque</dt><dd data-en="Start or stop scanning. With video, start or stop recording.">Buscar o frenar. Con imagen, iniciar o parar la grabación.</dd>
