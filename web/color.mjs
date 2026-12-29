@@ -184,7 +184,7 @@ export class ChromaPlane {
   }
   // A sample may affect the four rows above and below. Expiration changes
   // the same band even if another part of the picture still has color.
-  takeBand(now) {
+  takeBand(now,scaleY=1) {
     let first=this.firstDirty,last=this.lastDirty;
     this.firstDirty=Infinity;
     this.lastDirty=-1;
@@ -203,45 +203,80 @@ export class ChromaPlane {
       }
     }
     for (let y=0; y<this.touched.length; y++) if (this.touched[y]===2) this.touch(y);
-    return last<0?null:{top:Math.max(0,first-4),bottom:Math.min(this.at.length,last+5)};
+    return last<0?null:{top:Math.max(0,first-4)*scaleY,bottom:Math.min(this.at.length,last+5)*scaleY};
   }
-  // Samples are centred on groups of four pixels. Only interpolate close
-  // measured lines. Missing or expired colour falls back to the received Y.
-  apply(output,valid,now,saturation,steady=false,topY=0,bottomY=this.at.length,source=null,rows=null) {
+  // Samples are centred on groups of pixels across the row. Only interpolate close
+  // measured lines. When scaleY is 2 (480/576 woven output), source holds packed
+  // 8-bit pre-contrast woven luma while wireSource holds the wire RGBA buffer.
+  apply(output,valid,now,saturation,steady=false,topY=0,bottomY=this.at.length,source=null,rows=null,scaleY=1,wireSource=null,blended=null,blendedLuma=null) {
     if (!this.fresh(now) || !saturation) return;
     const scale = saturation * 255 / 16, {width,cell,pairWindow} = this;
     const {at,arrival} = this;
     const minTime = now - chromaAge;
+    const expandSrc = scaleY === 2 ? wireSource : source;
+    const gainTab = colorGain;
     for (let y=topY;y<bottomY;y++) {
-      if (!valid[y] || (rows && !rows[y])) continue;
-      let above=y, below=y;
-      while (above>=0 && y-above<=4 && at[above]<=minTime) above--;
-      while (below<at.length && below-y<=4 && at[below]<=minTime) below++;
-      const top=above>=0 && y-above<=4, bottom=below<at.length && below-y<=4;
+      const hasRow = scaleY === 2 ? (valid[y] || valid[y^1]) : valid[y];
+      if (!hasRow || (rows && !rows[y])) continue;
+      const yWire = scaleY === 2 ? y >> 1 : y;
+      const yFrac = scaleY === 2 ? y * .5 : y;
+      let above=yWire, below=scaleY === 2 ? Math.min(at.length-1,yWire+(y&1)) : y;
+      while (above>=0 && yWire-above<=4 && at[above]<=minTime) above--;
+      while (below<at.length && below-yWire<=4 && at[below]<=minTime) below++;
+      const top=above>=0 && yWire-above<=4, bottom=below<at.length && below-yWire<=4;
       if (!top && !bottom) continue;
       if (!top) above=below;
       if (!bottom) below=above;
-      const f = above===below ? 0 : (y-above)/(below-above);
-      const a=this.expand(above,steady,source),b=above===below?a:this.expand(below,steady,source);
+      const f = above===below ? 0 : Math.max(0,Math.min(1,(yFrac-above)/(below-above)));
+      const a=this.expand(above,steady,expandSrc),b=above===below?a:this.expand(below,steady,expandSrc);
       const stamp=Math.max(at[above],at[below]);
-      const baseline=above!==y && source && arrival && arrival[y]>stamp+pairWindow &&
-        this.referenceAt[y]===stamp ? this.reference : null;
-      // Judge the original sample before contrast affects the display.
+      const baseline=above!==yWire && expandSrc && arrival && arrival[yWire]>stamp+pairWindow &&
+        this.referenceAt[yWire]===stamp ? this.reference : null;
+      // Judge the original pre-contrast sample (using deinterlaced luma on blended rows).
       // The pixels of a cell share each motion weight, just as on the wire.
-      const original=source||output;
-      let i=y*width*4, factor=scale;
-      for (let x=0;x<width;x++,i+=4) {
-        if (baseline && x%cell===0) {
-          const i=y*CELLS+x/cell;
-          factor=scale*this.trust(source,i,baseline[i]);
+      const useBlended = !!(blended && blendedLuma && blended[y]);
+      const original = useBlended ? blendedLuma : (source || output);
+      const origStride = (useBlended || (scaleY === 2 && source)) ? 1 : 4;
+      const origRow = !useBlended && scaleY === 2 && source && !valid[y] ? (y ^ 1) : y;
+      let i=y*width*4, origI=origRow*width*origStride;
+      if (baseline) {
+        let factor=scale;
+        for (let x=0;x<width;x++,i+=4,origI+=origStride) {
+          if (x%cell===0) {
+            const ci=yWire*CELLS+x/cell;
+            factor=scale*this.trust(expandSrc,ci,baseline[ci]);
+          }
+          const g=gainTab[original[origI]];
+          if (!g) continue;
+          const level=output[i], gain=g*factor;
+          const cb=(a[x]+(b[x]-a[x])*f-8)*gain;
+          const cr=(a[width+x]+(b[width+x]-a[width+x])*f-8)*gain;
+          output[i]=level+1.402*cr;
+          output[i+1]=level-.344136*cb-.714136*cr;
+          output[i+2]=level+1.772*cb;
         }
-        const level=output[i], gain=colorGain[original[i]]*factor;
-        if (!gain) continue;
-        const cb=(a[x]+(b[x]-a[x])*f-8)*gain;
-        const cr=(a[width+x]+(b[width+x]-a[width+x])*f-8)*gain;
-        output[i]=level+1.402*cr;
-        output[i+1]=level-.344136*cb-.714136*cr;
-        output[i+2]=level+1.772*cb;
+      } else if (f===0) {
+        for (let x=0;x<width;x++,i+=4,origI+=origStride) {
+          const g=gainTab[original[origI]];
+          if (!g) continue;
+          const level=output[i], gain=g*scale;
+          const cb=(a[x]-8)*gain;
+          const cr=(a[width+x]-8)*gain;
+          output[i]=level+1.402*cr;
+          output[i+1]=level-.344136*cb-.714136*cr;
+          output[i+2]=level+1.772*cb;
+        }
+      } else {
+        for (let x=0;x<width;x++,i+=4,origI+=origStride) {
+          const g=gainTab[original[origI]];
+          if (!g) continue;
+          const level=output[i], gain=g*scale;
+          const cb=(a[x]+(b[x]-a[x])*f-8)*gain;
+          const cr=(a[width+x]+(b[width+x]-a[width+x])*f-8)*gain;
+          output[i]=level+1.402*cr;
+          output[i+1]=level-.344136*cb-.714136*cr;
+          output[i+2]=level+1.772*cb;
+        }
       }
     }
   }
