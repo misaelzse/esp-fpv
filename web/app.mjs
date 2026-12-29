@@ -7,6 +7,9 @@ import {setupLanguage, setupMonitor} from './monitor.mjs';
 import {Picture, PictureRates, VideoLinkStats, Receiver, Stream, VideoSize} from './stream.mjs';
 import {open} from './usb.mjs';
 import {Capture} from './capture.mjs';
+import {LinePicture, LineQueue} from './signal-view.mjs';
+import {signalKind} from './signal-mode.mjs';
+import {setupSignals,signalName,signalHz} from './signal-ui.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('picture');
@@ -31,11 +34,18 @@ const objects = setupObjects();
 const panels = setupRadio(render);
 const processed = $('processed'), enlarger = new Enlarger($('enlarged'));
 const look = setupLook(() => current?.pic,
-  picture => { if (picture) enlarger.draw(processed.hidden ? canvas : processed); else enlarger.hide(); });
+  picture => { if (picture && !picture.signal) enlarger.draw(processed.hidden ? canvas : processed); else enlarger.hide(); });
 const preview = new URLSearchParams(location.search).get('demo');
 const capture = new Capture(canvas, render, () => report('capture'));
 
+const smallDevice=!!(onAndroid || navigator.userAgentData?.mobile || /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1));
+const updateSignals=setupSignals(tr,()=>({s:current,recording:capture.recording}),render,smallDevice);
+
 const messages = {
+  signal: ['No se pudo reconstruir la señal. Revisá el archivo y el navegador.', 'Signal decoding failed. Check the file and browser.'],
+  rows: ['La prueba de señal no dio imagen. Se solicitó volver a filas.', 'The signal test did not produce a picture. Requested rows again.'],
+  unconfirmed: ['Formato sin confirmar. Volvé a conectar el receptor.', 'Format unconfirmed. Reconnect the receiver.'],
   tuning: ['La C5 no confirmó el cambio. Revisá el canal y volvé a elegirlo.', 'The C5 did not confirm the change. Check the channel and select it again.'],
   profile: ['La C5 no confirmó el tamaño. Esperá el próximo informe o reconectá el USB.', 'The C5 did not confirm the size. Wait for a new status report or reconnect USB.'],
   scan: ['La C5 no confirmó el final de la búsqueda. Comprobá la sintonía.', 'The C5 did not confirm the end of the scan. Check the receiver channel.'],
@@ -100,7 +110,7 @@ $('videoSize').onchange=event=>chooseProfile(event.target.value);
 
 function updateProfile(rx, visible) {
   const p=rx?.profiles;
-  const available=!!(p?.supported && rx.confirmed && visible && !p.test);
+  const available=!!(p?.supported && rx.confirmed && visible && !p.test && !rx.lines.busy);
   $('benchSizes').hidden=$('quality').hidden=$('moreSizes').hidden=!available;
   if (!available) return;
   const blocked=!!(capture.recording || p.pending || p.failed || rx.tuner.busy || rx.tuner.trial);
@@ -184,7 +194,7 @@ function render() {
     checking ? tr('Probando ', 'Trying ') + checking.id :
     found ? tr('Encontrado · ', 'Found · ') + tuner.current.id : title);
   const testCard = !!s?.rx?.profiles.test;
-  const switching = !!s?.rx?.profiles.pending;
+  const switching = !!(s?.rx?.profiles.pending || s?.rx?.lines.pending || s?.rx?.lines.unsure);
   const source = live ? testCard ? tr('Prueba C5','C5 test') : 'USB' : s?.kind === 'sample' ? tr('Simulación', 'Simulation') : s ? tr('Archivo', 'File') : tr('Sin conexión', 'Offline');
   set($('source'), source);
   $('lockTag').hidden = !found;
@@ -198,15 +208,19 @@ function render() {
   if (s) s.health=health;
   const status=health==='paused' ? tr('Pausa','Paused') : health ? tr('Parcial','Partial') : '';
   const complete=visible && s.rates.complete!=null && phase!=='ended' ? locale.fps(s.rates.complete) : '';
-  set($('rate'),status||complete);
+  const signalRate=visible && pic?.signal && phase!=='ended' ? signalHz(s) : null;
+  const signalPaused=health==='paused';
+  const counter=signalRate==null ? (pic?.signal==='samples'?'I/Q':complete) : signalRate+' L/s';
+  set($('rate'),signalPaused?status:(pic?.signal?counter:status||complete));
   set($('refreshStatus'),status);
   document.body.toggleAttribute('data-stale',!!health);
-  const rateTitle = health==='paused' ? tr('Sin filas nuevas durante 400 ms o más.','No new rows for at least 400 ms.') :
+  const rateTitle = signalPaused ? tr('Sin filas nuevas durante 400 ms o más.','No new rows for at least 400 ms.') :
+    pic?.signal ? tr('Líneas reconstruidas por segundo, sin contar las interpoladas.','Decoded lines per second, excluding interpolation.') :
     health ? tr('Solo se renueva parte de la imagen.','Only part of the picture is updating.') :
     live ? tr('Imágenes completas recibidas por USB por segundo.',
     'Complete pictures received per second over USB.') : '';
   if ($('rate').title!==rateTitle) $('rate').title=rateTitle;
-  set($('standard'), pic?.width ? (pic.pal ? 'PAL' : 'NTSC') + ' · ' + (pic.four ? 4 : 8) + tr(' bits', '-bit') : 'PAL / NTSC');
+  set($('standard'), pic?.width ? (pic.pal ? 'PAL' : 'NTSC') + ' · ' + (pic.signal ? signalName(pic.signal,tr) : (pic.four ? 4 : 8) + tr(' bits', '-bit')) : 'PAL / NTSC');
   set($('videoMode'),pic?.width ? $('standard').textContent : '—');
   set($('dimensions'), pic?.width ? pic.width + ' × ' + pic.height : '—');
   if ($('freshRows').hidden===showFresh)
@@ -218,7 +232,12 @@ function render() {
     set($('drawRate'),s.rates.display==null?'—':'≈'+locale.fps(s.rates.display));
     set($('freshRows'), n+' / '+pic.height);
   } else if (!showFresh) set($('freshRows'),'—');
-  set($('rows'), s ? String(s.decoder.good) : '—');
+  if(showFresh && pic.signal) {
+    set($('usbRate'),signalRate==null?'—':signalRate+' L/s');
+    set($('drawRate'),s.rates.display==null?'—':Math.round(s.rates.display*pic.height)+' L/s');
+  }
+  set($('rows'), s ? String(s.decoder.good+s.decoder.signalLines) : '—');
+  updateSignals(s,visible,capture.recording);
   set($('damaged'), s ? String(s.decoder.bad) : '—');
   $('photo').disabled = !visible;
   $('photo').ariaLabel = tr('Guardar foto PNG', 'Save PNG photo');
@@ -249,11 +268,13 @@ function render() {
     : transport.value === 'usb' ? tr('WebUSB requiere acceso a la interfaz de datos de la C5. En Android usá un cable OTG.', 'WebUSB needs access to the C5 data interface. Use an OTG cable on Android.')
     : tr('Elegí el puerto USB de la C5. Cerrá antes el monitor serie y otras apps que usen el puerto.', 'Select the C5 USB port. First close any serial monitor or app using the port.');
   set($('advice'), advice);
-  const warning = notice || tuner?.error || (s?.rx?.profiles.failed ? 'profile' : '');
+  const fm=s?.rx?.lines;
+  const warning = notice || tuner?.error || (s?.rx?.profiles.failed ? 'profile' :
+    fm?.unsure ? 'unconfirmed' : fm?.failed ? 'rows' : '');
   $('notice').hidden = !warning;
   set($('notice'), warning ? tr(...messages[warning]) : '');
   if (phase === 'idle' && !serial && !usb) set($('help'), advice);
-  updateMonitor(s?.file ? 'file' : s?.kind || 'idle', visible, locale.lang, !!pending, !!tuner?.ready);
+  updateMonitor(s?.file ? 'file' : s?.kind || 'idle', visible, locale.lang, !!pending, !!tuner?.ready, !!(s?.rx?.lines.supported && (s.rx.lines.busy || s.queue || s.resumeUntil>now)));
   objects.update(visible, locale.lang, !s);
   $('objectExample').hidden = s?.kind !== 'sample' || s.objectExample || !!capture.recording || !!tuner?.busy;
   updateProfile(s?.rx,visible);
@@ -324,16 +345,82 @@ function draw(s, time) {
 function clearPicture(s) {
   if (s.paint) cancelAnimationFrame(s.paint);
   s.paint = 0;
+  s.queue?.close();
+  s.queue=null;
+  s.inputMode=null;
+  s.lastPacket=-Infinity;
+  s.rates.reset(performance.now());
   s.epoch = s.tuner?.epoch || 0;
   s.drawn = false;
   s.nextDraw = -Infinity;
   s.pic = new Picture();
+  s.buffer=s.image=null;
   s.linkStats?.reset(performance.now());
   s.buffer = s.image = null;
   s.rates.reset(performance.now());
   capture.stop();
   look.draw(null);
   ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+function receiveSignal(s,packet,wire) {
+  if(current!==s || s.tuner?.busy || (!s.rx && !s.file)) return;
+  const mode=signalKind(packet), now=s.receivedAt;
+  if(s.rx) {
+    const lines=s.rx.lines;
+    if(lines.mode!==mode || lines.pending || lines.unsure) lines.report(mode,now);
+    // On reopening a board, return to default rows as soon as the
+    // receiver and the version are known. Files never have a receiver.
+    if(smallDevice || lines.mode!==mode || lines.wanted!==mode ||
+       !lines.supported || lines.pending || lines.unsure) return;
+  }
+  if((s.tuner && s.epoch!==s.tuner.epoch) ||
+     (s.queue && (s.inputMode!==mode || s.inputPAL!==packet.pal || (s.rx && now-s.lastPacket>=400))) ||
+     (!s.queue && s.pic.width)) clearPicture(s);
+  if(!s.queue) {
+    const failure=()=>{
+      if(current!==s) return;
+      if(!s.rx) return stop('signal');
+      clearPicture(s);
+      s.rx.lines.fallback(performance.now(),'decoder');
+      render();
+    };
+    try {
+      s.inputMode=mode;
+      s.inputPAL=packet.pal;
+      s.queue=new LineQueue(frame=>acceptSignal(s,mode,frame),failure);
+    } catch { failure();return; }
+  }
+  s.lastPacket=now;
+  s.queue.push(wire,now);
+}
+
+function acceptSignal(s,mode,frame) {
+  if (current!==s || s.tuner?.busy || s.inputMode!==mode ||
+      (s.tuner && s.epoch!==s.tuner.epoch) ||
+      (s.rx && (s.rx.lines.mode!==mode || s.rx.lines.wanted!==mode))) return;
+  if(!s.pic.signal) {
+    s.pic=new LinePicture(mode,frame.width,frame.height);
+    s.rates.reset(performance.now());
+  }
+  s.pic.accept(frame);
+  if(s.rx) {
+    s.rx.lines.painted();
+    s.rx.row(s.pic.lastAt);
+  }
+  s.firstY=0;
+  s.lastY=s.pic.height-1;
+  if(!s.paint) schedule(s);
+}
+
+function endFile(s) {
+  if(current!==s) return;
+  if(!s.pic.width) return stop(s.decoder.signalLines?'signal':'file');
+  s.queue?.close();
+  s.kind='ended';
+  capture.stop();
+  clearInterval(s.tick);
+  render();
 }
 
 function begin(kind) {
@@ -349,6 +436,11 @@ function begin(kind) {
   s.decoder = new Stream(row => {
     if (s.tuner?.busy) return;
     if (s.tuner && s.epoch !== s.tuner.epoch) clearPicture(s);
+    if(s.rx?.lines.busy) {
+      s.rx.lines.report('rows',s.receivedAt);
+      if(s.rx.lines.mode!=='rows') return;
+    }
+    if(s.queue || s.pic.signal) clearPicture(s);
     s.rx?.row(s.receivedAt);
     if (s.rx && (s.pic.width !== row.width || s.pic.height !== row.height ||
         s.pic.pal !== row.pal || s.pic.four !== row.four)) {
@@ -370,15 +462,20 @@ function begin(kind) {
       s.lastY = Math.max(s.lastY,row.y);
     }
   }, text => {
+    const previous=s.rx?.lines.mode;
     s.rx?.line(text, s.receivedAt);
+    if(previous!==s.rx?.lines.mode) {
+      s.resumeUntil=s.receivedAt+1500;
+      clearPicture(s);
+    }
     s.linkStats?.report(text,s.tuner,s.receivedAt);
     s.sizes?.sync(s.receivedAt,capture.recording,text);
     // A device-side channel change can follow an old row in the same read.
     if (s.tuner && s.epoch !== s.tuner.epoch) render();
   }, color => {
-    if (current !== s || s.tuner?.busy || (s.tuner && s.tuner.epoch !== s.epoch)) return;
+    if (current !== s || s.queue || s.pic.signal || s.tuner?.busy || (s.tuner && s.tuner.epoch !== s.epoch)) return;
     if (s.pic.putColor(color,s.receivedAt ?? performance.now()) && !s.paint) schedule(s);
-  });
+  }, (packet,wire)=>receiveSignal(s,packet,wire));
   s.tick = setInterval(() => {
     const now = performance.now();
     s.example?.tick(now);
@@ -415,7 +512,7 @@ function keepScreenOn(on) {
 }
 
 // Reading goes on while an answer of the board is due, or a hidden page would report it as lost.
-const restful = ({rx, tuner}) => rx.phase === 'video' && !tuner.busy && !tuner.trial && !rx.profiles.pending && !capture.recording;
+const restful = ({rx, tuner}) => rx.phase === 'video' && !tuner.busy && !tuner.trial && !rx.profiles.pending && !rx.lines.pending && !capture.recording;
 
 async function stop(reason = null) {
   const s = current;
@@ -425,6 +522,7 @@ async function stop(reason = null) {
   s.resume?.();
   clearInterval(s.tick);
   clearTimeout(s.play);
+  s.queue?.close();
   if (s.paint) cancelAnimationFrame(s.paint);
   capture.stop();
   look.draw(null);
@@ -479,7 +577,7 @@ async function connect(manual=false) {
   const s = begin('live');
   s.port = port;
   s.rx = new Receiver(command => {
-    port.send(command, s.rx.tuner.named, s.rx.profiles.supported).catch(() => {
+    port.send(command, s.rx.tuner.named, s.rx.profiles.supported, s.rx.lines.supported).catch(() => {
       if (current === s) stop('lost');
       else if (pending === 'closing') notice = 'closing';
     });
@@ -487,7 +585,7 @@ async function connect(manual=false) {
   s.tuner = s.rx.tuner;
   let store;
   try { store = window.localStorage; } catch {}
-  s.sizes = new VideoSize(s.rx,store,onAndroid || navigator.userAgentData?.mobile || /iPhone|iPad|iPod/i.test(navigator.userAgent));
+  s.sizes = new VideoSize(s.rx,store,smallDevice);
   keepScreenOn(!document.hidden);
   render();
   try {
@@ -539,15 +637,14 @@ async function playback(file, previewPage) {
     let offset = 0;
     const feed = () => {
       if (current !== s) return;
+      s.receivedAt=performance.now();
       s.decoder.push(bytes.subarray(offset, offset + 8192));
       offset += 8192;
       if (offset >= bytes.length) {
-        if (!s.decoder.good) return stop(s.kind);
+        if (!s.decoder.good && !s.decoder.signalLines) return stop(s.kind);
         if (file) {
-          s.kind = 'ended';
-          capture.stop();
-          clearInterval(s.tick);
-          render();
+          if (s.queue) s.queue.finish(()=>endFile(s));
+          else endFile(s);
           return;
         }
         s.decoder.boundary();

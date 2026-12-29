@@ -30,6 +30,12 @@ for (const [page,entry,styles] of [['index.html','app.mjs',['viewer.css','radio/
     .replace(/<script src="[^"]+" type="module"><\/script>/,()=>'<style>'+css+'</style>');
   let sample = '';
   if (page === 'index.html') {
+    const lines = await rolldown({input:fileURLToPath(new URL('signal-worker.mjs',root)),platform:'browser'});
+    const part = await lines.generate({format:'iife',sourcemap:false});
+    await lines.close();
+    if (part.output.length!==1 || !part.output[0].code) throw Error('Expected one line worker');
+    const body=part.output[0].code.replace(/<\/script/gi,'<\\/script');
+    sample += '<script type="text/plain" id="packedLines">'+body+'</script>';
     const data = await readFile(new URL('sample.stream',root));
     sample += '<template id="packedSample">'+data.toString('base64')+'</template>';
     const example = await readFile(new URL('objects.stream',root));

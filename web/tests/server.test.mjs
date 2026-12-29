@@ -34,7 +34,7 @@ test('the application uses only its static public files', async () => {
   assert.equal(index.status,200);
   assert.match(index.headers['permissions-policy'],/camera=\(\), microphone=\(\)/);
   assert.match(index.bytes.toString(),/script-src 'self'/);
-  for (const module of ['app','stream','usb','capture','monitor','camera','tuner','channel-ui','look','objects','radio/panel','radio/telemetry','radio/telemetry-view','radio/layout','radio/sticks','radio/bench','radio/transmitter','radio/link','radio/protocol','radio/station','radio/drive','radio/arm-switch','radio/arm-texts']) {
+  for (const module of ['app','stream','usb','signal-line','signal-picture','signal-worker','signal-mode','signal-view','signal-packet','signal-ui','capture','monitor','camera','tuner','channel-ui','look','objects','radio/panel','radio/telemetry','radio/telemetry-view','radio/layout','radio/sticks','radio/bench','radio/transmitter','radio/link','radio/protocol','radio/station','radio/drive','radio/arm-switch','radio/arm-texts']) {
     const response = await read('/'+module+'.mjs');
     assert.equal(response.status,200);
     assert.match(response.headers['content-type'],/^text\/javascript/);

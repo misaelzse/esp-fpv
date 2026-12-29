@@ -43,7 +43,7 @@ export class SignalPicture {
     const line = this.spare.pop();
     if (!this.decoder.read(packet, line)) { this.damaged++; this.spare.push(line); return false; }
     this.lines++;
-    const next = {line, now, field: packet.field, y: packet.y, lower: packet.lower, painted: false}, held = this.held;
+    const next = {line, now, field: packet.field, y: packet.y, raw: packet.coded===false, lower: packet.lower, painted: false}, held = this.held;
     if (held) {
       const neighbor = held.field === next.field && held.lower === next.lower &&
         now - held.now < SAME_MOMENT && held.y + 1 === next.y;
@@ -70,7 +70,9 @@ export class SignalPicture {
     taken.painted = true;
     this.mix(row, now - this.at[row] < FORGET);
     this.at[row] = now;
-    if (above >= 0 && row > above && row - above <= REACH && now - this.at[above] < SAME_MOMENT) this.fill(above, row);
+    // Every raw measurement can be more than a second apart. Keep
+    // actual samples until that row returns, even across nearby pairs.
+    if (!taken.raw && above >= 0 && row > above && row - above <= REACH && now - this.at[above] < SAME_MOMENT) this.fill(above, row);
     this.previous = row;
     this.onLine?.(row, now);
   }

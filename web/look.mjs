@@ -575,6 +575,13 @@ export function setupLook(current,shown=()=>{}) {
 
   function refresh(picture,force) {
     const now=performance.now();
+    // Whole signal lines already include the two fields and recovered
+    // color. A second pass through the row filters would discard it.
+    if (picture?.signal) {
+      signalControls(null,now);
+      overlay.hidden=true;
+      return;
+    }
     const tinted=signalControls(picture,now);
     const interlaced=!!picture?.interlaced;
     // Switching between gray and color invalidates the entire output.

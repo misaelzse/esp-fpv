@@ -1122,3 +1122,11 @@ body[data-input="live"][data-picture] #scanButton span {
 @media (max-height:475px) and (max-width:550px) {
   #quality { top: auto; bottom: calc(var(--safe-bottom) + 46px); }
 }
+
+/* C5 whole-line reconstruction replaces row-specific image filters. */
+#lineChoices {padding:0 0 12px;border-bottom:1px solid var(--edge);margin-bottom:10px}
+#lineChoices select {width:min(55%,176px);min-width:0}
+#lineChoices small {display:block;margin-top:3px;font-size:12px;opacity:.72}
+#lineHealth {margin:6px 0 0;font-size:13px;font-variant-numeric:tabular-nums}
+#imageDrawer[data-lines] :is(.palettes,#colorNote,#signalColors),
+#imageDrawer[data-lines] .setting:has(:is(#autoContrast,#denoise)) {display:none}

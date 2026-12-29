@@ -235,14 +235,17 @@
         <h3 data-en="Video details">Datos de video</h3>
         <dl>
           <dt data-en="Format">Formato</dt><dd id="videoMode">—</dd>
-          <dt data-en="Resolution">Resolución</dt><dd id="dimensions">—</dd>
+          <dt id="resolutionLabel" data-en="Resolution">Resolución</dt><dd id="dimensions">—</dd>
           <dt id="completeLabel" hidden data-en="Full pictures">Imágenes completas</dt><dd id="completeRate" hidden>—</dd>
           <dt id="usbLabel" hidden data-en="USB · rows">USB · filas</dt><dd id="usbRate" hidden>—</dd>
           <dt id="drawLabel" hidden data-en="Viewer · rows">Visor · filas</dt><dd id="drawRate" hidden>—</dd>
           <dt id="freshLabel" hidden data-en="Rows in 100 ms">Filas en 100 ms</dt>
           <dd id="freshRows" hidden>—</dd>
+          <dt id="signalLabel" hidden data-en="Decoded lines">Líneas decodificadas</dt><dd id="signalRate" hidden>—</dd>
+          <dt id="dropLabel" hidden data-en="Skipped by viewer">Omitidas en el visor</dt><dd id="signalDrops" hidden>—</dd>
           <dt data-en="Valid rows">Filas válidas</dt><dd id="rows">—</dd><dt data-en="CRC errors">Errores de CRC</dt><dd id="damaged">—</dd>
         </dl>
+        <p id="lineNote" hidden class="detail" data-en="L/s counts actual lines, excluding interpolation. The grid includes both fields. Each position counts once in 100 ms. Camera delay is unknown.">L/s cuenta las líneas reales sin interpolación. La cuadrícula incluye ambos campos. En 100 ms cada posición cuenta una vez. Se desconoce la demora de la cámara.</p>
         <p id="freshNote" class="detail" hidden data-en="The video counter counts pictures with every brightness row received. ≈ divides incoming or drawn rows by picture height. The picture can update at 0 full fps. The 100 ms count includes each row once. Camera delay is unknown.">El contador del video suma imágenes que recibieron todas las filas de brillo. ≈ divide las filas recibidas o dibujadas por la altura. La imagen puede renovarse con 0 fps completos. En 100 ms se cuenta cada fila una vez. Se desconoce la demora de la cámara.</p>
         <p class="detail" data-en="Photos and clips stay on this device. Recording stops at 5 min or about 64 MiB.">Las fotos y los clips quedan en este equipo. Cada grabación dura hasta 5 min o unos 64 MiB.</p>
       </dialog>
@@ -293,6 +296,21 @@
           <button class="icon" id="closeImage" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
         </div>
         <div id="imageTools"></div>
+        <section id="lineChoices" hidden>
+          <div class="setting" id="lineSelect">
+            <label for="lineMode"><span data-en="USB video">Video por USB</span>
+              <small data-en="Experimental">Experimental</small>
+            </label>
+            <select id="lineMode" aria-describedby="lineHint" autocomplete="off">
+              <option value="rows" data-en="Rows · default">Filas de la C5</option>
+              <option value="coded" data-en="16-step phase">Fase 16</option>
+              <option value="fine" data-en="32-step phase">Fase 32</option>
+              <option value="samples" data-en="I/Q · measure">I/Q · medir</option>
+            </select>
+          </div>
+          <p class="radioDetail" id="lineHint" role="status"></p>
+          <p id="lineHealth" hidden></p>
+        </section>
         <div class="objectSettings">
           <div class="setting">
             <label for="detectObjects"><span data-en="Detect objects">Detectar objetos</span>

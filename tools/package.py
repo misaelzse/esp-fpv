@@ -102,7 +102,7 @@ def sources():
         'web/*.mjs','web/index.html','web/capturadora.html','web/viewer.css','web/object-worker.js',
         'web/package.json','web/package-lock.json',
         'web/objects.stream','web/sample.stream','web/radio/*.mjs','web/radio/*.css',
-        'web/tests/*.mjs','web/tests/*.cjs','web/tests/*.py',
+        'web/tests/*.mjs','web/tests/*.cjs','web/tests/*.py','web/tests/line-source.c',
         'radio/LICENSE','radio/NOTICE','radio/test.sh','radio/tests/*.c','radio/tests/*.mjs',
         'radio/tests/firmware/*.c','radio/tests/firmware/*.h','radio/tests/firmware/esp_idf/**/*.h',
         'radio/firmware/src/*.h','radio/firmware/src/*.c',

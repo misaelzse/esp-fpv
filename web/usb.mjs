@@ -1,3 +1,4 @@
+import {isLineKey,lineStatus} from './signal-mode.mjs';
 import {PortReader} from './port-reader.mjs';
 
 // Native ESP USB Serial/JTAG. Device selection stays inside the user's click.
@@ -102,7 +103,7 @@ async function probe(port,kind,expected,signal,manual) {
         line='';bad=false;
         if (!row) continue;
         // The board may still hold the closing line of the last session: off frames=...
-        const picture=/^(C5VRX5 version=\S+|USBVIDEO (?:off (?:depth=[48]bit|frames=\d+)|on (?:std=\S+ depth=[48]bit|\d+x\d+\/\d+ [48]bit)))(?: |$)/.test(row);
+        const picture=lineStatus.test(row) || /^(C5VRX5 version=\S+|USBVIDEO (?:off (?:depth=[48]bit|frames=\d+)|on (?:std=\S+ depth=[48]bit|\d+x\d+\/\d+ [48]bit)))(?: |$)/.test(row);
         if (video ? picture : checkingId && row===expected) {
           valid=true;
           return prefix;
@@ -271,10 +272,11 @@ export async function open(type, browser = navigator, options = {}) {
   let closing = false;
   return {
     read: () => port.read(),
-    send(command, named = false, profile = false) {
+    send(command, named = false, profile = false, lines = false) {
       const channel = named === true && typeof command === 'string' && /^@[RABEFL][1-8]$/.test(command);
       const size = profile === true && (command === 'P' || command === 'p');
-      if (closing || (!channel && !size && !['T', 'V', 'b', 'c', 's'].includes(command))) return Promise.reject(Error('command'));
+      const whole = lines===true && isLineKey(command);
+      if (closing || (!channel && !size && !whole && !['T', 'V', 'b', 'c', 's'].includes(command))) return Promise.reject(Error('command'));
       const data = Uint8Array.from(command, c => c.charCodeAt(0));
       queue = queue.then(() => port.write(data));
       return queue;

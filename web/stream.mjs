@@ -1,6 +1,7 @@
 // Decoder for the C5VRX groundstation USB row format. See README.md for the wire reference.
 import {Tuner, caption} from './tuner.mjs';
 import {CELLS, ChromaPlane, fieldsOf, hasColor} from './color.mjs';
+import {SignalMode} from './signal-mode.mjs';
 import {readSignal, signalLength} from './signal-packet.mjs';
 
 // table[256 * k + n] is the remainder of byte n followed by k zero bytes, so
@@ -30,7 +31,7 @@ const LOWER_HALF = 8; // the row of an interlaced picture lies half a row lower
 // Keep at most one partial packet between reads. A damaged length can never reserve
 // memory, and a failed CRC cannot hide a complete packet nested in the damaged one.
 export class Stream {
-  // onSignal takes whole lines of the received signal (signal-line.mjs). Without it they are looked for as damaged rows.
+  // onSignal takes whole lines of the received signal (signal-packet.mjs). Without it they are looked for as damaged rows.
   constructor(onRow, onText = () => {}, onColor = null, onSignal = null) {
     this.row = onRow;
     this.color = onColor;
@@ -349,7 +350,7 @@ export class VideoSize {
       this.initial = this.remember = this.pressure = null;
       return;
     }
-    if (!p.supported || !rx.confirmed || p.pending || rx.tuner.busy || rx.tuner.trial) {
+    if (rx.lines?.busy || !p.supported || !rx.confirmed || p.pending || rx.tuner.busy || rx.tuner.trial) {
       this.pressure = null;
       return;
     }
@@ -409,7 +410,7 @@ export class PictureRates {
     const elapsed = now - this.last;
     if (elapsed < 1000 || !pic.height) return;
     const hz = 1000 / elapsed;
-    this.complete = (pic.frames - this.frames) * hz;
+    this.complete = pic.signal ? null : (pic.frames - this.frames) * hz;
     this.input = (pic.totalRows - this.received) / pic.height * hz;
     this.display = (pic.drawnRows - this.painted) / pic.height * hz;
     this.last = now;
@@ -431,6 +432,7 @@ export class Receiver {
     this.phase = 'identify';
     this.tuner = new Tuner(send, {tryVideo:true});
     this.profiles = new Profiles(send);
+    this.lines = new SignalMode(this);
     this.epoch = 0;
     this.owned = false;
     this.confirmed = false;
@@ -441,7 +443,7 @@ export class Receiver {
   }
   get channel() { return caption(this.tuner.current); }
   chooseProfile(goal,now) {
-    return !this.closed && this.confirmed && !this.tuner.busy && !this.tuner.trial &&
+    return !this.closed && !this.lines.busy && this.confirmed && !this.tuner.busy && !this.tuner.trial &&
       this.profiles.request(goal,now);
   }
   row(now) {
@@ -467,14 +469,19 @@ export class Receiver {
       const revision = advertised.match(/^\d+\.\d+\.\d+-usbvideo(\d+)(?:\+[a-z0-9.-]+)?$/i);
       this.tuner.named = !!revision && Number(revision[1]) >= 3;
       const version=revision ? Number(revision[1]) : 0;
+      if (this.profiles.version!=null && this.profiles.version!==version) this.lines.reset();
       this.profiles.identify(version,now);
     }
     this.tuner.line(text,now);
-    if (text.startsWith('USBVIDEO')) this.profiles.observe(text,now);
+    if (text.startsWith('USBVIDEO')) {
+      this.lines.observe(text,now);
+      this.profiles.observe(text,now);
+    }
     if (/^USBVIDEO on\b/.test(text)) {
       this.confirmed = true;
     } else if (/^USBVIDEO refused\b/.test(text)) {
       this.profiles.reset();
+      this.lines.reset();
       this.tuner.enable(false);
       this.phase = 'refused';
       this.confirmed = false;
@@ -500,6 +507,7 @@ export class Receiver {
     }
     if (this.tuner.ready !== this.confirmed) this.tuner.enable(this.confirmed);
     this.profiles.tick(now);
+    this.lines.tick(now);
     this.tuner.tick(now);
     if (this.epoch !== this.tuner.epoch) {
       this.lastRow = -Infinity;
@@ -517,6 +525,7 @@ export class Receiver {
   }
   close() {
     if (this.closed) return;
+    this.lines.close();
     this.closed = true;
     this.profiles.reset();
     this.tuner.enable(false);

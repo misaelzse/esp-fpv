@@ -131,7 +131,7 @@ export function setupMonitor(videoMeasurements) {
   let previous, lastPicture, lastRadio, lastLang;
   update.beforePicture=flight.beforePicture;
   return update;
-  function update(mode, visible, lang, busy = false, radio = false) {
+  function update(mode, visible, lang, busy = false, radio = false, changingFormat = false) {
     const hasPicture = Boolean(visible);
     flight(mode,lang);
     if (lastLang !== lang) {
@@ -187,7 +187,7 @@ export function setupMonitor(videoMeasurements) {
       quiet(false);
       body.toggleAttribute('data-picture', hasPicture);
       body.toggleAttribute('data-radio', radio);
-      if (!hasPicture) imageDrawer.close();
+
       if (lastRadio !== radio && $('imageTools')) {
         const tools = radio ? $('imageTools') : $('leftRail');
         tools.append($('gridButton'), $('fitButton'));
@@ -205,6 +205,7 @@ export function setupMonitor(videoMeasurements) {
       lastPicture = hasPicture;
       lastRadio = radio;
     }
+    if (!hasPicture && !changingFormat && imageDrawer.open) imageDrawer.close();
     if (body.hasAttribute('data-quiet') && !$('notice').hidden) quiet(false);
     const hideSources = busy || mode !== 'idle';
     if ($('switcher').hidden !== hideSources) $('switcher').hidden = hideSources;
