@@ -43,6 +43,7 @@ stand_in made_usb driver/usb_serial_jtag.h driver/usb_serial_jtag_vfs.h esp_attr
 # Exercise the real receiver copies without compiling the peripheral setup.
 sed -n '/^static uint32_t rx_.*addr(void)/,/^\/\* Sampling phase:/{ /^\/\* Sampling phase:/!p; }' \
     "$main/transport.c" > "$tmp/observer_copy.inc"
+run_test layout -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/receiver/lcd_rows.c"
 run_test display -I"$here/lcd/main" "$here"/lcd/main/{drawing,key}.c
 run_test observer -I"$tmp"
 run_test ring_clock

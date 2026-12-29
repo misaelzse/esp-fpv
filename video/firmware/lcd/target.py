@@ -30,7 +30,7 @@ change(modules,'idf_component_register(', 'set(C5VRX_HWX lcd147)\nidf_component_
 change(modules,'"menu.c" "menu_ui.c" "menu_raster.c"','"lcd_menu.c"')
 interval(modules,'        # USB video','        "board_temperature.c"', '''        "usb_port.c" "ring_source.c" "vidcap.c" "chroma.c" "vidrow.c"
         "panel.c" "drawing.c" "key.c" "light.c" "card_check.c"
-        "lcd_receiver.c" "lcd_rows.c"
+        "lcd_receiver.c" "lcd_rows.c" "lcd_stream.c"
 ''')
 change(modules,'esp_driver_tsens esp_timer','esp_driver_spi esp_driver_rmt esp_lcd sdmmc esp_driver_sdspi vfs esp_driver_tsens esp_timer')
 
@@ -38,6 +38,11 @@ change(modules,'esp_driver_tsens esp_timer','esp_driver_spi esp_driver_rmt esp_l
 interval(main/'rf.c','    esp_err_t err = nvs_flash_init();','    /* No esp_netif_init','    esp_err_t err;\n')
 change(main/'rf.c','cfg.sta_disconnected_pm = false;', 'cfg.sta_disconnected_pm = false;\n    cfg.nvs_enable = 0;')
 interval(main/'settings.c','    nvs_handle_t h;\n    esp_err_t err = nvs_open(NAMESPACE, NVS_READWRITE', '\n}\n\nvoid settings_save(', '    (void)key; (void)data; (void)size;\n    return false;')
+# The LCD streams beside two 40 MHz PARLIO DMA channels. Give sampling first
+# access to the shared DMA fabric. An LCD transfer can tolerate a pause.
+change(main/'transport.c','#include "driver/parlio_rx.h"','#include "driver/parlio_rx.h"\n#include "hal/ahb_dma_ll.h"')
+change(main/'transport.c','    const int rx_channel = s_rx_dma_ch;', '    const int rx_channel = s_rx_dma_ch;\n    ahb_dma_ll_rx_set_priority(&AHB_DMA,rx_channel,2);')
+change(main/'transport.c','    const int tx_channel = s_tx_dma_ch;', '    const int tx_channel = s_tx_dma_ch;\n    ahb_dma_ll_tx_set_priority(&AHB_DMA,tx_channel,1);')
 # No pad may drive the DAC or its optional sample clock, even on bad settings.
 interval(main/'transport.c','    if (experimental_clock_d10()) {','    /* The driver owns','')
 change(main/'experimental.c','bool experimental_clock_d10(void) { return s_clock_d10; }','bool experimental_clock_d10(void) { return false; }')

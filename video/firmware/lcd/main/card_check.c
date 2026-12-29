@@ -9,6 +9,7 @@
 #include "esp_heap_caps.h"
 
 sd_status_t sd_status;
+static sdspi_dev_handle_t card_device;
 void sd_check(void)
 {
     sd_status=(sd_status_t){.result=ESP_FAIL};
@@ -48,7 +49,9 @@ void sd_check(void)
                 }
             }
         }
-        sdspi_host_remove_device(dev);
+        // Keep the device attached with CS high. IDF releases the pin back to
+        // floating input on removal, which is unsafe while the panel uses SPI.
+        card_device=dev;
     }
     sd_status.result=err;
     gpio_set_level(4,1);
