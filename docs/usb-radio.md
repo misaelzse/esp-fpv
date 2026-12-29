@@ -136,6 +136,7 @@ The apps keep an existing profile and do not store the phrase. The board stores 
 | Command | Answer |
 | --- | --- |
 | `MODES?` | `MODES 3`: Angle, Horizon and Air. ESP32-C3. A program without this answer has Angle and Horizon, and arms only in Angle |
+| `AUXES?` | `AUXES 6`: AUX3 to AUX8 move with [`BX`](control.md#commands). ESP32-C3. A program without this answer ends the session at a `BX` line |
 | `ELRSUID?` | `ELRSUID SET` or `ELRSUID NONE`. The profile itself is never sent |
 | `ELRSPHRASE <phrase>` | `OK` or `ERR`. Replaces the profile. On the ESP8266 only while **FLASH** is held |
 | `ELRSUID CLEAR` | `OK` or `ERR`. Removes the profile. C3 and C6 |
@@ -293,6 +294,7 @@ Las apps conservan un perfil existente y no guardan la frase. La placa guarda cu
 | Comando | Respuesta |
 | --- | --- |
 | `MODES?` | `MODES 3`: Angle, Horizon y Air. ESP32-C3. Un programa sin esta respuesta tiene Angle y Horizon, y arma solo en Angle |
+| `AUXES?` | `AUXES 6`: AUX3 a AUX8 se mueven con [`BX`](control.md#comandos). ESP32-C3. Un programa sin esta respuesta termina la sesión con una línea `BX` |
 | `ELRSUID?` | `ELRSUID SET` o `ELRSUID NONE`. El perfil nunca se envía |
 | `ELRSPHRASE <frase>` | `OK` o `ERR`. Reemplaza el perfil. En la ESP8266, solo con **FLASH** apretado |
 | `ELRSUID CLEAR` | `OK` o `ERR`. Borra el perfil. C3 y C6 |

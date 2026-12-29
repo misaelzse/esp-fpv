@@ -133,6 +133,7 @@ board  BA2 181 1 0 0 disarm 0
 | `BENCH65` | Starts a session. `ERR bench` without a link profile |
 | `DRIVE65` | Starts a session. The highest throttle, `1100` to `2000`. `ERR bench` without a link profile or with another number |
 | `B2` | Number, roll, pitch, yaw, throttle, mode, arm. The mode is `0` for Angle, `1` for Horizon and, in `DRIVE65`, `2` for Air: AUX2 low, middle or high. Another value ends the session. The number goes up by one from `00001` to `99999`. In `DRIVE65`, `00001` follows |
+| `BX` | AUX3 to AUX8, each `0`, `1` or `2` for low, middle or high, as in `BX 0 2 0 0 0 1`. Only in `DRIVE65`. It has no answer and does not keep the session alive. They begin low, and a wrong line ends the session |
 | `BA2` | Number, linked, asking to arm, arm channel high, reason, milliseconds since the request |
 | `STOP` | Ends the session |
 | `BEND` | Packets sent, sync packets, missed packets, listening windows, valid replies |
@@ -152,6 +153,16 @@ board  BA2 181 1 0 0 disarm 0
 
 A stick of `DRIVE65` arrives at the flight controller as from an ExpressLRS transmitter: 1000, 1500 and 2000 µs are 191, 992 and 1792 in CRSF.
 
+### Switches
+
+| Channel | In the app | In a session |
+| --- | --- | --- |
+| AUX1 | Arm switch | Low until every condition is met |
+| AUX2 | Flight mode | Low, middle or high |
+| AUX3 to AUX8 | Two or three positions each | Free, also in flight. Only in `DRIVE65` |
+
+The Modes tab of Betaflight decides what each channel does: beeper, turtle mode, LEDs or blackbox, for example. A switch arrives within 40 ms.
+
 ### Telemetry
 
 The board listens in one of every 16 packet slots and sends each valid reply over USB. A value disappears from the app when it expires.
@@ -162,6 +173,7 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 | `BR` | Replies | |
 | `BF` | Flight mode. Ending `*` disarmed and ready, `!` blocked, `?` waiting for GPS, none armed. `!FS!` is failsafe | 1.6 s |
 | `BS` | Number and bit mask of the reasons not to arm | |
+| `BT` | Temperature of the flight controller's processor in °C and its load in %. Betaflight 4.5 or newer. Every 4 seconds in `DRIVE65`, every 8 while the drone is armed | 20 s |
 | `BB` | Volts × 10, amperes × 10, mAh, percent | 2.4 s |
 | `BV` | Cells, volts × 100, amperes × 100, mAh | 2.4 s |
 | `BI` | Roll, pitch and yaw in radians × 10,000 | 1.2 s |
@@ -297,6 +309,7 @@ placa  BA2 181 1 0 0 disarm 0
 | `BENCH65` | Inicia una sesión. `ERR bench` sin perfil de enlace |
 | `DRIVE65` | Inicia una sesión. El gas máximo, de `1100` a `2000`. `ERR bench` sin perfil de enlace o con otro número |
 | `B2` | Número, alabeo, cabeceo, giro, gas, modo, armado. El modo es `0` para Angle, `1` para Horizon y, en `DRIVE65`, `2` para Air: AUX2 bajo, medio o alto. Otro valor termina la sesión. El número sube de a uno, de `00001` a `99999`. En `DRIVE65` sigue `00001` |
+| `BX` | AUX3 a AUX8, cada uno `0`, `1` o `2` para bajo, medio o alto, como en `BX 0 2 0 0 0 1`. Solo en `DRIVE65`. No tiene respuesta y no mantiene viva la sesión. Empiezan bajos, y una línea mal escrita termina la sesión |
 | `BA2` | Número, enlazado, pidiendo armar, canal de armado alto, motivo, milisegundos desde el pedido |
 | `STOP` | Termina la sesión |
 | `BEND` | Paquetes enviados, paquetes de sincronía, paquetes perdidos, ventanas de escucha, respuestas válidas |
@@ -316,6 +329,16 @@ placa  BA2 181 1 0 0 disarm 0
 
 Un stick de `DRIVE65` llega a la controladora de vuelo como desde un transmisor ExpressLRS: 1000, 1500 y 2000 µs son 191, 992 y 1792 en CRSF.
 
+### Llaves
+
+| Canal | En la app | En una sesión |
+| --- | --- | --- |
+| AUX1 | Llave de armado | Bajo hasta que se cumplen todas las condiciones |
+| AUX2 | Modo de vuelo | Bajo, medio o alto |
+| AUX3 a AUX8 | Dos o tres posiciones cada una | Libres, también en vuelo. Solo en `DRIVE65` |
+
+La pestaña Modes de Betaflight decide qué hace cada canal: buzzer, modo tortuga, luces o blackbox, por ejemplo. Una llave llega en menos de 40 ms.
+
 ### Telemetría
 
 La placa escucha en uno de cada 16 turnos de paquete y manda cada respuesta válida por USB. Un valor desaparece de la app cuando vence.
@@ -326,6 +349,7 @@ La placa escucha en uno de cada 16 turnos de paquete y manda cada respuesta vál
 | `BR` | Respuestas | |
 | `BF` | Modo de vuelo. Al final, `*` desarmado y listo, `!` bloqueado, `?` esperando GPS, nada armado. `!FS!` es failsafe | 1,6 s |
 | `BS` | Cantidad y máscara de bits de los motivos para no armar | |
+| `BT` | Temperatura del procesador de la controladora de vuelo en °C y su carga en %. Betaflight 4.5 o posterior. Cada 4 segundos en `DRIVE65`, cada 8 con el dron armado | 20 s |
 | `BB` | Voltios × 10, amperios × 10, mAh, porcentaje | 2,4 s |
 | `BV` | Celdas, voltios × 100, amperios × 100, mAh | 2,4 s |
 | `BI` | Alabeo, cabeceo y giro en radianes × 10.000 | 1,2 s |

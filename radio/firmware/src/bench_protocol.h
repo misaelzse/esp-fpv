@@ -33,6 +33,7 @@ typedef struct {
     /* Only DRIVE65 uses these. After arm went low, throttle stays there until the app has lowered its own. */
     unsigned highest_throttle;
     bool throttle_cut;
+    uint8_t aux[ELRS_SWITCHES - 1]; /* AUX3 to AUX8 */
 } bench_state_t;
 
 static bool bench_at_rest(bench_controls_t c) {

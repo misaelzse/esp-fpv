@@ -25,6 +25,7 @@ static struct {
     bool holds_switch; /* leaves the switch high after a refusal */
     int64_t crash_us;  /* after the drone has confirmed, or 0 */
     int64_t silent_us; /* of every two seconds after the drone has confirmed, it does not answer for so long */
+    bool moves_switches; /* AUX3 to AUX8, a second after the drone has confirmed */
     bool jitters;      /* like a browser: late timers, and pauses of up to 215 ms */
     enum { STOP_LINE, SILENT_APP, BUTTON, LONG_LINE, OTHER_PORT, BAD_LINE, LOST_DRONE, FAILSAFE, ENDS } end;
     int64_t end_us;    /* after the drone confirmed. NEVER: after all flights */
@@ -35,6 +36,8 @@ static struct {
     unsigned flights, refusals, number;
     char reason[16];
     bool asking; /* like the reason, in the last answer of the board */
+    bool switches_moved;
+    uint16_t heard[ELRS_SWITCHES - 1]; /* what the drone had of them while it was armed */
 } app;
 
 static struct {
@@ -119,6 +122,11 @@ static int host(char *line, size_t size) {
     if (script.silent_us) drone.silent = is_silent();
     if (over && script.end == LOST_DRONE) drone.silent = true;
     if (over && script.end == FAILSAFE) drone.failsafe = true;
+    if (app.armed_us && drone.armed) memcpy(app.heard, drone.channels + 6, sizeof(app.heard));
+    if (script.moves_switches && !app.switches_moved && app.armed_us && now_us() - app.armed_us > 1000000) {
+        app.switches_moved = true;
+        return snprintf(line, size, "BX 2 1 0 2 1 0") > 0;
+    }
     if (now_us() < app.next_us || (over && script.end == SILENT_APP)) return 0;
     app.next_us = now_us() + pause_us();
     if (over && script.end != LOST_DRONE && script.end != FAILSAFE) {
@@ -231,8 +239,11 @@ static void run_session(void) {
 static int64_t still_sending_us(void) { return packets[sent - 1].start_us + LORA_TX_US - ended_us; }
 static int64_t arm_high_us(void) {
     int64_t us = 0;
-    for (unsigned k = 1; k < sent; k++)
-        if (arm_high(k - 1)) us += packets[k].start_us - packets[k - 1].start_us;
+    bool high = false; /* a packet without sticks changes nothing */
+    for (unsigned k = 1; k < sent; k++) {
+        if (has_sticks(k - 1)) high = arm_high(k - 1);
+        if (high) us += packets[k].start_us - packets[k - 1].start_us;
+    }
     return us;
 }
 
@@ -260,6 +271,25 @@ static void the_disarming_packet_goes_first(unsigned slot, int64_t release_us, u
     bool comes_later = false;
     for (; k < sent; k++) comes_later |= number_of(k) % 16 == slot && (packets[k].data[0] & 3) == type;
     assert(comes_later);
+}
+/* The app moves AUX3 to AUX8 in flight, and the drone stays armed. */
+static void the_switches_reach_the_drone(void) {
+    open_session();
+    script.fly_us = 4000000;
+    script.moves_switches = true;
+    run_session();
+    assert(app.flights == 1 && !app.refusals && drone.arm_count == 1);
+    static const uint16_t wanted[] = {2000, 1500, 1000, 2000, 1500, 1000};
+    for (unsigned i = 0; i < 6; i++) assert(abs(app.heard[i] - wanted[i]) <= 10);
+}
+static void the_temperature_arrives_at_rest_and_in_flight(void) {
+    open_session();
+    script.fly_us = 20000000;
+    run_session();
+    assert(app.flights == 1 && !app.refusals && drone.arm_count == 1 && arm_high_us() > script.fly_us);
+    unsigned reports = 0;
+    for (const char *at = output; (at = strstr(at, "\nBT 47 23\n")); at++) reports++;
+    assert(reports >= 3 && reports <= 5);
 }
 static void air_mode_stays_armed(void) {
     open_session();
@@ -352,6 +382,8 @@ int main(void) {
     every_end_disarms_first();
     the_disarming_packet_goes_first(1, -1000, 2);
     the_disarming_packet_goes_first(10, 10 * SLOT_US - 3000, 1);
+    the_switches_reach_the_drone();
+    the_temperature_arrives_at_rest_and_in_flight();
     air_mode_stays_armed();
     short_silences_of_the_drone_do_not_disarm();
     movement_before_the_drone_confirms_is_refused();

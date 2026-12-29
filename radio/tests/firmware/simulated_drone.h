@@ -28,9 +28,13 @@ static struct {
 
     /* Telemetry. */
     enum { DRONE_IDLE, DRONE_SENDING, DRONE_RESYNC } sender;
-    uint8_t frame[20];
+    uint8_t frame[40];
     unsigned size, piece, turn, answers, waited;
     bool confirm, expected;
+
+    /* Questions from the transmitter, in two pieces. */
+    bool half_question, question_confirm, status_due;
+    unsigned questions;
 } drone;
 
 static void drone_begin(void) {
@@ -47,6 +51,18 @@ static const char *drone_mode(void) {
     return mode;
 }
 
+/* The reply of Betaflight 4.5 to MSP_STATUS: 47 degrees and a load of 23 %. */
+static const uint8_t drone_status[] = {0xc8, 31, 0x7b, 0xea, 0xc8, 0x30, 24, 101, 125, 0, 0, 0, 33, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0,
+                                       30, 0, 0, 0, 0, 0, 47, 0, 0};
+static void drone_question(const uint8_t data[8]) {
+    const bool final = !data[1];
+    if (final != drone.half_question) return; /* a piece that it has already */
+    drone.half_question = !final;
+    drone.question_confirm = !drone.question_confirm;
+    if (final) drone.questions++;
+    if (final && data[4] == 101) drone.status_due = true;
+}
+
 /* Attitude, battery and mode in turn. A frame says what is true when its first piece leaves. */
 static void drone_make_frame(void) {
     const char *mode = drone_mode();
@@ -54,10 +70,11 @@ static void drone_make_frame(void) {
     frames[2][1] = (uint8_t)(strlen(mode) + 3);
     memcpy(frames[2] + 3, mode, strlen(mode));
     if (drone.hides_battery && drone.armed) memcpy(frames[1], frames[0], sizeof(frames[0]));
-    uint8_t *frame = frames[drone.turn++ % 3];
+    const uint8_t *frame = drone.status_due ? drone_status : frames[drone.turn++ % 3];
+    drone.status_due = false;
     drone.size = frame[1] + 2u;
-    frame[drone.size - 1] = bench_crc8(frame + 2, drone.size - 3);
-    memcpy(drone.frame, frame, sizeof(drone.frame));
+    memcpy(drone.frame, frame, drone.size);
+    drone.frame[drone.size - 1] = bench_crc8(frame + 2, drone.size - 3);
     drone.piece = 0;
     drone.waited = 0;
     drone.sender = DRONE_SENDING;
@@ -93,6 +110,7 @@ static void drone_hears(const uint8_t data[8], unsigned number) {
     if (drand48() < drone.loss) return;
     assert(elrs_check(data, link_uid, 4) >= 0);
     drone.heard++;
+    if ((data[0] & 3) == 1) drone_question(data);
     if (data[0] & 3) return;
     elrs_channels(data, (uint8_t)number, 16, false, drone.channels);
     if (((number & 7) + (number >> 3 & 1)) % 8 == 7) drone.confirm = data[6] >> 6 & 1;
@@ -106,7 +124,7 @@ static bool drone_answers(uint8_t data[8]) {
     memset(data, 0, 8);
     if (drone.sender == DRONE_IDLE) drone_make_frame();
     if (drone.answers++ % DRONE_LINK_EVERY == 0) {
-        const uint8_t link[] = {3, 1, 52, 128, (uint8_t)lrint(100 * (1 - drone.loss)), 4};
+        const uint8_t link[] = {3, 1, 52, 128, (uint8_t)(lrint(100 * (1 - drone.loss)) | drone.question_confirm << 7), 4};
         memcpy(data, link, sizeof(link));
     } else {
         const unsigned at = 5 * drone.piece, index = at + 5 >= drone.size ? 0 : drone.piece + 1;

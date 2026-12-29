@@ -30,6 +30,9 @@ static void bench_report(elrs_rx_t *rx, unsigned answers, const bench_telemetry_
                  (unsigned)t->model_match);
     else if (kind == BENCH_MODE)
         snprintf(line, sizeof(line), "BF %s\n", t->mode);
+    else if (kind == BENCH_STATUS && t->celsius)
+        snprintf(line, sizeof(line), "BS %u %lu\nBT %u %u\n", (unsigned)t->disable_count, (unsigned long)t->disable_flags,
+                 t->celsius, t->load_percent);
     else if (kind == BENCH_STATUS)
         snprintf(line, sizeof(line), "BS %u %lu\n", (unsigned)t->disable_count, (unsigned long)t->disable_flags);
     else if (kind == BENCH_ATTITUDE)

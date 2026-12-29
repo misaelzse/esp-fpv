@@ -10,6 +10,8 @@
  * reports in a row after which BENCH65 ends, stay away twice a minute, and eleven turns not once in ten hours. */
 #define DRIVE_SILENCE_US  1000000
 #define DRIVE_REPORT_US   300000  /* so long after a change, a mode can still arrive that the drone had before */
+#define DRIVE_STATUS_US   4000000 /* between two questions for the temperature of the drone */
+#define DRIVE_FLIGHT_US   8000000 /* the same while it is armed. An answer takes the place of half a second of telemetry */
 #define DRIVE_LAST_NUMBER 99999   /* 1 follows, after 66 minutes with a command every 40 ms */
 
 /* The highest throttle in "DRIVE65 1700", or 0 if it is not a number from 1100 to 2000. */
@@ -126,9 +128,24 @@ static bool drive_input(bench_state_t *b, unsigned seq, bench_controls_t c, int6
     b->request = c;
     return true;
 }
+/* BX 0 2 0 0 0 1: AUX3 to AUX8. It moves switches and nothing else: only B2 keeps the session alive. */
+static bool drive_switches(bench_state_t *b, const char *line) {
+    uint8_t aux[sizeof(b->aux)];
+    if (*line++ != 'B' || *line++ != 'X') return false;
+    for (unsigned i = 0; i < sizeof(aux); i++) {
+        unsigned position;
+        if (*line++ != ' ' || !bench_digits(&line, 1, &position) || position > 2) return false;
+        aux[i] = (uint8_t)position;
+    }
+    if (*line) return false;
+    memcpy(b->aux, aux, sizeof(aux));
+    return true;
+}
+/* Returns whether the line gets an answer. */
 static bool drive_line(bench_state_t *b, const char *line, int64_t now) {
     unsigned seq;
     bench_controls_t c;
+    if (drive_switches(b, line)) return false;
     if (bench_parse(line, &seq, &c)) return drive_input(b, seq, c, now);
     bench_cancel(b);
     return false;
@@ -139,8 +156,24 @@ static void drive_ack(const bench_state_t *b, int64_t now, char line[64]) {
     bench_answer(b, drive_linked(b, now), b->arm_confirmed ? "armed" : drive_objection(b, now), now, line);
 }
 
+/* Besides the questions of bench_query, one for the status from time to time, also in flight. None while the drone is about
+ * to arm or to disarm: its next reports of the mode count then. */
+static bool drive_query(bench_state_t *b, int64_t now) {
+    bench_telemetry_t *t = &b->tlm;
+    if (bench_query(b, now)) return true;
+    if (b->stopped || b->holding != b->arm_confirmed || b->await_disarm_since || !drive_linked(b, now) || t->links < 4 ||
+        now < t->query_after)
+        return false;
+    if (t->request_waiting || t->request_final) return true;
+    if (t->status_at && now - t->status_at < (b->arm_confirmed ? DRIVE_FLIGHT_US : DRIVE_STATUS_US)) return false;
+    t->query_status = true;
+    return true;
+}
+
 static void drive_sticks(const bench_state_t *b, const uint8_t uid[4], uint8_t counter, uint8_t data[LORA_BYTES]) {
     const bench_controls_t *c = &b->request;
     const uint16_t sticks[4] = {elrs_stick(c->roll), elrs_stick(c->pitch), elrs_stick(c->throttle), elrs_stick(c->yaw)};
-    elrs_drive_sticks(uid, counter, sticks, b->armed_request, c->mode, b->tlm.confirm, data);
+    uint8_t switches[ELRS_SWITCHES] = {c->mode};
+    if (!b->stopped) memcpy(switches + 1, b->aux, sizeof(b->aux));
+    elrs_drive_sticks(uid, counter, sticks, b->armed_request, switches, b->tlm.confirm, data);
 }

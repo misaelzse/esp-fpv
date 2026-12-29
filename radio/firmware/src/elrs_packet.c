@@ -35,8 +35,8 @@ void elrs_bench_sync(const uint8_t uid[4], uint8_t index, uint8_t counter, uint8
 }
 
 void elrs_drive_sticks(const uint8_t uid[4], uint8_t counter, const uint16_t sticks[4], bool arm,
-                       elrs_mode_t mode, bool ack, uint8_t data[LORA_BYTES]) {
-    static const uint8_t aux2[] = {[ELRS_ANGLE] = 0, [ELRS_HORIZON] = 64, [ELRS_AIR] = 127}; /* of 127 */
+                       const uint8_t switches[ELRS_SWITCHES], bool ack, uint8_t data[LORA_BYTES]) {
+    static const uint8_t levels[] = {0, 64, 127}; /* of 127 */
     const unsigned turn = ((counter & 7u) + ((counter >> 3) & 1u)) % 8u; /* which switch follows AUX1 */
     memset(data, 0, LORA_BYTES);
     data[0] = TYPE_STICKS;
@@ -44,8 +44,8 @@ void elrs_drive_sticks(const uint8_t uid[4], uint8_t counter, const uint16_t sti
     for (unsigned i = 0; i < 4; i++) bits |= (uint64_t)(sticks[i] & 1023) << 10 * i;
     for (unsigned i = 0; i < 5; i++) data[1 + i] = (uint8_t)(bits >> 8 * i);
     data[6] = arm ? 0x80 : 0;
-    if (turn == 0) data[6] |= aux2[mode];
-    if (turn == 7 && ack) data[6] |= 64;
+    if (turn < ELRS_SWITCHES) data[6] |= levels[switches[turn]];
+    else if (ack) data[6] |= 64;
     sign(uid, counter % HOP_PACKETS + 1, data);
 }
 
@@ -55,7 +55,7 @@ void elrs_bench_sticks(const uint8_t uid[4], uint8_t counter, const uint16_t sti
      * ARM with nonzero throttle, a displaced stick, or a mode change. */
     request_arm = request_arm && mode == ELRS_ANGLE && sticks[2] == 0 && sticks[0] == 512 &&
                   sticks[1] == 512 && sticks[3] == 512;
-    elrs_drive_sticks(uid, counter, sticks, request_arm, mode, ack, data);
+    elrs_drive_sticks(uid, counter, sticks, request_arm, (const uint8_t[ELRS_SWITCHES]){mode}, ack, data);
 }
 
 static void bench_read(const uint8_t uid[4], bool final, uint8_t seq, bool status, uint8_t data[LORA_BYTES]) {
