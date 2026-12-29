@@ -33,8 +33,10 @@ export class LineQueue {
   push(wire,at) {
     if(this.closed) return;
     if (this.used+8+wire.byteLength>CAPACITY || (this.used && at-this.first>MAX_WAIT)) {
-      if (!this.busy) this.dispatch(false);
-      else {
+      if (!this.busy) {
+        this.dispatch(false);
+        if (this.closed) return;
+      } else {
         // A slow decoder may shed a waiting batch, never accumulate seconds of stale video.
         this.dropped+=this.queued;
         this.used=this.queued=0;
@@ -82,21 +84,28 @@ export class LineQueue {
     else if (!this.flushing) this.delay(SILENCE);
   }
   finish(done) {
+    if (this.closed || this.done) return;
     this.done=done;
     if (!this.busy) this.dispatch(true);
   }
   error() {
     if (this.closed) return;
+    const notify=this.onError;
     this.close();
-    this.onError();
+    notify();
   }
   close() {
     if (this.closed) return;
     this.closed=true;
     clearTimeout(this.timer);
     clearTimeout(this.watchdog);
+    this.worker.onmessage=this.worker.onerror=this.worker.onmessageerror=null;
     this.worker.terminate();
-    this.done=null;
+    // An ended file keeps its last picture and counters on screen. It
+    // needs neither the decoder nor the transferred image and buffers.
+    this.worker=this.onFrame=this.onError=this.done=null;
+    this.view=this.bytes=this.batch=this.spare=this.output=null;
+    this.timer=this.watchdog=null;
   }
 }
 

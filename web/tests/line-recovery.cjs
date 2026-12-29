@@ -81,6 +81,29 @@ async function run(browser,base,stream,bytes){
     await restore();
     console.log('OK v29, silent signal and unavailable worker return to rows.');
     await connect(version);
+    await page.evaluate(()=>{
+      window.Worker=class Delayed extends Worker {
+        constructor(...args) {
+          super(...args);
+          this.addEventListener('message',event=>{
+            event.stopImmediatePropagation();
+            setTimeout(()=>{
+              this.onmessage?.(event);
+              if(event.data.count) window.delayedLine=true;
+            },550);
+          });
+        }
+      };
+    });
+    await choose();
+    await page.evaluate(()=>testPort.feed(window.data.slice(0,3500)));
+    await wait(()=>window.delayedLine);
+    await page.waitForTimeout(90);
+    assert.ok(!await page.evaluate(()=>document.body.hasAttribute('data-picture') &&
+      document.getElementById('picture').width===640),'expired worker output was shown as a live picture');
+    await restore();
+    console.log('OK late worker response stays off screen.');
+    await connect(version);
     await choose();
     await page.evaluate(()=>{
       testPort.feed(window.data.slice(0,3500));

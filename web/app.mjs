@@ -349,12 +349,10 @@ function clearPicture(s) {
   s.queue=null;
   s.inputMode=null;
   s.lastPacket=-Infinity;
-  s.rates.reset(performance.now());
   s.epoch = s.tuner?.epoch || 0;
   s.drawn = false;
   s.nextDraw = -Infinity;
   s.pic = new Picture();
-  s.buffer=s.image=null;
   s.linkStats?.reset(performance.now());
   s.buffer = s.image = null;
   s.rates.reset(performance.now());
@@ -399,6 +397,12 @@ function acceptSignal(s,mode,frame) {
   if (current!==s || s.tuner?.busy || s.inputMode!==mode ||
       (s.tuner && s.epoch!==s.tuner.epoch) ||
       (s.rx && (s.rx.lines.mode!==mode || s.rx.lines.wanted!==mode))) return;
+  // A delayed worker must not make an old picture look live. The
+  // timestamp came from the USB read, not the time of the callback.
+  if(s.rx && performance.now()-frame.latest>=400) {
+    s.queue.dropped+=frame.count;
+    return;
+  }
   if(!s.pic.signal) {
     s.pic=new LinePicture(mode,frame.width,frame.height);
     s.rates.reset(performance.now());
