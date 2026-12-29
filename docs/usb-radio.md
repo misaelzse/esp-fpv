@@ -57,7 +57,7 @@ umask 077
 python3 -m esptool --port "${PORT:?}" read-flash 0 ALL "$HOME/esp-fpv-backup-$(date +%Y%m%d-%H%M%S).bin"
 ```
 
-4. Run only the command of your board.
+4. Run only the command of your board. To put a backup back, erase nothing and run `python3 -m esptool --port "${PORT:?}" write-flash 0 BACKUP.bin`.
 
 **ESP32-C3**, in `radio/firmware/build`. In the package: `firmware/esp32c3`.
 
@@ -97,7 +97,7 @@ The apps keep an existing profile and do not store the phrase. The board stores 
 
 ### Use
 
-- **Browser:** run `node web/server.mjs` and open the panel of the [C6](http://127.0.0.1:8785/?lang=en&radio=c6), [C3](http://127.0.0.1:8785/?lang=en&radio=c3) or [ESP8266](http://127.0.0.1:8785/?lang=en&radio=esp8266) in desktop Chrome or Edge.
+- **Browser:** run `node web/server.mjs` and open the panel of the [C6](http://127.0.0.1:8785/?lang=en&radio=c6), [C3](http://127.0.0.1:8785/?mode=controls&lang=en&radio=c3) or [ESP8266](http://127.0.0.1:8785/?lang=en&radio=esp8266) in desktop Chrome or Edge. The browser arms only in **Controls**, with a C3.
 - **Android:** use the [app](phone-apps.md).
 - **With video:** start the live video first, then open **Radio**. The panel is off while a sample or a file plays.
 
@@ -105,11 +105,12 @@ The apps keep an existing profile and do not store the phrase. The board stores 
 
 **Control with the C3 or the ESP8266.**
 
-1. Remove the propellers, secure the drone and turn its own remote control off. Set up the failsafe of the drone and follow the [Betaflight safety guide](https://betaflight.com/docs/wiki/guides/current/Safety).
+1. Remove the propellers, secure the drone and turn its own remote control off. Set up the failsafe of the drone and follow the [Betaflight safety guide](https://betaflight.com/docs/wiki/guides/current/Safety). Keep the video antenna of the drone attached and point a fan at it. Leave its battery disconnected.
 2. Select one transmitter and confirm the bench conditions.
-3. Press **Start disarmed** in the browser or **Look for the drone** on Android. Nothing is transmitted before.
+3. Press **Start disarmed** in the browser or **Look for the drone** on Android. Nothing is transmitted before. Connect the battery of the drone when the search is running.
 4. The sticks unlock when the drone replies. On release they return to the center and the throttle drops. **While the drone is armed in `DRIVE65`, the throttle stays where you leave it.** Space lowers it, and **Stop** ends the session.
-5. Press **Stop**. Closing the panel, hiding the tab or opening another window also ends the session.
+5. To arm in the browser, press **ARM** or **R**. **Press it again to disarm.** The motors turn until then, also with the throttle at minimum and without a time limit.
+6. Press **Stop**, wait until the motors stand still and disconnect the battery. Closing the panel, hiding the tab or opening another window also ends the session.
 
 ### Limits
 
@@ -215,7 +216,7 @@ umask 077
 python3 -m esptool --port "${PORT:?}" read-flash 0 ALL "$HOME/esp-fpv-backup-$(date +%Y%m%d-%H%M%S).bin"
 ```
 
-4. Ejecutá solo el comando de tu placa.
+4. Ejecutá solo el comando de tu placa. Para volver a la copia guardada, no borres nada y ejecutá `python3 -m esptool --port "${PORT:?}" write-flash 0 COPIA.bin`.
 
 **ESP32-C3**, en `radio/firmware/build`. En el paquete: `firmware/esp32c3`.
 
@@ -255,7 +256,7 @@ Las apps conservan un perfil existente y no guardan la frase. La placa guarda cu
 
 ### Usar
 
-- **Navegador:** ejecutá `node web/server.mjs` y abrí el panel de la [C6](http://127.0.0.1:8785/?lang=es&radio=c6), la [C3](http://127.0.0.1:8785/?lang=es&radio=c3) o la [ESP8266](http://127.0.0.1:8785/?lang=es&radio=esp8266) en Chrome o Edge de escritorio.
+- **Navegador:** ejecutá `node web/server.mjs` y abrí el panel de la [C6](http://127.0.0.1:8785/?lang=es&radio=c6), la [C3](http://127.0.0.1:8785/?mode=controls&lang=es&radio=c3) o la [ESP8266](http://127.0.0.1:8785/?lang=es&radio=esp8266) en Chrome o Edge de escritorio. El navegador arma solo en **Controles**, con una C3.
 - **Android:** usá la [app](phone-apps.md#español).
 - **Con video:** iniciá primero el video en vivo y después abrí **Radio**. El panel se desactiva mientras se reproduce una muestra o un archivo.
 
@@ -263,11 +264,12 @@ Las apps conservan un perfil existente y no guardan la frase. La placa guarda cu
 
 **Manejar con la C3 o la ESP8266.**
 
-1. Sacá las hélices, sujetá el dron y apagá su propio control remoto. Configurá el failsafe del dron y seguí la [guía de seguridad de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
+1. Sacá las hélices, sujetá el dron y apagá su propio control remoto. Configurá el failsafe del dron y seguí la [guía de seguridad de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety). Dejá puesta la antena de video del dron y apuntale un ventilador. Dejá la batería desconectada.
 2. Elegí un solo transmisor y confirmá las condiciones del banco.
-3. Tocá **Iniciar desarmado** en el navegador o **Buscar el dron** en Android. Antes no se transmite nada.
+3. Tocá **Iniciar desarmado** en el navegador o **Buscar el dron** en Android. Antes no se transmite nada. Conectá la batería del dron cuando la búsqueda esté en marcha.
 4. Los sticks se habilitan cuando el dron responde. Al soltarlos vuelven al centro y el gas baja. **Con el dron armado en `DRIVE65`, el gas queda donde lo dejás.** La barra espaciadora lo baja y **Detener** termina la sesión.
-5. Tocá **Detener** en el navegador o **Parar** en Android. Cerrar el panel, ocultar la pestaña o abrir otra ventana también termina la sesión.
+5. Para armar en el navegador, tocá **ARM** o **R**. **Tocalo de nuevo para desarmar.** Hasta entonces los motores giran, también con el gas al mínimo y sin límite de tiempo.
+6. Tocá **Detener** en el navegador o **Parar** en Android, esperá a que los motores se detengan y desconectá la batería. Cerrar el panel, ocultar la pestaña o abrir otra ventana también termina la sesión.
 
 ### Límites
 

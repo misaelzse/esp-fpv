@@ -29,7 +29,7 @@ Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, stat
 
 In a `DRIVE65` session the motors turn for as long as the switch is on. No button of the board takes part in arming. **BOOT** stops both kinds of session.
 
-The board transmits nothing until the person confirms the bench conditions and starts the session. Each session needs a new confirmation. The drone needs a configured failsafe, because it sees every stop as a remote control that is turned off.
+The board transmits nothing until the person confirms the bench conditions and starts the session. Each session needs a new confirmation. The drone needs a configured failsafe, because it sees every stop as a remote control that is turned off. The same holds when the board is unplugged or resets: nothing disarms the drone then except its own failsafe.
 
 ### Safety limits
 
@@ -38,7 +38,7 @@ The board applies these limits by itself, whatever the app sends.
 | Limit | `BENCH65` | `DRIVE65` |
 | --- | --- | --- |
 | Roll, pitch and yaw | 1300 to 1700 µs | 1000 to 2000 µs |
-| Throttle | 1000 to 1193 µs | 1000 µs to the highest value of the session, which is 1100 to 2000 µs |
+| Throttle | 1000 to 1193 µs | 1000 µs to the highest value of the session. The page asks for 1200, which is 20 %. The board accepts 1100 to 2000 from another program |
 | Longest silence of the app | 0.28 seconds, then the session ends | 0.28 seconds, then the session ends |
 | Request before arming | 0.7 seconds of press | 0.3 seconds with the switch on, without a pause of 0.19 seconds in the commands |
 | Time armed | 2 seconds per press | Until the switch goes off |
@@ -159,7 +159,7 @@ A stick of `DRIVE65` arrives at the flight controller as from an ExpressLRS tran
 | --- | --- | --- |
 | AUX1 | Arm switch | Low until every condition is met |
 | AUX2 | Flight mode | Low, middle or high |
-| AUX3 to AUX8 | Two or three positions each | Free, also in flight. Only in `DRIVE65` |
+| AUX3 to AUX8 | Two or three positions each | Free, also while the drone is armed. Only in `DRIVE65` |
 
 The Modes tab of Betaflight decides what each channel does: beeper, turtle mode, LEDs or blackbox, for example. A switch arrives within 40 ms.
 
@@ -205,7 +205,7 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 
 En una sesión `DRIVE65` los motores giran mientras la llave está arriba. Ningún botón de la placa interviene en el armado. **BOOT** detiene los dos tipos de sesión.
 
-La placa no transmite nada hasta que la persona confirma las condiciones del banco e inicia la sesión. Cada sesión necesita una confirmación nueva. El dron necesita el failsafe configurado, porque ve cada parada como un control remoto que se apaga.
+La placa no transmite nada hasta que la persona confirma las condiciones del banco e inicia la sesión. Cada sesión necesita una confirmación nueva. El dron necesita el failsafe configurado, porque ve cada parada como un control remoto que se apaga. Lo mismo pasa si la placa se desconecta o se reinicia: en ese caso solo el failsafe desarma al dron.
 
 ### Límites de seguridad
 
@@ -214,7 +214,7 @@ La placa aplica estos límites por sí misma, mande lo que mande la app.
 | Límite | `BENCH65` | `DRIVE65` |
 | --- | --- | --- |
 | Alabeo, cabeceo y giro | 1300 a 1700 µs | 1000 a 2000 µs |
-| Gas | 1000 a 1193 µs | 1000 µs hasta el máximo de la sesión, que va de 1100 a 2000 µs |
+| Gas | 1000 a 1193 µs | 1000 µs hasta el máximo de la sesión. La página pide 1200, que es el 20 %. La placa acepta de 1100 a 2000 de otro programa |
 | Silencio máximo de la app | 0,28 segundos, después termina la sesión | 0,28 segundos, después termina la sesión |
 | Pedido antes de armar | 0,7 segundos de pulsación | 0,3 segundos con la llave arriba, sin una pausa de 0,19 segundos en los comandos |
 | Tiempo armado | 2 segundos por pulsación | Hasta que bajás la llave |
@@ -335,7 +335,7 @@ Un stick de `DRIVE65` llega a la controladora de vuelo como desde un transmisor 
 | --- | --- | --- |
 | AUX1 | Llave de armado | Bajo hasta que se cumplen todas las condiciones |
 | AUX2 | Modo de vuelo | Bajo, medio o alto |
-| AUX3 a AUX8 | Dos o tres posiciones cada una | Libres, también en vuelo. Solo en `DRIVE65` |
+| AUX3 a AUX8 | Dos o tres posiciones cada una | Libres, también con el dron armado. Solo en `DRIVE65` |
 
 La pestaña Modes de Betaflight decide qué hace cada canal: buzzer, modo tortuga, luces o blackbox, por ejemplo. Una llave llega en menos de 40 ms.
 

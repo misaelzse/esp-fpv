@@ -46,7 +46,8 @@ shasum -a 256 -c SHA256SUMS
 5. Back up the whole flash. Keep the copy private, it can contain passwords.
 
 ```sh
-python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after watchdog-reset read-flash 0 ALL "$HOME/c5-backup.bin"
+umask 077
+python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after watchdog-reset read-flash 0 ALL "$HOME/esp-fpv-backup-c5-$(date +%Y%m%d-%H%M%S).bin"
 ```
 
 6. Repeat step 4 and write the program.
@@ -56,6 +57,8 @@ python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after w
 ```
 
 The board is ready about 5 seconds later. Open the [viewer](../../web/README.md) and connect it.
+
+To go back, repeat step 4 and write your copy with the same options: `write-flash 0 BACKUP.bin`.
 
 **Keep `--before` and `--after` as shown.** A reset by RTS leaves an ESP32-C5 in its loader, and the default reset of esptool hangs a running receiver until the board loses power. For the same reason, do not use `idf.py flash` or `idf.py monitor`.
 
@@ -200,7 +203,8 @@ shasum -a 256 -c SHA256SUMS
 5. Guardá una copia de toda la flash. Tenela en un lugar privado, porque puede contener claves.
 
 ```sh
-python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after watchdog-reset read-flash 0 ALL "$HOME/c5-backup.bin"
+umask 077
+python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after watchdog-reset read-flash 0 ALL "$HOME/esp-fpv-backup-c5-$(date +%Y%m%d-%H%M%S).bin"
 ```
 
 6. Repetí el paso 4 y grabá el programa.
@@ -210,6 +214,8 @@ python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after w
 ```
 
 La placa está lista unos 5 segundos después. Abrí el [visor](../../web/README.md#español) y conectala.
+
+Para volver atrás, repetí el paso 4 y grabá tu copia con las mismas opciones: `write-flash 0 COPIA.bin`.
 
 **Dejá `--before` y `--after` como están.** Un reinicio por RTS deja a la ESP32-C5 en modo de carga, y el reinicio normal de esptool cuelga un receptor en marcha hasta que la placa pierde la corriente. Por la misma razón, no uses `idf.py flash` ni `idf.py monitor`.
 
