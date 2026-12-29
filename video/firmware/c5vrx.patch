@@ -438,7 +438,7 @@ index fd6693b..29c52f0 100644
             "  Z DAC self-test (bench: test pattern, then one flat level per pin for a multimeter),\n"
             "  ! one bench RX sampling-phase slip (T shows phase status),\n"
             "  S + suite key: bench PHY sensitivity lab with the VTX ON (docs/PHY_SENSITIVITY_LAB.md),\n"
-+           "  V USB video on/off (binary rows for host/c5vrx_usbcam.py), B USB video 8-bit <-> 4-bit, @R3 channel by name,\n"
++           "  V USB video on/off (binary rows, as in docs/usb-video.md), B USB video 8-bit <-> 4-bit, @R3 channel by name,\n"
 +           "  P next size of the USB video (automatic, fast, normal, sharp), p automatic size, t its test picture on/off,\n"
             "  ` reboot to USB download (flashing)\n");
  }

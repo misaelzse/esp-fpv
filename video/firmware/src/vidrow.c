@@ -93,11 +93,11 @@ void vr_tone_update(vr_tone_t *tone, unsigned width, bool four_bit, int32_t sync
     const int32_t depth = blank_q8 - sync_q8 < DEPTH_MIN_Q8 ? DEPTH_MIN_Q8 : blank_q8 - sync_q8;
     const int32_t steps = pixel_steps(width), top = four_bit ? 15 : 255;
     if (four_bit) {
-        /* Fill 16 runs instead of evaluating 1024 nearly identical tones.
-         * For sum s, round((s*256 - blank*steps)*30 / den) advances at
+        /* 16 runs of equal tones cost less than calculating all 1024.
+         * The tone of sum s, round((s*256 - blank*steps)*30 / den), passes k at
          * the first s >= (60*blank*steps + (2*k+1)*den) / (60*256).
          * The half-table offset is included before the ceiling division.
-         * Negative limits saturate to 0. No per-row gain truncation. */
+         * Negative limits saturate to 0. */
         const int32_t den = depth * steps * 5;
         const int32_t unit = 60 * 256;
         int32_t limit = 60 * blank_q8 * steps + den + (int32_t)(VR_TONES / 2) * unit + unit - 1;

@@ -22,8 +22,8 @@ typedef struct {
     uint32_t head, tail;                 /* bytes put in and taken out so far */
     uint32_t end;                        /* a transfer ends here ... */
     bool end_due;                        /* ... and has not yet */
-    uint32_t last_end;                   /* the latest end asked for. It follows the first one: in its place, a ring
-                                            that is always full would put the end off for ever */
+    uint32_t last_end;                   /* the latest end asked for, taken up when that one has come. If it replaced
+                                            that one, a ring that is always full would never reach an end */
 } usb_ring_t;
 
 static inline uint32_t usb_ring_room(const usb_ring_t *r) { return r->size - (r->head - r->tail); }

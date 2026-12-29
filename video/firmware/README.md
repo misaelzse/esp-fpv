@@ -126,7 +126,7 @@ At 240 × 180 in grayscale, on the same channel, 148 of 148 pictures were comple
 | `upstream-commit.txt`, `c5vrx.patch` | Commit of C5VRX and the changes to its files |
 | `version.txt` | Version that the program reports and the viewer reads |
 | `build.sh` | Builds into `build/`. Opens no port |
-| `test.sh`, `tests/` | Tests on the computer with a simulated transmitter |
+| `test.sh`, `tests/` | Tests on the computer with a simulated transmitter, receive DMA and USB port |
 | `assemble.sh` | Joins C5VRX, the patch and `src/` for the build and the tests |
 | `image/` | Program ready to write |
 
@@ -271,7 +271,7 @@ Con 240 × 180 en escala de grises, en el mismo canal, llegaron completas 148 de
 | `upstream-commit.txt`, `c5vrx.patch` | Commit de C5VRX y los cambios en sus archivos |
 | `version.txt` | Versión que informa el programa y lee el visor |
 | `build.sh` | Compila en `build/`. No abre ningún puerto |
-| `test.sh`, `tests/` | Pruebas en la computadora con un transmisor simulado |
+| `test.sh`, `tests/` | Pruebas en la computadora con transmisor, DMA de recepción y puerto USB simulados |
 | `assemble.sh` | Une C5VRX, el parche y `src/` para la compilación y las pruebas |
 | `image/` | Programa listo para grabar |
 

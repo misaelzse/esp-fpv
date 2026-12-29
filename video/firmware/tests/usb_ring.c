@@ -65,6 +65,19 @@ static void test_an_empty_packet_ends_full_ones(void)
     CHECK(send(&r) && s_host.bytes == 128 && s_host.packets == 3 && s_host.ends == 1 && !send(&r));
 }
 
+static void test_an_end_asked_for_while_another_waits(void)
+{
+    usb_ring_t r = empty_ring();
+    const uint8_t row[ROW] = {1};
+    for (unsigned k = 0; k < 3; ++k) {
+        CHECK(usb_ring_put(&r, row, 100, 0));
+        usb_ring_end(&r);
+    }
+    while (send(&r)) {}
+    CHECK(s_host.bytes == 300 && s_host.unended == 0);
+    CHECK(s_host.ends == 2);                           /* the first, and the latest for all others */
+}
+
 /* An end is asked for every 25 packets, and the ring holds 32. */
 static void test_ends_come_while_the_ring_is_never_empty(void)
 {
@@ -119,6 +132,7 @@ int main(void)
 {
     test_waits_for_a_full_packet();
     test_an_empty_packet_ends_full_ones();
+    test_an_end_asked_for_while_another_waits();
     test_ends_come_while_the_ring_is_never_empty();
     test_rows_leave_room_for_text();
     test_every_byte_arrives_in_order();

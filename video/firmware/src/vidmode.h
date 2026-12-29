@@ -13,9 +13,9 @@ typedef struct {
     const char *name;
     uint16_t width, height_ntsc, height_pal;
     uint8_t take, of;             /* the first `take` of every `of` lines of a field become rows */
-    uint8_t spread;               /* fields that share the rows of a picture: what the port carries at an even pace */
-    uint8_t fields;               /* longest time that one picture number lasts: longer than a slow port needs for all rows,
-                                     or no picture of it would ever be complete */
+    uint8_t spread;               /* fields that share the rows of a picture, so that the port works evenly */
+    uint8_t fields;               /* most fields that one picture number lasts: with fewer, a slow port would never
+                                     send a whole picture under one number */
 } vm_size_t;
 
 enum { VM_FAST, VM_NORMAL, VM_SHARP, VM_SIZES };

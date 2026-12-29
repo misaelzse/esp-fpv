@@ -11,13 +11,23 @@ main=$tmp/changed/main
 
 compile() { "${CC:-cc}" -std=gnu11 -Wall -Wextra -Werror -O2 "$@"; }
 
-# run_test NAME [SOURCE...] [-- ARGUMENT...]     runs tests/NAME.c, built together with the sources
+# stand_in HEADER NAME...     lets the ESP-IDF and C5VRX headers with these names lead to tests/HEADER.h, by -I"$tmp/HEADER"
+stand_in() {
+    local header=$1 name
+    shift
+    for name in "$@"; do
+        mkdir -p "$(dirname "$tmp/$header/$name")"
+        echo "#include \"$here/tests/$header.h\"" > "$tmp/$header/$name"
+    done
+}
+
+# run_test NAME [-IFOLDER] [SOURCE...] [-- ARGUMENT...]     runs tests/NAME.c, built together with the sources
 run_test() {
     local name=$1 sources=()
     shift
     while [ $# -gt 0 ] && [ "$1" != -- ]; do sources+=("$1"); shift; done
     [ $# -gt 0 ] && shift
-    compile -I"$main" "$here/tests/$name.c" ${sources[@]+"${sources[@]}"} -lm -o "$tmp/$name"
+    compile "$here/tests/$name.c" ${sources[@]+"${sources[@]}"} -I"$main" -lm -o "$tmp/$name"
     "$tmp/$name" "$@" || failed+=("$name")
 }
 
@@ -26,9 +36,14 @@ video=("$main"/{vstream,vidcap,vidrow,chroma,vidmode,testcard}.c)
 for tree in original changed; do
     compile -Wno-unused-function -DMEASURE="measure_$tree" -I"$tmp/$tree/main" -c "$here/tests/afc_version.c" -o "$tmp/afc_$tree.o"
 done
+stand_in made_dma esp_attr.h esp_cpu.h esp_timer.h receiver.h soc/ahb_dma_struct.h
+stand_in made_usb driver/usb_serial_jtag.h driver/usb_serial_jtag_vfs.h esp_attr.h esp_heap_caps.h esp_intr_alloc.h \
+    esp_timer.h freertos/FreeRTOS.h freertos/task.h hal/usb_serial_jtag_ll.h soc/interrupts.h
 
 run_test ring_clock
+run_test ring_source -I"$tmp/made_dma" "$here/src/ring_source.c"
 run_test usb_ring
+run_test usb_port -I"$tmp/made_usb" "$here/src/usb_port.c"
 run_test flightlog_queue
 run_test sizes "$main"/{vidmode,vidrow}.c
 run_test packets "${video[@]}"
