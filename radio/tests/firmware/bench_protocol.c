@@ -436,6 +436,8 @@ int main(void) {
         msg[pos+1]=128;
         msg[pos+2]=16;
         msg[pos+4]=32;
+        msg[pos+6]=47;
+        msg[19]=23;
         msg[size-1]=bench_crc8(msg+2,size-3);
         const int64_t stamp=T+1+extra;
         for (unsigned i=0;i<parts;i++) {
@@ -445,6 +447,7 @@ int main(void) {
             assert(bench_accept(&t,uid,p,stamp)==(i+1==parts?BENCH_STATUS:BENCH_DATA));
         }
         assert(t.status_at==stamp && t.disable_count==30 && t.disable_flags==0x20001080u);
+        assert(t.celsius==47 && t.load_percent==23);
         assert(t.centivolts==410 && t.batteries==1);
         for (int bad=0;bad<5;bad++) {
             memcpy(t.bytes,msg,size);
@@ -455,6 +458,16 @@ int main(void) {
             if (bad==3) t.bytes[6]--;
             t.bytes[size-1]=bench_crc8(t.bytes+2,size-3)^(bad==4);
             assert(!bench_crsf(&t,T+100) && t.status_at==stamp);
+        }
+        /* Without the temperature, as before version 1.46 of the interface, and with one that no processor has. */
+        for (int old=0;old<2;old++) {
+            const unsigned length=old?pos+6:size;
+            memcpy(t.bytes,msg,size);
+            if (old) t.bytes[1]=length-2, t.bytes[6]=length-9;
+            else t.bytes[pos+7]=1;
+            t.bytes[length-1]=bench_crc8(t.bytes+2,length-3);
+            t.offset=length;
+            assert(!bench_crsf(&t,stamp) && t.disable_count==30 && !t.celsius);
         }
         t.offset=0;
     }

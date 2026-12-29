@@ -20,6 +20,7 @@ typedef struct {
     bool query_status;
     uint32_t disable_flags;
     uint8_t disable_count;
+    uint16_t celsius, load_percent; /* of the flight controller's processor. 0 degrees: not reported */
     int64_t status_at;
     unsigned requests, attempted;
     int64_t query_after;
@@ -89,6 +90,10 @@ static bool bench_crsf(bench_telemetry_t *t, int64_t now) {
         if (p[pos] < 32 && (mask >> p[pos])) return false;
         t->disable_flags = mask;
         t->disable_count = p[pos];
+        /* The temperature ends the reply from version 1.46 of the interface on (Betaflight 4.5). */
+        const uint16_t celsius = size >= pos + 9 ? p[pos+6] | p[pos+7] << 8 : 0, load = p[19] | p[20] << 8;
+        t->celsius = celsius <= 150 ? celsius : 0;
+        t->load_percent = load <= 100 ? load : 100;
         t->status_at = now;
         return false;
     }

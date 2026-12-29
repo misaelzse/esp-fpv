@@ -3,6 +3,11 @@
  * No profile discovery, pins or transmit functions belong in this file. */
 #pragma once
 
+/* The ADC also shows a strong signal half its sampling rate and all of it away, which is 8 and 16 channels, on both sides. */
+#define RX_GHOST  8
+#define RX_GHOSTS 4
+#define RX_PLACES ((1 + RX_GHOSTS) * ELRS_HOPS / 80)
+
 /* Decode the packet expected at *packet and correct that time. Returns what elrs_check does, or -1. */
 static int rx_decode(const elrs_rx_t *rx, const rx_record_t *record, int64_t *packet, lora_frame_t *frame) {
     int32_t start = (int32_t)(*packet - record->start_us * RX_TIME_ONE);
@@ -108,7 +113,7 @@ static bool rx_heard_from(elrs_rx_t *rx, unsigned place, unsigned slot) {
  * predicts for later hops. One packet is not enough: with a strong signal, a wrong place is right about
  * once in twenty. */
 static bool rx_find_place(elrs_rx_t *rx) {
-    static const int8_t offsets[] = {0, -RX_GHOST, RX_GHOST};
+    static const int8_t offsets[1 + RX_GHOSTS] = {0, -2 * RX_GHOST, 2 * RX_GHOST, -RX_GHOST, RX_GHOST};
     uint8_t places[RX_PLACES];
     unsigned count = 0;
     if (rx->counter_known) return true;

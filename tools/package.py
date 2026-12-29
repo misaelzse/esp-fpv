@@ -112,7 +112,7 @@ def sources():
         'radio/c6/sdkconfig.defaults','radio/c6/tests/*.py','radio/c6/tests/*.c','radio/c6/tests/*.mjs',
         'radio/esp8266/build.sh','radio/esp8266/README.md','radio/esp8266/NOTICE.*',
         'radio/esp8266/esp_fpv_tx/*.ino','radio/esp8266/esp_fpv_tx/*.c','radio/esp8266/esp_fpv_tx/*.h',
-        'radio/esp8266/tests/*.c',
+        'radio/esp8266/tests/*.c','radio/esp8266/tests/*.cpp','radio/esp8266/tests/board/*.h',
     ]
     names = {p.relative_to(ROOT).as_posix() for pattern in include for p in ROOT.glob(pattern) if p.is_file()}
     return {name:read(name) for name in names}

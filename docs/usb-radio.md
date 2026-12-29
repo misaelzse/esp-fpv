@@ -136,6 +136,7 @@ The apps keep an existing profile and do not store the phrase. The board stores 
 | Command | Answer |
 | --- | --- |
 | `MODES?` | `MODES 3`: Angle, Horizon and Air. ESP32-C3. A program without this answer has Angle and Horizon, and arms only in Angle |
+| `AUXES?` | `AUXES 6`: AUX3 to AUX8 move with [`BX`](control.md#commands). ESP32-C3. A program without this answer ends the session at a `BX` line |
 | `ELRSUID?` | `ELRSUID SET` or `ELRSUID NONE`. The profile itself is never sent |
 | `ELRSPHRASE <phrase>` | `OK` or `ERR`. Replaces the profile. On the ESP8266 only while **FLASH** is held |
 | `ELRSUID CLEAR` | `OK` or `ERR`. Removes the profile. C3 and C6 |
@@ -160,7 +161,7 @@ export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/esp8266/build.sh
 ```
 
-`./radio/test.sh` needs a C compiler, Node 20 and Python 3, and no board. It covers the protocol, the timing and the modulation of both control boards, whole control sessions of the ESP32-C3 with a simulated drone, 300 commands of the browser against both firmwares and eleven simulated scenarios of the C6. `--fast` leaves out the C6 scenarios. The browser tests are in the [viewer guide](../web/README.md).
+`./radio/test.sh` needs a C and C++ compiler, Node 20 and Python 3, and no board. It covers the protocol, the timing and the modulation of both control boards, whole control sessions of both with a simulated drone, 300 commands of the browser against both firmwares and thirteen simulated scenarios of the C6. `--fast` leaves out the C6 scenarios. The browser tests are in the [viewer guide](../web/README.md).
 
 License: [GPL](../radio/LICENSE).
 
@@ -293,6 +294,7 @@ Las apps conservan un perfil existente y no guardan la frase. La placa guarda cu
 | Comando | Respuesta |
 | --- | --- |
 | `MODES?` | `MODES 3`: Angle, Horizon y Air. ESP32-C3. Un programa sin esta respuesta tiene Angle y Horizon, y arma solo en Angle |
+| `AUXES?` | `AUXES 6`: AUX3 a AUX8 se mueven con [`BX`](control.md#comandos). ESP32-C3. Un programa sin esta respuesta termina la sesión con una línea `BX` |
 | `ELRSUID?` | `ELRSUID SET` o `ELRSUID NONE`. El perfil nunca se envía |
 | `ELRSPHRASE <frase>` | `OK` o `ERR`. Reemplaza el perfil. En la ESP8266, solo con **FLASH** apretado |
 | `ELRSUID CLEAR` | `OK` o `ERR`. Borra el perfil. C3 y C6 |
@@ -317,6 +319,6 @@ export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/esp8266/build.sh
 ```
 
-`./radio/test.sh` necesita un compilador de C, Node 20 y Python 3, y ninguna placa. Cubre el protocolo, los tiempos y la modulación de las dos placas de mando, sesiones de mando completas de la ESP32-C3 con un dron simulado, 300 comandos del navegador contra los dos firmwares y once escenarios simulados de la C6. `--fast` omite los escenarios de la C6. Las pruebas del navegador están en la [guía del visor](../web/README.md#español).
+`./radio/test.sh` necesita un compilador de C y C++, Node 20 y Python 3, y ninguna placa. Cubre el protocolo, los tiempos y la modulación de las dos placas de mando, sesiones de mando completas de las dos con un dron simulado, 300 comandos del navegador contra los dos firmwares y trece escenarios simulados de la C6. `--fast` omite los escenarios de la C6. Las pruebas del navegador están en la [guía del visor](../web/README.md#español).
 
 Licencia: [GPL](../radio/LICENSE).

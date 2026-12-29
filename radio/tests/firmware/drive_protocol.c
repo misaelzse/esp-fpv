@@ -467,6 +467,83 @@ static void every_end_disarms(void) {
         assert(!send(written(board->sequence + 1, bench_idle)));
     }
 }
+static void switches_move_alone(void) {
+    open_armed();
+    desk.app.roll = 1700, desk.app.throttle = 1400;
+    command_after(COMMAND_US);
+    const bench_state_t before = *board;
+    assert(!send("BX 0 1 2 0 2 1") && !board->stopped && answers("1 1 1 armed"));
+    assert(!memcmp(board->aux, (const uint8_t[]){0, 1, 2, 0, 2, 1}, sizeof(board->aux)));
+    assert(board->last_usb == before.last_usb && board->sequence == before.sequence);
+    assert(!memcmp(&board->request, &before.request, sizeof(before.request)));
+    uint16_t heard[ELRS_CHANNELS] = {0};
+    uint8_t data[8];
+    for (unsigned n = 0; n < 16; n++) {
+        drive_sticks(board, uid, (uint8_t)n, data);
+        assert(elrs_check(data, uid, 4) == (int)(n % 4) + 1 && data[6] & 0x80);
+        elrs_channels(data, (uint8_t)n, 16, false, heard);
+    }
+    static const uint16_t wanted[] = {1000, 1000, 1500, 2000, 1000, 2000, 1500}; /* the mode, then AUX3 to AUX8 */
+    for (unsigned i = 0; i < ELRS_SWITCHES; i++) assert(abs((int)heard[5 + i] - (int)wanted[i]) <= 10);
+    /* They do not keep the session alive, and go low when it ends. */
+    for (unsigned i = 0; i < 6; i++) {
+        wait_us(COMMAND_US);
+        assert(!board->stopped && !send("BX 2 2 2 2 2 2"));
+    }
+    wait_us(COMMAND_US + PACKET_US);
+    assert(board->stopped && arm_is_low());
+    for (unsigned n = 0; n < 16; n++) {
+        drive_sticks(board, uid, (uint8_t)n, data);
+        elrs_channels(data, (uint8_t)n, 16, false, heard);
+    }
+    for (unsigned i = 0; i < ELRS_SWITCHES; i++) assert(heard[5 + i] <= 1010);
+}
+static void wrong_switches_end(void) {
+    static const char *const wrong[] = {"BX", "BX 0 0 0 0 0", "BX 0 0 0 0 0 3", "BX 0 0 0 0 0 0 ", "BX 0 0 0 0 0 0 0",
+                                        "BX  0 0 0 0 0 0", "BX 00 0 0 0 0 0", "BX 0 0 0 0 0 -", "bx 0 0 0 0 0 0"};
+    for (unsigned i = 0; i < sizeof(wrong) / sizeof(*wrong); i++) {
+        open_armed();
+        assert(!send(wrong[i]) && board->stopped && arm_is_low());
+    }
+}
+
+/* The drone is asked for its status at rest and in flight, and never while it is about to arm or to disarm. */
+static bool asks_for_status(void) { return drive_query(board, desk.now) && board->tlm.query_status; }
+static void the_status_is_asked_for_from_time_to_time(void) {
+    bench_telemetry_t *t = &board->tlm;
+    open_armed();
+    t->links = 4;
+    desk.app.throttle = 1400;
+    command_after(COMMAND_US);
+    assert(asks_for_status());
+    t->status_at = desk.now;
+    commands(7900000);
+    assert(!asks_for_status());
+    commands(200000);
+    assert(asks_for_status());
+    t->request_waiting = true; /* the same question again until the drone confirms it */
+    assert(asks_for_status());
+    t->request_waiting = false;
+    desk.app.arm = false;
+    command_after(COMMAND_US);
+    assert(!drive_query(board, desk.now));
+
+    open_desk();
+    t->links = 4;
+    desk.app.roll = 1600; /* not at rest, where BENCH65 asks nothing */
+    commands(400000);
+    assert(asks_for_status());
+    t->status_at = desk.now;
+    commands(3900000);
+    assert(!asks_for_status());
+    commands(200000);
+    assert(asks_for_status());
+    desk.app.roll = 1500;
+    commands(400000);
+    desk.app.arm = true;
+    command_after(COMMAND_US);
+    assert(board->holding && !drive_query(board, desk.now));
+}
 static void wrong_lines_end(void) {
     static const char *const wrong[] = {
         "", "B2", "B2 %05u 1500 1500 1500 1000 1", "B2 %05u 1500 1500 1500 1000 0 1 ", "B2 %05u 1500 1500 1500 1000 0 2",
@@ -556,6 +633,9 @@ int main(void) {
     a_drone_that_may_be_armed_gets_no_throttle();
     a_drone_that_disarms_itself_is_followed();
     every_end_disarms();
+    switches_move_alone();
+    wrong_switches_end();
+    the_status_is_asked_for_from_time_to_time();
     wrong_lines_end();
     numbers_begin_again();
     sticks_have_the_whole_way();

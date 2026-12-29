@@ -88,6 +88,16 @@ static void receiveSlot(unsigned channel, uint32_t target) {
     }
 }
 
+// Reading an answer takes the time of two slots, and of more than four when its start is unclear. Those packets are lost, but
+// the radio is not at fault, so they do not count towards the end of a session.
+static void skipPassedSlots() {
+    while ((int32_t)(launch - cycles()) < 0) {
+        launch += SLOT_CYCLES;
+        slotNo++;
+        misses++;
+    }
+}
+
 static void tick() {
     if (!tx_poll(elapsedUs(), digitalRead(0) == LOW)) { finishSession(); return; }
     if (!running) {
@@ -104,6 +114,7 @@ static void tick() {
     slotNo++;
     if (slot.receive) {
         receiveSlot(slot.channel, target);
+        skipPassedSlots();
         return;
     }
     const uint32_t ps = xt_rsil(15);

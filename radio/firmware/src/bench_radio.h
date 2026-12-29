@@ -27,6 +27,7 @@ typedef struct {
     bool (*line)(bench_state_t *b, const char *line, int64_t now);
     void (*watch)(bench_state_t *b, int64_t now, bool stop);
     void (*ack)(const bench_state_t *b, int64_t now, char line[64]);
+    bool (*query)(bench_state_t *b, int64_t now); /* whether the next free packet carries a question to the drone */
     void (*sticks)(const bench_state_t *b, const uint8_t uid[4], uint8_t counter, uint8_t data[LORA_BYTES]);
     bool disarms_first; /* no sync packet or question goes before the packet that lowers the arm switch */
     unsigned patience;  /* missed answers in a row, until their time is looked for again (bench_listen.h) */
@@ -107,7 +108,8 @@ static void bench_send(bench_run_t *run, unsigned n, unsigned index, int64_t whe
     const uint8_t *uid = run->uid, counter = (uint8_t)n;
     uint8_t data[LORA_BYTES];
     const bool disarm = run->rules->disarms_first && run->arm_high && !b->armed_request;
-    const bool request = !disarm && n % BENCH_ANSWER_RATIO == BENCH_QUERY_PLACE && bench_query(b, esp_timer_get_time());
+    const bool request = !disarm && n % BENCH_ANSWER_RATIO == BENCH_QUERY_PLACE &&
+                         run->rules->query(b, esp_timer_get_time());
     const bool sync = !disarm && !request && run->channel == ELRS_SYNC_CHANNEL && n % 4 == 1;
     if (request && t->query_status) elrs_status_request(uid, t->request_final, (uint8_t)t->requests, data);
     else if (request) elrs_battery_request(uid, t->request_final, (uint8_t)t->requests, data);
@@ -214,13 +216,13 @@ static const char *bench_session(const bench_rules_t *rules, const uint8_t uid[4
 
 static const char *bench_run(const uint8_t uid[4]) {
     static const bench_rules_t rules = {
-        .ready = "BENCH65 READY 2\n", .line = bench_line, .watch = bench_watch, .ack = bench_ack, .sticks = bench_sticks,
-        .patience = BENCH_LISTEN_MISSES};
+        .ready = "BENCH65 READY 2\n", .line = bench_line, .watch = bench_watch, .ack = bench_ack, .query = bench_query,
+        .sticks = bench_sticks, .patience = BENCH_LISTEN_MISSES};
     return bench_session(&rules, uid, 0);
 }
 static const char *drive_run(const uint8_t uid[4], unsigned highest_throttle) {
     static const bench_rules_t rules = {
-        .ready = "DRIVE65 READY 1\n", .line = drive_line, .watch = drive_watch, .ack = drive_ack, .sticks = drive_sticks,
-        .disarms_first = true, .patience = 1 + DRIVE_SILENCE_US / (BENCH_ANSWER_RATIO * BENCH_PACKET_US)};
+        .ready = "DRIVE65 READY 1\n", .line = drive_line, .watch = drive_watch, .ack = drive_ack, .query = drive_query,
+        .sticks = drive_sticks, .disarms_first = true, .patience = 1 + DRIVE_SILENCE_US / (BENCH_ANSWER_RATIO * BENCH_PACKET_US)};
     return bench_session(&rules, uid, highest_throttle);
 }

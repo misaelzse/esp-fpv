@@ -40,7 +40,8 @@ static bool transmits(const char *line) {
 }
 static void no_other_line_transmits(void) {
     static const char *const others[] = {
-        "", "BENCH65 ", " BENCH65", "bench65", "BENCH6", "BENCH650", "BENCH65 1", "BENCH65\r", "STOP", "CONTROLS?", "MODES?", "CONTROLREAD",
+        "", "BENCH65 ", " BENCH65", "bench65", "BENCH6", "BENCH650", "BENCH65 1", "BENCH65\r", "STOP", "CONTROLS?", "MODES?", "AUXES?", "CONTROLREAD",
+        "BX 0 0 0 0 0 0", "BX 2 2 2 2 2 2",
         "B2 00001 1500 1500 1500 1000 0 0", "B2 00001 1500 1500 1500 1000 0 1", "ELRSTX", "ELRSTX 1", "ELRSTXFIXED 1",
         "ELRSTXTONE 1", "ELRSDEMO 1", "LORAHOPTX", "LORAHOPTX 1", "LORAHOPRX", " DRIVE65 1700", "drive65 1700", "DRIVE6 1700",
     };
@@ -66,6 +67,7 @@ static void drive_needs_a_limit(void) {
 static void questions_are_answered(void) {
     assert(!transmits("CONTROLS?") && !strcmp(output, "CONTROLS 1\n"));
     assert(!transmits("MODES?") && !strcmp(output, "MODES 3\n"));
+    assert(!transmits("AUXES?") && !strcmp(output, "AUXES 6\n"));
 }
 
 /* `ready` is how the board begins a session after `line`. */
