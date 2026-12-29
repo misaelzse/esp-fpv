@@ -25,7 +25,10 @@ static int host(char *line, size_t size) {
 }
 
 static unsigned sent;
-static void packet(void) { sent++, tones = 0; }
+static void packet(void) {
+    tones = 0;
+    assert(++sent < 1000); /* the lines last 0.6 s */
+}
 
 /* Gives the board one line outside a session. Returns whether it transmitted. */
 static bool transmits(const char *line) {
