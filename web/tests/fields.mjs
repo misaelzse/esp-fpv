@@ -9,7 +9,7 @@ export const schedules=[
 const hasCell=(y,spread)=>spread===2 ? (y+(y&1)*3)%8===0 : y%4===0;
 const bars=[0x88,0x6a,0xbb,0x96,0xa5,0x46,0x79,0x88];
 
-export function field([width,ntsc,lines,spread],index,{color=false,pal=false,moving=true}={}) {
+export function field([width,ntsc,lines,spread],index,{color=false,pal=false,moving=true,lower=false}={}) {
   const height=pal?lines:ntsc,turn=index%spread;
   const seq=(Math.floor(index/spread)+254)&255;
   const result=new Uint8Array((width/2+12+52)*Math.ceil(height/spread));
@@ -17,7 +17,7 @@ export function field([width,ntsc,lines,spread],index,{color=false,pal=false,mov
   const row=(y,chroma)=>{
     const size=(chroma?40:width/2)+12;
     const b=result.subarray(head,head+size);
-    b.set([0xc5,0x56,1+(pal?2:0)+(chroma?4:0),seq,y,y>>8,width,width>>8,height,height>>8]);
+    b.set([0xc5,0x56,1+(pal?2:0)+(chroma?4:0)+(lower?8:0),seq,y,y>>8,width,width>>8,height,height>>8]);
     const x0=width*.22+(moving?index%12:0)*width/24;
     const x1=x0+width*.12;
     const middle=y>.33*height && y<.67*height;
