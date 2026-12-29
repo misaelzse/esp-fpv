@@ -50,6 +50,9 @@ async function check(engine, url) {
       assert.equal(await page.locator('html').getAttribute('lang'),lang);
       assert.equal(await field('quickLanguage'),tr('EN','ES'));
       assert.equal(await field('flightHorizon'),tr('Ángulo','Angle'));
+      assert.equal(await field('telemetryReplayTitle'),tr('Reproducción local','Local replay'));
+      assert.equal(await page.locator('#telemetryReplay input').getAttribute('aria-label'),
+        tr('Tiempo del registro','Recording time'));
       assert.match(await attr('flightHorizon','aria-label'),/Angle/);
       assert.equal(await page.title(),'esp-fpv · '+ (camera ? tr('Capturadora USB','USB capture card') : tr('Video USB','USB video')));
       assert.equal(await field('optionsTitle'),tr('Ajustes del visor','Viewer settings'));

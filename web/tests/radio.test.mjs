@@ -97,6 +97,7 @@ function fake(profile = "ELRSUID SET", info = { usbVendorId: 0x303a, usbProductI
           const cmd = new TextDecoder().decode(buf);
           messages.push(cmd);
           let reply;
+          if (cmd==="\nT\n") reply="ERR command\n";
           if (cmd.includes("ID?")) reply = "BOOT\n" + ID + "\r\n";
           if (cmd === commands.profile) reply = profile + "\n";
           if (cmd === commands.listen)
@@ -115,6 +116,7 @@ function fake(profile = "ELRSUID SET", info = { usbVendorId: 0x303a, usbProductI
       });
     },
     async close() {
+      this.readable=this.writable=null;
       closed++;
     },
   };
@@ -133,7 +135,7 @@ function fake(profile = "ELRSUID SET", info = { usbVendorId: 0x303a, usbProductI
 test("a board with no saved profile releases USB and never starts reception", async () => {
   const f = fake("ELRSUID NONE");
   await f.run();
-  assert.deepEqual(f.messages, [commands.identify, commands.profile]);
+  assert.deepEqual(f.messages, ["\nT\n", commands.identify, commands.profile]);
   assert.equal(f.phases.at(-1), "unpaired");
   assert.equal(f.closed(), 1);
 });

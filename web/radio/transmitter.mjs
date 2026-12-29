@@ -1,6 +1,7 @@
 import {Profile} from './profile.mjs';
 import {Bench} from './bench.mjs';
 import {deadline} from './link.mjs';
+import {serialTransport,discover} from '../usb.mjs';
 
 export const transmitters = Object.freeze({
   c3: {usbVendorId:0x303a, usbProductId:0x1001, id:'CONTROLS 1', title:'ESP32-C3'},
@@ -18,40 +19,45 @@ export class Transmitter {
     this.notify = notify;
     this.session = null;
   }
+  // A display or log failure must not interfere with the USB watchdog or stop.
+  observe(method,...data) {
+    try { this.observer?.[method]?.(...data); } catch { this.observer=null; }
+  }
   get bench() { return this.session?.bench; }
   get active() { return Boolean(this.session?.asked && !this.session?.closing); }
-  async open(serial, kind) {
+  async open(serial, kind, {manual=false}={}) {
     const board = transmitters[kind];
     if (this.session || !board) return;
-    const {usbVendorId, usbProductId} = board;
-    const s = this.session = {kind, board, phase:'select'};
+    const transport = serial.requestPort ? serialTransport(serial,kind) : serial;
+    const s = this.session = {kind, board, phase:'select', cancel:new AbortController()};
     this.notify('select');
     try {
-      s.port = await serial.requestPort({filters:[{usbVendorId,usbProductId}]});
-      if (s !== this.session || s.closing) return;
-      const info = s.port.getInfo();
-      if (info.usbVendorId !== usbVendorId || info.usbProductId !== usbProductId) throw Error('wrong');
-      this.notify('identify');
-      await s.port.open({baudRate:115200, bufferSize:8192, flowControl:'none'});
-      if (this.session !== s || s.closing) {
-        await s.port.close();
+      const {port}=await discover(transport,kind,{
+        manual,expected:board.id,signal:s.cancel.signal,
+        onProbe:()=>this.notify('identify'),
+      });
+      if (this.session!==s || s.closing) {
+        await port.close();
         return;
       }
+      s.port=port;
       s.open = true;
       s.writer = s.port.writable.getWriter();
       s.reader = s.port.readable.getReader();
       s.send = line => deadline(s.writer.write(encoder.encode(line)),s.asked ? 180 : 700);
-      s.phase = kind === 'c3' ? 'probe' : 'identify';
-      this.timeout(s, 'wrong');
-      // T is the read-only C5 status request. A C3-style refusal is
-      // required before sending any multi-letter command to Espressif USB.
-      const initial = kind === 'c3' ? '\nT\n' : '\nID?\n';
-      await s.send(initial);
-      if (s.closing || s !== this.session) return;
-      s.retry = setTimeout(() => {
-        if (this.session === s && !s.closing && (s.phase === 'probe' || (s.phase === 'identify' && kind === 'esp8266')))
-          s.send(initial).catch(() => this.fail(s,'removed'));
-      },900);
+      s.phase = 'profile';
+      this.timeout(s,'timeout');
+      s.profile = new Profile(s.send, state => {
+        clearTimeout(s.limit);
+        if (state === 'saving') this.timeout(s,'timeout');
+        this.notify(state);
+      }, saved => {
+        clearTimeout(s.limit);
+        s.phase = 'ready';
+        s.saved = saved;
+        this.notify('ready');
+      }, reason => this.fail(s,reason));
+      await s.profile.check();
       const decoder = new TextDecoder();
       let line = '', invalid = false;
       while (this.session === s && !s.closing) {
@@ -84,30 +90,6 @@ export class Transmitter {
   }
   async handle(s,line) {
     switch (s.phase) {
-      case 'probe':
-        if (line !== 'ERR command') return;
-        clearTimeout(s.retry);
-        s.phase = 'identify';
-        return s.send('CONTROLS?\n');
-      case 'identify':
-        if (line !== s.board.id) {
-          if (line === 'ERR command') return this.close('wrong');
-          return;
-        }
-        clearTimeout(s.retry);
-        s.phase = 'profile';
-        this.timeout(s,'timeout');
-        s.profile = new Profile(s.send, state => {
-          clearTimeout(s.limit);
-          if (state === 'saving') this.timeout(s,'timeout');
-          this.notify(state);
-        }, saved => {
-          clearTimeout(s.limit);
-          s.phase = 'ready';
-          s.saved = saved;
-          this.notify('ready');
-        }, reason => this.fail(s,reason));
-        return s.profile.check();
       case 'profile':
         return s.profile.line(line);
       case 'start':
@@ -116,6 +98,7 @@ export class Transmitter {
         clearTimeout(s.limit);
         s.phase='search';
         s.bench=s.plan.open(performance.now());
+        this.observe('start',s.bench.began,s.board.title);
         this.notify('search');
         s.clock=setInterval(() => this.tick(s),10);
         this.tick(s);
@@ -124,6 +107,8 @@ export class Transmitter {
       case 'live':
         s.bench.line(line,performance.now());
         if (s.bench.reason) return this.close(s.bench.reason);
+        if (line.startsWith('BA2 ') && s.axes) this.observe('channels',performance.now(),s.axes);
+        else if (!line.startsWith('BA2 ')) this.observe('record',performance.now(),line);
         if (s.bench.moving && s.phase === 'search') {
           s.phase='live';
           this.notify('live');
@@ -171,20 +156,26 @@ export class Transmitter {
     try {
       const line=s.bench.step(performance.now());
       if (s.bench.reason) this.close(s.bench.reason);
-      else if (line) s.send(line).catch(() => this.fail(s,'removed'));
+      else if (line) {
+        // Store only acknowledged channel requests, never a command or binding data.
+        const [,,roll,pitch,yaw,throttle,mode,aux]=line.trim().split(' ');
+        s.axes=[+roll,+pitch,+yaw,+throttle,+aux?2000:1000,+mode?1500:1000];
+        s.send(line).catch(() => this.fail(s,'removed'));
+      }
     } catch { this.close('invalid'); }
   }
   async close(reason='idle') {
     const s=this.session;
     if (!s || s.closing) return;
     s.closing=true;
-    clearTimeout(s.retry);
+    s.cancel?.abort();
     clearTimeout(s.limit);
     clearInterval(s.clock);
     s.profile?.close();
     s.bench?.stop(reason);
     // Written before the page is painted, which takes time and can fail.
     const farewell=s.asked && s.send((s.bench?.lastLine?.() ?? '')+'STOP\n').catch(() => {});
+    if (s.bench) this.observe('stop');
     this.notify('closing');
     await farewell;
     try { await deadline(s.reader?.cancel(),400); } catch {}

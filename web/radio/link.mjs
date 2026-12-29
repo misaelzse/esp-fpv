@@ -1,7 +1,7 @@
 import { Profile } from "./profile.mjs";
-import { commands, parse } from "./protocol.mjs";
+import { commands, parse, ID } from "./protocol.mjs";
 
-const rxIdentity = { usbVendorId: 0x303a, usbProductId: 0x1001 };
+import { serialTransport, discover } from "../usb.mjs";
 export const deadline = async (task, ms) => {
   let id;
   try {
@@ -26,42 +26,44 @@ export class Monitor {
     const s = this.session;
     return Boolean(s && !s.closing && s.phase === "profile" && s.profile.save(phrase));
   }
-  async open(serial, { allowSetup = false } = {}) {
+  async open(serial, { allowSetup = false, manual = false } = {}) {
     if (this.session) return;
-    const s = {};
+    const transport = serial.requestPort ? serialTransport(serial,"c6") : serial;
+    const s = { cancel:new AbortController() };
     this.session = s;
     this.notify("select");
     try {
-      s.port = await serial.requestPort({ filters: [rxIdentity] });
-      if (this.session !== s) return;
-      this.notify("identify");
-      const info = s.port.getInfo();
-      if (info.usbVendorId !== rxIdentity.usbVendorId || info.usbProductId !== rxIdentity.usbProductId)
-        throw new Error("wrong");
-      await s.port.open({ baudRate: 115200, bufferSize: 8192 });
-      s.open = true;
-      if (this.session !== s) {
-        await s.port.close();
+      const {port} = await discover(transport,"c6",{
+        manual, expected:ID, signal:s.cancel.signal,
+        onProbe:()=>this.notify("identify"),
+      });
+      if (this.session !== s || s.closing) {
+        await port.close();
         return;
       }
+      s.port = port;
+      s.open = true;
       s.writer = s.port.writable.getWriter();
       s.reader = s.port.readable.getReader();
-      s.phase = "identify";
       const write = (line) => deadline(s.writer.write(new TextEncoder().encode(line)), 700);
       const send = (key) => write(commands[key]);
       s.send = send;
-      await send("identify");
-      if (s.closing || this.session !== s) return;
-      s.retry = setTimeout(() => {
-        if (s.phase === "identify" && !s.closing) send("retry").catch(() => {
-          if (this.session === s && !s.closing) this.close("removed");
-        });
-      }, 900);
       s.last = performance.now();
       s.watchdog = setInterval(() => {
         if (s.profile?.waiting || s.closing || this.session !== s) return;
-        if (performance.now() - s.last > 3000) this.close(s.phase === "identify" ? "wrong" : "timeout");
+        if (performance.now() - s.last > 3000) this.close("timeout");
       }, 250);
+      s.phase = "profile";
+      s.profile = new Profile(write, status => {
+        s.last = performance.now();
+        this.notify(status);
+      }, () => {
+        s.phase = "start";
+        return send("listen");
+      }, reason => {
+        if (this.session === s && !s.closing) return this.close(reason);
+      }, allowSetup);
+      await s.profile.check();
       const decoder = new TextDecoder();
       let line = "",
         overflow = false;
@@ -87,20 +89,7 @@ export class Monitor {
           }
           const m = parse(raw);
           if (!m) continue;
-          if (s.phase === "identify" && m.type === "id") {
-            clearTimeout(s.retry);
-            s.phase = "profile";
-            s.profile = new Profile(write, status => {
-              s.last = performance.now();
-              this.notify(status);
-            }, () => {
-              s.phase = "start";
-              return send("listen");
-            }, reason => {
-              if (this.session === s && !s.closing) return this.close(reason);
-            }, allowSetup);
-            await s.profile.check();
-          } else if (s.phase === "start" && m.type === "unpaired") {
+          if (s.phase === "start" && m.type === "unpaired") {
             return this.close("unpaired");
           } else if (s.phase === "start" && m.type === "WATCHING") {
             s.phase = "stream";
@@ -136,7 +125,7 @@ export class Monitor {
     const s = this.session;
     if (!s || s.closing) return;
     s.closing = true;
-    clearTimeout(s.retry);
+    s.cancel?.abort();
     clearInterval(s.watchdog);
     s.profile?.close();
     this.notify("closing");

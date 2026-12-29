@@ -29,7 +29,7 @@ module.exports = async function withVideo(page,shot,kind) {
   await click('Badge');
   await click('Stop');
   await ui('Connect').waitFor();
-  assert.deepEqual(await page.evaluate(()=>fixture.writes),['\nID?\n','ELRSUID?\n','WATCH 600\n','\n']);
+  assert.deepEqual(await page.evaluate(()=>fixture.writes),['\nT\n','\nID?\n','ELRSUID?\n','WATCH 600\n','\n']);
   await page.evaluate(k=>{fixture.kind=k;},kind);
   await page.locator('[data-board="'+kind+'"]').click();
   await click('Connect');

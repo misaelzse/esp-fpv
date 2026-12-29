@@ -107,6 +107,7 @@ export function layout() {
     <label id="flightSafety" hidden><input type="checkbox" id="flightSafe"><span data-alt="Bench only. Propellers removed, LiteRadio off, my AIR65 is secured.">Solo banco. Hélices retiradas, LiteRadio apagada y mi AIR65 sujeto.</span></label>
     <div id="flightActions">
       <button class="action primary" id="flightConnect"></button>
+      <button class="action" id="flightChoose" hidden data-alt="Choose another board">Elegir otra placa</button>
       <button class="action primary" id="flightStart" hidden disabled data-alt="Start disarmed">Iniciar desarmado</button>
       <button class="action" id="flightStop" hidden></button>
     </div>`;
@@ -394,7 +395,7 @@ export function drawModel(canvas, state) {
     const front = y > 0
     const center = point(x,y,0)
     const rim = front ? ['#fff3dd','#ffbd50','#91521a','#ffd37b'] : ['#e6edf3','#9eafbd','#607588','#bed0dc']
-    const side = front ? ['#405728','#243920','#466335','#759739'] : ['#4f6276','#202d3e','#324354','#657c8f']
+    const side = front ? ['#614526','#392c22','#805628','#a97433'] : ['#4f6276','#202d3e','#324354','#657c8f']
     const base = circle(x,y,-6,36.5), edge = circle(x,y,7,36.5), inside = circle(x,y,7,33)
     paint(base,'#0b1720','#071018',1.8)
     paint(edge,sheen(center,33,side),null,1,circle(x,y,-5,32.5))

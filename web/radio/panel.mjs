@@ -3,6 +3,7 @@ import {accept, freshState, live} from './protocol.mjs';
 import {Transmitter, transmitters} from './transmitter.mjs';
 import {layout, receiverView, drawModel} from './layout.mjs';
 import {neutral,flightStatus} from './bench.mjs';
+import {telemetryView} from './telemetry-view.mjs';
 import {bindInputs} from './sticks.mjs';
 import {driveSession} from './drive.mjs';
 import {armGuard, bindArmSwitch} from './arm-switch.mjs';
@@ -58,7 +59,9 @@ export function setupFlight() {
   const tx=new Transmitter(change);
   const preview={moving:true,demand:{...neutral}};
   let consoleOn=false, exiting=false, poseKey='';
-  const simulate=()=>consoleOn && !exiting && !tx.session && !receiver.session && !isRx();
+  const historyView=telemetryView(deck,{tr,offline:()=>consoleOn && !tx.session && !receiver.session,center:()=>inputs.center()});
+  tx.observer=historyView;
+  const simulate=()=>consoleOn && !historyView.reviewing && !exiting && !tx.session && !receiver.session && !isRx();
   const target=()=>simulate()?preview:tx.bench;
   const inputs=bindInputs({current:target,active:()=>tx.active || simulate(),deck,
     toggle:()=> $('flightHorizon').click(),stop:reason=>{
@@ -105,7 +108,8 @@ export function setupFlight() {
     if (which==='playback') return tr('La radio se usa sola o con video en vivo.','Use radio on its own or with live video.');
     if (which==='busy') return tr('Cerrá las demás pestañas o apps que usan el puerto y volvé a elegirlo.','Close other tabs or apps using this port, then choose it again.');
     if (which==='unpaired') return tr('Usá una placa vinculada a tu mando.','Use a board paired to your radio.');
-    if (which==='wrong') return tr('Revisá el puerto y el firmware de ','Check the port and firmware for ')+name()+'.';
+    if (which==='wrong') return tr('No encontré ','Could not find ')+name()+
+      tr('. Elegí otro puerto o revisá el firmware.','. Choose a different port or check its firmware.');
     if (['setup','retrySetup','saving'].includes(which)) return tr(
       'Usá la misma frase que tu equipo ELRS. La app solo la envía por USB a esta placa.',
       'Use the same phrase as your ELRS gear. The app only sends it over USB to this board.')+
@@ -145,9 +149,9 @@ export function setupFlight() {
     if (!consoleOn) driveView(transmitting || (phase==='closing' && !deck.hidden));
     panel.toggleAttribute('data-listening',rx);
     panel.toggleAttribute('data-watching',phase==='watch');
-    $('flightRoles').hidden=transmitting;
+    $('flightRoles').hidden=transmitting || (consoleOn && connected && !rx);
     $('flightTitle').dataset.board=name();
-    $('flightTitle').textContent='Radio · '+(rx?'RX':'TX')+(transmitting || phase==='watch'?' · '+name():'');
+    $('flightTitle').textContent='Radio · '+(rx?'RX':'TX')+($('flightRoles').hidden || phase==='watch'?' · '+name():'');
     put($('flightState'), show === 'idle' ? rx ? 'LiteRadio 3  /  AIR65' : name()+tr(' · Banco',' · Bench') : tr(...labels[show]));
     put($('flightHelp'),help(show));
     if (phase==='ready' && tx.session?.older) {
@@ -169,6 +173,8 @@ export function setupFlight() {
     $('flightSafety').hidden=$('flightStart').hidden=phase!=='ready';
     $('flightConnect').hidden=connected;
     $('flightConnect').disabled=!supported || playback;
+    $('flightChoose').hidden=connected || !supported || playback || kind==='esp8266' ||
+      !(navigator.serial?.getPorts || show==='wrong' || show==='busy');
     put($('flightConnect'),tr('Conectar ','Connect ')+name());
     $('flightStop').hidden=!connected;
     $('flightStop').disabled=phase==='closing';
@@ -187,6 +193,7 @@ export function setupFlight() {
     $('flightNeutral').disabled=!canMove;
     for (const button of deck.querySelectorAll('[data-method]')) button.disabled=!canMove;
     if (!connected) panel.scrollTop=0;
+    historyView.refresh(performance.now(),true);
     paint(performance.now());
     cancelAnimationFrame(animation);
     if (phase==='watch' || transmitting || consoleOn) animation=requestAnimationFrame(loop);
@@ -227,7 +234,7 @@ export function setupFlight() {
     const count=replies+(replies===1?tr(' respuesta',' reply'):tr(' respuestas',' replies'));
     put($('flightCount'),rx ? state.rc+' RC  ·  '+count+'  ·  '+state.crsf+' CRSF'
       : count+(v?.arm ? '' : tr(' · Sin armado',' · Disarmed')));
-    if (consoleOn) paintConsole(v);
+    if (consoleOn) {paintConsole(v);historyView.refresh(now);}
     else if (!deck.hidden) paintDeck(v);
   }
   // Only setup and monitoring use the dialog. While controlling, move the
@@ -440,12 +447,14 @@ export function setupFlight() {
     change('idle');
   };
   open.onclick=badge.onclick=showPanel;
-  $('flightConnect').onclick=() => {
-    if (playback || !supported || !panel.open || device().session) return;
+  function connectBoard(manual) {
+    if (historyView.reviewing || playback || !supported || !panel.open || device().session) return;
     inputs.center();
-    if (isRx()) receiver.open(navigator.serial,{allowSetup:true});
-    else tx.open(navigator.serial,kind);
-  };
+    if (isRx()) receiver.open(navigator.serial,{allowSetup:true,manual});
+    else tx.open(navigator.serial,kind,{manual});
+  }
+  $('flightConnect').onclick=()=>connectBoard(false);
+  $('flightChoose').onclick=()=>connectBoard(true);
   $('flightSafe').onchange=e => { $('flightStart').disabled=!e.target.checked; };
   $('flightStart').onclick=() => {
     if (!panel.open || document.hidden || playback || phase!=='ready' || !$('flightSafe').checked) return;

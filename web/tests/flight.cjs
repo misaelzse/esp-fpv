@@ -59,7 +59,7 @@ async function exercise(engine,base) {
     await ui('Connect').click();
     await wait(()=>document.querySelector('#flightMode').textContent==='ANGL*');
     assert.match(await state(),/en línea/);
-    assert.deepEqual(await log(),['\nID?\n','ELRSUID?\n','WATCH 600\n']);
+    assert.deepEqual(await log(),['\nT\n','\nID?\n','ELRSUID?\n','WATCH 600\n']);
     assert.equal(await ui('Power').textContent(),'3,89 V');
     assert.match(await ui('Switches').textContent(),/1503/);
     assert.equal(await marks.count(),6);
@@ -110,7 +110,7 @@ async function exercise(engine,base) {
       if (board==='c6') await wait(()=>document.querySelector('#flightMode').textContent==='ANGL*');
       else await ui('Safe').waitFor();
       assert.equal(await ui('Secret').inputValue(),'');
-      const expected=board==='c6'?['\nID?\n']:['\nT\n','CONTROLS?\n'];
+      const expected=board==='c6'?['\nT\n','\nID?\n']:['\nT\n','CONTROLS?\n'];
       expected.push('ELRSUID?\n','ELRSUID?\n','setup','ELRSUID?\n');
       if (board==='c6') expected.push('WATCH 600\n');
       assert.deepEqual((await log()).slice(before),expected);

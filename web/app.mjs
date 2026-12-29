@@ -18,7 +18,7 @@ transport.options[0].disabled = !serial;
 transport.options[1].disabled = !usb;
 if (usb && (!serial || onAndroid)) transport.value = 'usb';
 
-let current = null, pending = false, notice = null;
+let current = null, pending = false, notice = null, opening = null, chooseAgain = false;
 const locale = setupLanguage(['Video USB', 'USB video'], render);
 const {tr} = locale;
 function set(el, str) {
@@ -37,6 +37,7 @@ const messages = {
   profile: ['La C5 no confirmó el tamaño. Esperá el próximo informe o reconectá el USB.', 'The C5 did not confirm the size. Wait for a new status report or reconnect USB.'],
   scan: ['La C5 no confirmó el final de la búsqueda. Comprobá la sintonía.', 'The C5 did not confirm the end of the scan. Check the receiver channel.'],
   failed: ['No se pudo abrir la C5. Cerrá la otra app que usa el puerto y volvé a elegirlo.', 'Could not open the C5. Close any other app using the port, then select it again.'],
+  wrong: ['Ningún puerto disponible respondió como C5. Elegí otro puerto o comprobá el firmware.', 'No available port replied as a C5. Choose another port or check the firmware.'],
   identity: ['El dispositivo seleccionado no es un puerto USB Serial/JTAG de Espressif.', 'The selected device is not an Espressif USB Serial/JTAG port.'],
   noCDC: ['No se encontró una interfaz de datos USB compatible. Probá con Web Serial en la computadora.', 'No compatible USB data interface found. Try Web Serial on a computer.'],
   lost: ['Se cortó el USB. Revisá el cable y volvé a conectar la C5.', 'USB disconnected. Check the cable and reconnect the C5.'],
@@ -198,7 +199,11 @@ function render() {
   $('fullscreen').ariaLabel = document.fullscreenElement ? tr('Salir de pantalla completa', 'Exit fullscreen') : tr('Pantalla completa', 'Fullscreen');
   transport.disabled = live || !!pending || !(serial && usb);
   $('connect').disabled = !!pending || !(serial || usb);
-  set($('connect').querySelector('span'), live ? tr('Desconectar', 'Disconnect') : tr('Conectar por USB', 'Connect via USB'));
+  $('chooseVideo').hidden = live || !!pending || transport.value!=='serial' || !navigator.serial?.getPorts;
+  set($('connect').querySelector('span'), live ? tr('Desconectar', 'Disconnect') :
+    opening && transport.value==='serial' ? tr('Buscando la C5…','Looking for the C5…') :
+    chooseAgain && transport.value==='serial' ? tr('Elegir otra placa','Choose another board') :
+    tr('Conectar por USB', 'Connect via USB'));
   $('sample').disabled = $('openFile').disabled = !!pending || live;
   $('cameraLink').hidden = !!pending || live || !!capture.recording;
   set($('sample').querySelector('span'), s?.kind === 'sample' ? tr('Detener prueba', 'Stop test') : tr('Probar sin placa', 'Try without a board'));
@@ -397,22 +402,30 @@ async function stop(reason = null) {
   render();
 }
 
-async function connect() {
+async function connect(manual=false) {
   if (pending) return;
   if (current?.port) return stop();
   if (current) stop();
   pending = 'pending';
+  const request = opening = new AbortController();
   notice = null;
   render();
   let port;
   const usbPort = transport.value === 'usb';
   try {
-    // Keep the picker in this click, including when switching from the sample.
-    port = await open(transport.value);
+    port = await open(transport.value,navigator,{manual,signal:request.signal});
+    if (request.signal.aborted) {
+      await port.close();
+      throw new DOMException('Cancelled','AbortError');
+    }
+    opening=null;
+    chooseAgain=false;
   } catch (error) {
+    opening = null;
     pending = false;
+    chooseAgain = !usbPort && (error.message==='wrong' || error.message==='busy' || error.name==='SecurityError');
     const cancel = error.name === 'NotFoundError' || error.name === 'AbortError';
-    report(cancel ? null : ['identity', 'noCDC'].includes(error.message) ? error.message : 'failed');
+    report(cancel ? null : ['identity', 'noCDC', 'wrong'].includes(error.message) ? error.message : 'failed');
     return;
   }
   pending = false;
@@ -500,7 +513,11 @@ async function playback(file, previewPage) {
   }
 }
 
-$('connect').onclick = connect;
+$('connect').onclick = () => connect(chooseAgain);
+$('chooseVideo').onclick = () => {
+  $('drawer').close();
+  connect(true);
+};
 $('sample').onclick = () => current?.kind === 'sample' ? stop() : playback();
 $('objectExample').onclick = () => {
   if (current?.kind === 'sample' && !capture.recording && !current.tuner?.busy) playback(null,'objects');
@@ -527,7 +544,7 @@ document.addEventListener('visibilitychange', () => {
   keepScreenOn(!!current?.port && !document.hidden);
   if (!document.hidden) current?.resume?.();
 });
-transport.onchange = render;
-window.addEventListener('pagehide', () => stop());
+transport.onchange = () => { chooseAgain=false;render(); };
+window.addEventListener('pagehide', () => { opening?.abort();stop(); });
 render();
 if (['channels','finder','objects'].includes(preview)) playback(null, preview);

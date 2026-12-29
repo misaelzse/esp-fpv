@@ -3,7 +3,7 @@ function fakeSerial() {
   let input,timer;
   const enc=new TextEncoder();
   const rig=window.fixture={
-    pads:[],
+    pads:[],grants:[],scans:0,
     kind:'c6', paired:true, calls:[], writes:[], closed:0, opened:0,
     answer:true, linked:true, received:0, seq:0, mode:'ANGL*', end:false,
     unplug() {clearInterval(timer); input.error(new Error('unplug'));},
@@ -14,10 +14,14 @@ function fakeSerial() {
     },
   };
   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>rig.pads});
-  Object.defineProperty(navigator,'serial',{configurable:true,value:{async requestPort({filters}) {
+  Object.defineProperty(navigator,'serial',{configurable:true,value:{
+    async getPorts(){rig.scans++;return rig.grants.map(makePort);},
+    async requestPort({filters}) {
     rig.calls.push(filters);
     if (rig.kind==='cancel') throw new DOMException('cancelled','NotFoundError');
-    const kind=rig.kind;
+    return makePort(rig.kind);
+  }}});
+  function makePort(kind) {
     return {
       getInfo(){return kind==='esp8266' ? {usbVendorId:0x1a86,usbProductId:0x7523} : {usbVendorId:0x303a,usbProductId:0x1001};},
       async open({baudRate}) {
@@ -29,7 +33,7 @@ function fakeSerial() {
         this.writable=new WritableStream({write(bytes){
           const s=new TextDecoder().decode(bytes);
           rig.writes.push(s.startsWith('ELRSPHRASE ') ? 'setup' : s);
-          if (s==='\nT\n') return rig.send('ERR command');
+          if (s==='\nT\n') return rig.send(kind==='c5'?'C5VRX5 version=1.1.1-usbvideo21':'ERR command');
           if (s==='CONTROLS?\n') return rig.send(kind==='c3'?'CONTROLS 1':'ERR command');
           if (s.trim()==='ID?') {
             if (kind==='esp8266') return rig.send('ESPFPV 1 ESP8266 TX-BENCH 2');
@@ -88,10 +92,11 @@ function fakeSerial() {
       async close() {
         if (this.readable.locked || this.writable.locked) throw Error('leaked reader/writer');
         clearInterval(timer);
+        this.readable=this.writable=null;
         rig.closed++;
       },
     };
-  }}});
+  }
 }
 
 module.exports = {fakeSerial};
