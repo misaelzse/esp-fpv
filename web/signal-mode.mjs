@@ -21,6 +21,7 @@ export class SignalMode {
     this.failed='';
     this.waitingSince=null;
     this.unsure=false;
+    this.restoreBlocked=false;
   }
   get busy() { return this.mode!=='rows' || !!this.pending || this.unsure; }
   get supported() {
@@ -46,14 +47,20 @@ export class SignalMode {
     this.rx.send(keys.get(goal==='rows' ? this.mode : goal));
   }
   observe(text,now) {
-    const kind=text.match(lineStatus)?.[1] || text.match(lineRate)?.[1];
+    // Rate counters can describe the previous second. Use them only to
+    // corroborate a pending request, never to switch a settled format.
+    const kind=text.match(lineStatus)?.[1] || (this.pending && text.match(lineRate)?.[1]);
     if (kind) this.report(kind,now);
-    else if (rowStatus.test(text) || rowRate.test(text)) this.report('rows',now);
+    else if (rowStatus.test(text) || (this.pending && rowRate.test(text))) this.report('rows',now);
   }
   // A complete, CRC-checked payload can confirm the format if the
   // transition message got lost. An old report can arrive before the ACK.
   report(mode,now) {
     if (this.pending && mode!==this.pending.goal) return;
+    // Toggling again after a failed restore can put the board straight
+    // back into a signal mode. Only rows or a new session unlock it.
+    if (this.restoreBlocked && mode!=='rows') return;
+    this.restoreBlocked=false;
     const changed=this.mode!==mode;
     this.mode=mode;
     this.pending=null;
@@ -80,6 +87,7 @@ export class SignalMode {
         this.failed='answer';
         this.wanted='rows';
         this.unsure=true;
+        this.restoreBlocked=pending.goal==='rows';
         this.rx.send('T');
       } else if(!pending.queried && now-pending.since>=900) {
         pending.queried=true;

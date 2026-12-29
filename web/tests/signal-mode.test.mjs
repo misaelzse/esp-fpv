@@ -108,3 +108,47 @@ test('video port separates line keys from channel and size capabilities',async()
   await port.close();
   assert.deepEqual(sent,[[114],[113],[119]]);
 });
+
+test('unanswered return to rows stays locked until a new row or explicit rows confirmation',()=>{
+  const active='USBVIDEO on std=NTSC lines=coded packets=49';
+  const {rx,l,sent}=rig('5.0.0-usbvideo30',active);
+  for(let at=1000;at<36000;at+=1000) {
+    rx.tick(at);
+    rx.line(active,at+1);
+    rx.line('USBVIDEO_RATE lines=coded rows=291 pictures=0.6',at+2);
+    l.report('coded',at+3);
+  }
+  assert.deepEqual(sent,['T','r','T','T']);
+  assert.equal(l.unsure,true);
+  assert.equal(l.choose('fine',37000),false);
+  rx.line(format,38000);
+  assert.equal(l.busy,false);
+  rx.row(38020);
+  assert.equal(l.choose('fine',38030),true);
+  assert.deepEqual(sent,['T','r','T','T','q']);
+});
+test('a delayed switch can be restored once without chasing historical rate reports',()=>{
+  const {rx,l,sent}=rig();
+  l.choose('fine',40);
+  rx.tick(950);
+  rx.tick(3650);
+  assert.ok(l.unsure);
+  rx.line('USBVIDEO on lines=fine',3700);
+  assert.deepEqual(sent,['T','q','T','T','q']);
+  rx.line(format,3750);
+  rx.line('USBVIDEO_RATE lines=fine rows=251 pictures=0.4 kBps=687',3800);
+  assert.equal(l.busy,false);
+  assert.equal(l.mode,'rows');
+  rx.close();
+  assert.deepEqual(sent,['T','q','T','T','q']);
+});
+test('a rate packet from previously active rows cannot replace an already confirmed signal',()=>{
+  const {rx,l,sent}=rig();
+  l.choose('coded',50);
+  rx.line('USBVIDEO on lines=coded',70);
+  l.painted();
+  rx.line('USBVIDEO_RATE mode=normal auto=0 test=0 rows=290',80);
+  assert.equal(l.mode,'coded');
+  rx.close();
+  assert.deepEqual(sent,['T','r','r']);
+});
