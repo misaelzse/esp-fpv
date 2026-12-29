@@ -11,6 +11,16 @@ for name in bench_protocol drive_protocol; do
     "$tmp/$name"
 done
 "${CC:-cc}" "${common[@]}" esp8266/tests/bench_test.c esp8266/esp_fpv_tx/bench8266.c "${src[@]}" -lm -o "$tmp/esp8266"
+sketch=$tmp/sketch
+mkdir "$sketch"
+cp esp8266/esp_fpv_tx/{esp_fpv_tx.ino,bench8266.h,lora8266.h,lora_tables.h} esp8266/tests/board/*.h "$sketch"
+for name in Arduino EEPROM ESP8266WiFi MD5Builder; do echo '#include "made_board.h"' > "$sketch/$name.h"; done
+for name in esp8266/esp_fpv_tx/bench8266.c "${src[@]}"; do
+    "${CC:-cc}" "${common[@]}" -c "$name" -o "$sketch/$(basename "$name" .c).o"
+done
+"${CXX:-c++}" -std=gnu++17 -Wall -Wno-unused-function -O2 -finstrument-functions -I"$sketch" -Ifirmware/src -Itests/firmware \
+    esp8266/tests/session_test.cpp "$sketch"/*.o -lm -o "$tmp/session"
+"$tmp/session"
 "$tmp/esp8266"
 "${CC:-cc}" "${common[@]}" tests/usb_compat.c esp8266/esp_fpv_tx/bench8266.c "${src[@]}" -lm -o "$tmp/compat"
 node tests/compat.mjs "$tmp/compat"

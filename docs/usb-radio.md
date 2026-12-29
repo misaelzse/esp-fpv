@@ -161,7 +161,7 @@ export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/esp8266/build.sh
 ```
 
-`./radio/test.sh` needs a C compiler, Node 20 and Python 3, and no board. It covers the protocol, the timing and the modulation of both control boards, whole control sessions of the ESP32-C3 with a simulated drone, 300 commands of the browser against both firmwares and eleven simulated scenarios of the C6. `--fast` leaves out the C6 scenarios. The browser tests are in the [viewer guide](../web/README.md).
+`./radio/test.sh` needs a C and C++ compiler, Node 20 and Python 3, and no board. It covers the protocol, the timing and the modulation of both control boards, whole control sessions of both with a simulated drone, 300 commands of the browser against both firmwares and eleven simulated scenarios of the C6. `--fast` leaves out the C6 scenarios. The browser tests are in the [viewer guide](../web/README.md).
 
 License: [GPL](../radio/LICENSE).
 
@@ -319,6 +319,6 @@ export ESP_SDR="$HOME/esp/esp-sdr"
 ./radio/esp8266/build.sh
 ```
 
-`./radio/test.sh` necesita un compilador de C, Node 20 y Python 3, y ninguna placa. Cubre el protocolo, los tiempos y la modulación de las dos placas de mando, sesiones de mando completas de la ESP32-C3 con un dron simulado, 300 comandos del navegador contra los dos firmwares y once escenarios simulados de la C6. `--fast` omite los escenarios de la C6. Las pruebas del navegador están en la [guía del visor](../web/README.md#español).
+`./radio/test.sh` necesita un compilador de C y C++, Node 20 y Python 3, y ninguna placa. Cubre el protocolo, los tiempos y la modulación de las dos placas de mando, sesiones de mando completas de las dos con un dron simulado, 300 comandos del navegador contra los dos firmwares y once escenarios simulados de la C6. `--fast` omite los escenarios de la C6. Las pruebas del navegador están en la [guía del visor](../web/README.md#español).
 
 Licencia: [GPL](../radio/LICENSE).
