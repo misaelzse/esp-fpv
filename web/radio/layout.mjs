@@ -176,7 +176,7 @@ export function layout() {
         <button id="benchVideoLink"><span></span><small></small></button>
         <div id="benchPilot"><span></span><small id="benchSource"></small></div>
         <div id="benchDrone"><span data-alt="Drone">Dron</span><small></small></div>
-        <div id="benchArm">ARM</div>
+        <div id="benchArm">ARM</div><div id="benchFlight"><span>—</span><small></small></div>
       </div>
       <div id="benchCapture">
         <button id="benchTune" hidden><svg aria-hidden="true"><use href="#radio"/></svg><span></span><small></small></button>
@@ -222,9 +222,11 @@ export function layout() {
             <b id="benchVoltage"><span>—</span><em></em></b><small id="benchCharge">—</small>
             <canvas id="benchVolts" width="576" height="52" aria-hidden="true"></canvas>
           </section>
-          <section>
+          <section id="benchFourth">
             <h3 data-alt="Mode">Modo</h3>
             <b id="benchMode"><span>—</span><em></em></b><small id="benchStatus" role="status">—</small>
+            <h3 class="c5Only" data-alt="Video signal">Señal de video</h3>
+            <strong class="c5Only" id="benchVideoLevel"><span>—</span><em></em></strong><small class="c5Only" id="benchSpeed">—</small>
             <canvas id="benchStates" width="576" height="52" aria-hidden="true"></canvas>
           </section>
           <section id="benchPower">
@@ -240,18 +242,19 @@ export function layout() {
         </div>
         <div id="benchFooter">
           <small data-alt="Roll · pitch · yaw">Alabeo · cabeceo · giro</small>
-          <b id="benchAttitude">—</b>
+          <b id="benchAttitude">—</b><span id="benchExtra"></span>
           <small id="benchWindow">60 s</small>
           <button id="benchLog" aria-controls="benchHistory" aria-expanded="false">
             <svg aria-hidden="true"><use href="#pulse"/></svg><span data-alt="Telemetry">Telemetría</span>
           </button>
         </div>
       </div>
-      <div id="benchOffline"><span id="benchEvent"></span><span id="benchGuard"></span><span id="benchAux"></span></div>
+      <div id="benchOffline"><span id="benchEvent"></span><span id="benchGuard"></span><span id="benchInstructions"><strong></strong><span></span><span></span></span><span id="benchAux"></span></div>
       <div id="benchReadout"><section id="benchBoard"></section></div>
     </section>`);
   const drive=deck.querySelector('#flightDrive'), center=deck.querySelector('#flightCenter');
   deck.querySelector('#benchReadout').prepend(drive);
+  drive.insertAdjacentHTML('beforeend',dialMarkup());
   const buttons=deck.querySelector('#flightButtons');
   buttons.before(deck.querySelector('#armSlot'));
   buttons.before(deck.querySelector('#flightMethods'));
@@ -346,4 +349,35 @@ export function receiverView(panel) {
       ctx.fillRect(Math.floor(w*(1-(now-at)/8000)),rc?6:46,rc?2:5,30);
     }
   };
+}
+
+// Each scale is static. Only transforms and text nodes change with telemetry.
+function dialMarkup() {
+  const ticks=(n,arc,step,first=0)=>Array.from({length:n+1},(_,i)=>
+    '<path transform="rotate('+(first+arc*i/n)+')" d="M0 -41v'+(i%step?3:7)+'"/>').join('');
+  const horizon=`<g class="reference">${ticks(12,180,2,-90)}</g>
+    <circle r="34" class="rim"/>
+    <g clip-path="url(#levelWindow)">
+      <g class="moving">
+        <path d="M-36 0H36" class="needle"/>
+        <path d="M-11 -24H11M-7 -12H7M-7 12H7M-11 24H11" class="reference"/>
+      </g>
+    </g>
+    <path class="sight" d="M-23 0H-9L-6 4L0 0L6 4L9 0H23"/>
+    <path class="moving" d="M-3 -32L0 -37L3 -32Z" fill="currentColor"/>`;
+  const heading=`<g class="moving card"><g class="reference">${ticks(36,360,3)}</g>
+    <text y="-23">0</text><text x="26" y="3">90</text><text y="29">180</text><text x="-26" y="3">270</text></g>
+    <path class="pointer" d="M-4 -41H4L0 -34Z"/>`;
+  const scale=`<g class="reference">${ticks(20,264,5,-132)}</g>
+    <path class="scaleArc" d="M-23.4 21.1A31.5 31.5 0 1 1 23.4 21.1"/>
+    <path class="second" d="M0 -38V-22" visibility="hidden"/>
+    <path class="limit" d="M0 -41V-31" visibility="hidden"/>
+    <g class="moving"><path class="pointer" d="M0 -39L2 -22H-2Z"/></g>
+    <text class="minimum" x="-24" y="34"></text><text class="maximum" x="24" y="34"></text>`;
+  return '<div id="benchDials" role="group">'+['Level','Bearing','Quality','Signal','Video','Rate','Battery','Current','Throttle'].map(id=>
+    '<figure class="instrument" id="dial'+id+'">'+
+    '<svg viewBox="-46 -46 92 92" aria-hidden="true">'+
+      (id==='Level'?'<defs><clipPath id="levelWindow"><circle r="33.5"/></clipPath></defs>':'')+
+      '<circle r="44" class="case"/>'+(id==='Level'?horizon:id==='Bearing'?heading:scale)+
+    '</svg><output aria-live="off"></output><small></small><figcaption></figcaption></figure>').join('')+'</div>';
 }

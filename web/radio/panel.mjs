@@ -47,7 +47,7 @@ const labels = {
 const $ = id => document.getElementById(id);
 function put(el, value) { if (el.textContent !== value) el.textContent=value; }
 
-export function setupFlight() {
+export function setupFlight(videoMeasurements) {
   const {open,badge,panel,deck,tabs,translate}=layout();
   const drawRx=receiverView(panel);
   const supported=Boolean(navigator.serial?.requestPort);
@@ -69,7 +69,7 @@ export function setupFlight() {
       if (tx.session) tx.close(reason);
       else if (simulate()) leaveConsole();
     }});
-  const desk=station(deck,tr,()=>inputs.center(),()=>device().close('stopped'));
+  const desk=station(deck,tr,()=>inputs.center(),()=>device().close('stopped'),videoMeasurements);
   const paintArm=bindArmSwitch($('armSlot'),()=>tx.bench?.flick?.(performance.now()));
   const isRx=() => kind === 'c6';
   // Only the ESP32-C3 has an arm switch, and only in this view.
@@ -316,10 +316,12 @@ export function setupFlight() {
       tr('Conectá la batería · ','Connect battery · ')+v.searchSeconds+' s' :
       armGuard(v,lang));
     const bench=tx.active ? tx.bench : null;
+    if (canArm()) paintArm(v,tx.session?.older,lang);
     desk.paint({rx:isRx(),now:painted,bench,local,v:bench?v:null,throttle:historyView.throttle(painted)});
     if (isRx()) return;
-    if (canArm()) paintArm(v,tx.session?.older,lang);
-    put($('flightNeutral').firstElementChild,armTexts[lang].rest[v?.arm==='armed' ? 'armed' : 'key']);
+    const rest=armTexts[lang].rest, label=v?.arm==='armed'?rest.armed:rest.key;
+    put($('flightNeutral').firstElementChild,rest.key);
+    if($('flightNeutral').ariaLabel!==label) $('flightNeutral').ariaLabel=label;
     const d=target()?.demand ?? neutral;
     for (const channel of ['roll','pitch','yaw','throttle']) {
       const out=$('bench-'+channel), text=String(d[channel]);

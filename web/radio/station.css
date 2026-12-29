@@ -126,8 +126,8 @@ body[data-console] #flightDeck[data-console] {
 #benchSensors section:not(:nth-child(3n+1)) {border-left:1px solid var(--line)}
 #benchSensors section:nth-child(n+4) {border-top:1px solid var(--line)}
 #benchSensors h3,.benchAxes>div>span {line-height:1.25;font-size:11px;font-weight:560;text-transform:uppercase;letter-spacing:.08em;color:#aab4c0}
-#benchSensors b {font:600 clamp(22px,2vw,29px)/1.06 var(--meter);letter-spacing:-.04em;color:#f6f8fa}
-#benchSensors b em {font:500 13px var(--meter);letter-spacing:0;color:#c6ced7}
+#benchSensors :is(b,#benchVideoLevel) {font:600 clamp(22px,2vw,29px)/1.06 var(--meter);letter-spacing:-.04em;color:#f6f8fa}
+#benchSensors :is(b,#benchVideoLevel) em {font:500 13px var(--meter);letter-spacing:0;color:#c6ced7}
 #benchSensors small {font:12px/1.2 var(--meter);white-space:nowrap;color:#bec6ce;text-overflow:ellipsis;overflow:hidden}
 #benchSensors section[data-stale] :is(b,em) {color:#8b949e}
 #benchSensors canvas {width:100%;height:clamp(17px,2.5dvh,23px)}
@@ -176,9 +176,9 @@ body[data-console] #flightDeck[data-console] {
 #flightDeck[data-console] .flightStick kbd:nth-of-type(3) {left:-9px}
 #flightDeck[data-console] .flightStick kbd:nth-of-type(4) {right:-9px}
 
-.benchAxes {display:flex;width:calc(100% + 10px);justify-content:space-around;gap:4px}
+.benchAxes {display:grid;grid-template-columns:1fr 1fr;width:calc(100% + 16px);justify-content:center;gap:6px}
 .benchAxes>div {display:flex;flex-direction:column;align-items:center}
-#flightDeck[data-console] .benchAxes>div>span {display:block;font-size:10px;letter-spacing:.055em}
+#flightDeck[data-console] .benchAxes>div>span {display:block;font-size:10px;letter-spacing:.02em}
 .benchAxes>div>output {color:#fff;font:500 13px/1.15 var(--meter)}
 .benchAxes>div :is(small,.meter) {display:none}
 /* Center controls stay in the same footprint through setup and live operation. */
@@ -502,9 +502,6 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
     --film-width:calc(100vw - var(--sidecar));
     --button-h:34px;
   }
-  body[data-console][data-side]:not([data-history]) #flightDeck[data-console]:not([data-monitor]) {
-    --rail:29px;--size:clamp(91px,calc(var(--dock) - var(--safe-bottom) - 84px),113px)
-  }
   body[data-side]:not([data-history]) #flightDeck:not([data-monitor]) #benchDock {grid-template-columns:1fr}
   body[data-side]:not([data-history]) #benchSummary {
     position:absolute;right:0;top:var(--head);bottom:var(--dock);
@@ -517,32 +514,149 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
     border:0;border-bottom:1px solid var(--line)
   }
   body[data-side]:not([data-history]) #benchSensors h3 {font-size:11px;grid-column:1/-1}
-  body[data-side]:not([data-history]) #benchSensors b {font-size:clamp(23px,3.2dvh,32px)}
+  body[data-side]:not([data-history]) #benchSensors :is(b,#benchVideoLevel) {font-size:clamp(23px,3.2dvh,32px)}
   body[data-side]:not([data-history]) #benchSensors small {font-size:12px;text-align:right}
   body[data-side]:not([data-history]) #benchSensors canvas {grid-column:1/-1;width:100%;height:100%;max-height:40px;min-height:0}
   body[data-side]:not([data-history]) #benchFooter {gap:8px;padding-left:14px;border-top:0}
   body[data-side]:not([data-history]) #benchFooter small:first-child {display:none}
   body[data-side]:not([data-history]) #benchFooter #benchLog {padding-inline:10px}
   body[data-side]:not([data-history]) #benchFooter #benchLog span {display:none}
+
+  body[data-side]:not([data-history]) #flightDeck[data-console]:not([data-monitor]) {
+    --rail:34px;--size:clamp(88px,calc(var(--dock) - var(--safe-bottom) - 88px),112px)
+  }
   body[data-side]:not([data-history]) #flightDeck[data-console]:not([data-monitor]) #flightDrive {
-    gap:clamp(26px,3vw,48px);padding-inline:clamp(21px,3vw,52px);max-width:1600px
+    grid-template-columns:var(--size) var(--size) clamp(365px,30vw,450px) minmax(0,1fr);
+    gap:clamp(20px,2vw,36px);padding-inline:clamp(18px,1.7vw,40px);max-width:1800px
   }
   body[data-side]:not([data-history]) #flightDeck[data-console]:not([data-monitor]) #flightCenter {
-    grid-template-columns:1.16fr minmax(339px,1fr);grid-template-rows:auto auto;align-items:center;
-    gap:9px clamp(24px,3.4vw,60px);padding-inline:clamp(22px,3vw,50px) 0;border-left:1px solid var(--line)
+    grid-template-columns:minmax(0,1fr);align-items:center;
+    gap:6px;padding-inline:0;align-content:safe center
   }
-  body[data-side]:not([data-history]) #flightDeck[data-console] :is(#benchBoard,#armSlot) {grid-area:1/1/3/2}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #armSlot[data-unconfirmed] {grid-area:1/2/3/3}
-  body[data-side]:not([data-history]) #flightDeck[data-console]:not([data-phase=live]) #benchBoard #flightPanel {gap:9px}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #flightMethods {grid-area:1/2}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #flightButtons {grid-area:2/2;gap:14px}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #flightCenter #benchHint {grid-area:3/2}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #armSlot {gap:10px 16px}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #armLimits {flex-direction:column;gap:3px}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #armLever {padding:0 14px}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #armState {font-size:15px}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #flightCenter button {font-size:13px}
-  body[data-side]:not([data-history]) #flightDeck[data-console] #flightCenter #flightButtons button {min-height:37px}
-  body[data-side]:not([data-history]) #benchOffline {justify-content:start;gap:26px}
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live]:has(#armSlot:not([hidden])) #flightCenter {
+    grid-template-columns:94px minmax(0,1fr);gap:8px
+  }
+  body[data-side]:not([data-history]) #flightDeck[data-console] #flightMethods {grid-column:1/-1}
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #flightMethods {grid-row:2}
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #flightButtons {
+    grid-area:1/1/2/-1;min-width:0;gap:6px
+  }
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live]:has(#armSlot:not([hidden])) #flightButtons {grid-area:1/2}
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #flightButtons .flightModeChoice {flex:1}
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #flightButtons :is(#flightNeutral,#flightHorizon) {
+    height:44px;width:100%;max-width:none;min-width:0;padding-inline:5px;flex:1
+  }
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #flightHorizon {padding-bottom:12px}
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #flightConfirm {
+    position:absolute;bottom:4px;font-size:10px;max-width:none;white-space:nowrap
+  }
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #armSlot {
+    grid-area:1/1;display:block;width:100%;min-width:0
+  }
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #armLever {width:100%;padding-inline:4px;gap:5px}
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=live] #armSlot :is(#armWords,#armLimits) {display:none}
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=idle] #benchBoard #flightPanel {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px
+  }
+  body[data-side]:not([data-history]) #flightDeck[data-console][data-phase=idle] #benchBoard #flightPanel:has(#flightChoose:not([hidden])) {
+    grid-template-columns:1fr
+  }
+  body[data-side]:not([data-history]) #flightDeck[data-console] #flightCenter button {font-size:12px}
+  body[data-side]:not([data-history]) #flightDeck[data-console] #flightCenter #flightRoles button {font-size:11px}
+  body[data-side]:not([data-history]) #flightDeck[data-console] #benchDials {
+    display:flex;align-self:stretch;gap:clamp(8px,1vw,20px);align-items:center;
+    min-width:0;justify-content:space-evenly;border-left:1px solid var(--line);padding-left:18px;
+    container-type:inline-size
+  }
+  body[data-side]:not([data-history]) #benchOffline {gap:20px;justify-content:flex-start}
   body[data-side]:not([data-history]) #benchAux {margin-left:auto}
+  body[data-side]:not([data-history]) #benchOffline:has(#benchInstructions:not([hidden])) #benchAux {display:none}
+  body[data-side]:not([data-history]) #benchOffline #benchInstructions:not([hidden]) {
+    flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;
+    font-size:12px;line-height:1.15;gap:14px
+  }
+  #benchInstructions strong {font-weight:600;color:#f6f7f9}
+  #benchInstructions span:last-child {color:var(--dim)}
+  #flightDeck:has(#armSlot:is([data-arm=refused],[data-arm=silent])) #benchInstructions strong {color:var(--hot)}
+}
+#benchDials,#benchInstructions,#flightDeck[data-console][data-monitor] #benchDials {display:none}
+.instrument {
+  color:#f0f4fa;display:grid;gap:5px;justify-items:center;margin:0;padding:0;
+  flex:1 1 0;min-width:0;max-width:clamp(99px,calc(var(--dock) - var(--rail) - 35px),123px);
+  position:relative;pointer-events:auto;text-align:center
+}
+.instrument svg {grid-area:1/1;stroke:none;stroke-width:0;width:100%;height:auto;aspect-ratio:1;fill:none}
+.instrument .case {fill:#0d1014;stroke:#59636f;stroke-width:1}
+.instrument .reference {stroke:#b7c1cc;stroke-width:1}
+.instrument :is(.rim,.scaleArc) {stroke:#515d6b;stroke-width:.8}
+.instrument .needle {stroke:#fff;stroke-width:1.5}
+.instrument .sight {stroke:#eef3fa;stroke-width:2.3;stroke-linejoin:round}
+.instrument .pointer {fill:currentColor}
+.instrument .limit {stroke:#fa706d;stroke-width:2.8}
+.instrument text {stroke:none;stroke-width:0;text-anchor:middle;font:8px var(--meter);fill:#adb9c6}
+#benchDials .instrument output {
+  color:inherit;text-shadow:none;grid-area:1/1;align-self:center;justify-self:center;
+  font:600 clamp(12px,1.16vw,17px) var(--meter);letter-spacing:-.045em
+}
+.instrument figcaption {font-size:10px;font-weight:580;text-transform:uppercase;letter-spacing:.065em;white-space:nowrap;color:#b7c1ca}
+.instrument:not([data-valid]) :is(.pointer,.moving:not(.card),.sight) {visibility:hidden}
+.instrument:not([data-valid]) .reference {stroke:#65717e}
+.instrument[data-stale] {color:#8b949e}
+.instrument[data-stale] .needle {stroke:#8b949e}
+.instrument[data-stale] .moving {opacity:.65}
+#benchDials #dialBearing output {font-size:clamp(10px,.9vw,13px);letter-spacing:-.06em}
+#benchDials .instrument small {display:none}
+#benchDials .instrument small:not(:empty) {
+  display:block;grid-area:1/1;align-self:center;justify-self:center;
+  font:500 10px var(--meter);margin-top:27px;color:#c2ccd6;line-height:11px
+}
+#benchDials .instrument:has(small:not(:empty)) output {margin-bottom:6px}
+#benchDials .instrument output {font-size:clamp(12px,1.04vw,16px)}
+@media(max-width:1160px) {#flightDeck[data-console] .benchAxes>div>span {font-size:9px;letter-spacing:0}}
+@media(max-width:917px) {#flightDeck[data-console] .benchAxes {width:calc(100% + 18px);min-width:100px;gap:3px}}
+
+#benchFourth .c5Only,#benchHeader #benchLinks #benchFlight,#benchExtra {display:none}
+.instrument .second {stroke:#b1bdca;stroke-width:1.5}
+.instrument[data-low] {color:var(--hot)}
+.instrument[data-missing] .pointer {visibility:hidden}
+#benchDials .instrument:not([data-valid]) output {color:var(--dim)}
+#benchHeader #benchLinks #benchFlight small {max-width:144px;text-overflow:ellipsis;overflow:hidden}
+#benchHeader #benchLinks #benchFlight {color:#e1e6eb}
+#benchHeader #benchLinks #benchFlight span {min-width:28px;text-align:center}
+@media(min-width:1100px) and (min-height:640px) {
+  body[data-side]:not([data-history]) #flightDeck[data-c5]:not([data-monitor]) #benchFourth>:not(.c5Only,canvas) {display:none}
+  body[data-side]:not([data-history]) #flightDeck[data-c5] #benchFourth>.c5Only {display:block}
+  body[data-side]:not([data-history]) #flightDeck[data-c5]:not([data-monitor]) #benchLinks #benchFlight {display:flex}
+  body[data-side]:not([data-history]) #benchExtra:not(:empty) {
+    display:inline-block;font:10px var(--meter);color:#c4cdd6;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis
+  }
+  body[data-side]:not([data-history]) #benchFooter:has(#benchExtra:not(:empty)) {gap:6px;padding-left:9px}
+  body[data-side]:not([data-history]) #benchFooter #benchAttitude {font-size:10px;flex:none}
+  body[data-side]:not([data-history]) #benchLinks {gap:3px}
+  body[data-side]:not([data-history]) #benchHeader {gap:clamp(7px,.85vw,16px)}
+  body[data-side]:not([data-history]) #benchHeader #benchLinks>* {padding-inline:6px}
+}
+@media(max-width:1539px) {
+  #benchHeader #benchLinks #benchFlight small {display:none}
+}
+@container (max-width:904px) {
+  #dialThrottle {display:none}
+}
+@container (max-width:844px) {
+  #dialRate {display:none}
+}
+@container (max-width:738px) {
+  #dialSignal {display:none}
+}
+@container (max-width:607px) {
+  #dialCurrent {display:none}
+}
+@container (max-width:500px) {
+  #dialBattery {display:none}
+}
+@container (max-width:400px) {
+  #dialVideo {display:none}
+}
+@container (max-width:296px) {
+  #dialQuality {display:none}
 }

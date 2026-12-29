@@ -265,7 +265,7 @@ body:not([data-picture]) #flightDeck {
   color:#e6ebf1; font-size:13px; gap:1px; white-space:nowrap; text-shadow:0 1px 4px #000
 }
 #flightDeck .flightStick:has(#flightLeft) {left:max(var(--rim),var(--safe-left))}
-#flightDeck .flightStick:last-child {right:max(var(--rim),var(--safe-right))}
+#flightDeck .flightStick:has(#flightRight) {right:max(var(--rim),var(--safe-right))}
 #flightDeck .flightStick button {
   touch-action:none; position:relative; width:100%; max-width:none; height:var(--size);flex:none; margin-bottom:17px;
   padding:0; border-radius:50%; cursor:grab; border:1.5px solid #ffffff80; overflow:visible;

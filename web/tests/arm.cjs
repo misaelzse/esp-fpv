@@ -80,7 +80,10 @@ async function switchAndSticks(page) {
   await page.keyboard.press('Space');
   await page.waitForFunction(()=>fixture.drive.commands.at(-1).sticks==='1500 1500 1500 1000 0');
   assert.equal((await last(page)).arm,true,'Space stays armed, also with the focus on the switch');
-  assert.match(await text(page,'flightNeutral'),/stays armed/);
+  assert.match(await page.locator('#flightNeutral').getAttribute('aria-label'),/stays armed/);
+  assert.match(await text(page,'armNote'),/stays armed/);
+  assert.ok(await page.locator('#benchInstructions').isVisible());
+  assert.match(await page.locator('#benchInstructions').innerText(),/stays armed/);
 }
 async function reportStaysAway(page) {
   await page.evaluate(()=>{fixture.drive.tellsMode=false;});

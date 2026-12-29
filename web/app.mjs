@@ -3,7 +3,7 @@ import {setupLook} from './look.mjs';
 import {caption,exampleTuner} from './tuner.mjs';
 import {setupRadio} from './channel-ui.mjs';
 import {setupLanguage, setupMonitor} from './monitor.mjs';
-import {Picture, PictureRates, Receiver, Stream, VideoSize} from './stream.mjs';
+import {Picture, PictureRates, VideoLinkStats, Receiver, Stream, VideoSize} from './stream.mjs';
 import {open} from './usb.mjs';
 import {Capture} from './capture.mjs';
 
@@ -24,7 +24,7 @@ const {tr} = locale;
 function set(el, str) {
   if (el.textContent !== str) el.textContent = str;
 }
-const updateMonitor = setupMonitor();
+const updateMonitor = setupMonitor(now=>current?.linkStats?.read(current,now));
 $('settings').addEventListener('click',render); // refresh arrival counts immediately on open
 const objects = setupObjects();
 const panels = setupRadio(render);
@@ -286,6 +286,7 @@ function clearPicture(s) {
   s.drawn = false;
   s.nextDraw = -Infinity;
   s.pic = new Picture();
+  s.linkStats?.reset(performance.now());
   s.buffer = s.image = null;
   s.rates.reset(performance.now());
   capture.stop();
@@ -298,6 +299,7 @@ function begin(kind) {
   const s = current = {kind, file: kind === 'file', pic: new Picture(), rates: new PictureRates(performance.now())};
   look.begin(kind);
   s.epoch = 0;
+  if(kind==='live') s.linkStats=new VideoLinkStats(performance.now());
   if (kind === 'sample') {
     s.example = exampleTuner(performance.now());
     s.tuner = s.example.tuner;
@@ -327,6 +329,7 @@ function begin(kind) {
     }
   }, text => {
     s.rx?.line(text, s.receivedAt);
+    s.linkStats?.report(text,s.tuner,s.receivedAt);
     s.sizes?.sync(s.receivedAt,capture.recording);
     // A device-side channel change can follow an old row in the same read.
     if (s.tuner && s.epoch !== s.tuner.epoch) render();
@@ -461,6 +464,7 @@ async function connect(manual=false) {
       if (bytes?.length) {
         // One arrival timestamp per read. Never await the display from the read loop.
         s.receivedAt = performance.now();
+        s.linkStats.receive(bytes.length,s.receivedAt);
         s.decoder.push(bytes);
       }
       else await new Promise(resolve => setTimeout(resolve, 2));

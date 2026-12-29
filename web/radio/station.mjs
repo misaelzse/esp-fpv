@@ -1,5 +1,6 @@
 // Console view. The viewer and the radio retain ownership of their ports.
 // The buttons here forward a gesture to the viewer so a picker keeps user activation.
+import {armTexts} from './arm-texts.mjs';
 import {flightStatus} from './bench.mjs';
 
 const $=id=>document.getElementById(id);
@@ -7,8 +8,8 @@ const put=(element,value)=>{ if (element.textContent!==value) element.textConten
 const pad=n=>String(n).padStart(2,'0');
 
 // No extrapolation across missing reports. The visible window grows with the
-// first minute of a session. The mode trace only changes level on a mode change.
-function trend(canvas,low,high,limit,stepped=false) {
+// first minute of a session.
+function trend(canvas,low,high,limit) {
   const ctx=canvas.getContext('2d'), values=[];
   const {width:w,height:h}=canvas;
   return (now,value,span,reset)=>{
@@ -38,10 +39,7 @@ function trend(canvas,low,high,limit,stepped=false) {
       if(value==null) {previous=-Infinity;continue;}
       const x=w-4-(now-t)*(w-4)/span, y=height(value);
       if(t-previous>1200) ctx.moveTo(x,y);
-      else {
-        if(stepped) ctx.lineTo(x,lastY);
-        ctx.lineTo(x,y);
-      }
+      else ctx.lineTo(x,y);
       previous=t;lastY=y;
     }
     ctx.stroke();
@@ -104,14 +102,16 @@ function instruments(tr) {
   };
 }
 
-export function station(deck,tr,center,stop) {
+export function station(deck,tr,center,stop,videoMeasurements) {
   const c5=!!$('connect'), blank=$('benchBlank'), history=$('benchHistory');
   const video=$('benchVideoLink'), controller=$('benchPilot'), timer=$('benchClock');
   const log=$('benchLog'), primary=$('benchConnect'), other=$('benchChoose');
-  const numbers=instruments(tr);
+  const numbers=instruments(tr),dials=gauges(tr),answers=replyRate();
+  const videoTrend=trend($('benchStates'),0,100);
+  let videoId,channelEpoch,videoStamp=-Infinity,videoStart;
   const charts=[
     trend($('benchLink'),0,100,60),trend($('benchDbm'),-110,-25),trend($('benchVolts'),3,4.5,3.5),
-    trend($('benchStates'),0,2,null,true),trend($('benchCurrent'),0,null),trend($('benchGas'),1000,2000)
+    trend($('benchCurrent'),0,null),trend($('benchGas'),1000,2000)
   ];
   const sizing=new MutationObserver(fitSideColumn);
   video.firstElementChild.dataset.port=c5?'C5':'USB';
@@ -248,7 +248,42 @@ export function station(deck,tr,center,stop) {
   }
   function paint({now,rx,v,bench,local,throttle}) {
     const started=bench?.began;
-    if(!rx) numbers(bench,v,now,throttle);
+    const feed=videoMeasurements?.(now);
+    const words=armTexts[tr('es','en')];
+    if(videoId!==feed?.session || channelEpoch!==feed?.epoch) {
+      videoId=feed?.session;channelEpoch=feed?.epoch;videoStart=now;videoStamp=-Infinity;
+      videoTrend(now,null,0,true);
+    }
+    deck.toggleAttribute('data-c5',c5);
+    if(!rx && now-last>=150) {
+      const signal=feed?.signal, speed=feed?.kBps;
+      const level=$('benchVideoLevel');
+      put(level.firstElementChild,signal==null?'—':String(signal));
+      put(level.lastElementChild,signal==null?'':' / 100');
+      put($('benchSpeed'),speed==null?'—':speed+' kB/s');
+      const rate=answers(bench,now);
+      const details=[rate?.replace('.',tr(',','.'))||'',feed?.offset!=null?feed.offset+' kHz':'',
+        feed?.device?tr('Filas ','Rows ')+(feed.device.full+feed.device.stale):''].filter(Boolean);
+      put($('benchExtra'),details.join(' · '));
+      const note=[rate?words.replies:'',feed?.device?words.dropped+' '+(feed.device.full+feed.device.stale):'',
+        feed?.device?'≈ '+feed.device.equivalents+tr(' imágenes/s por filas',' row equivalents/s'):''].filter(Boolean).join(' · ');
+      if($('benchExtra').title!==note) $('benchExtra').title=note;
+      const mode=v?.mode?.replace(/[!*?]$/,'')||'—';
+      const status=v?.mode?flightStatus(v,tr):'';
+      put($('benchFlight').firstElementChild,mode);
+      put($('benchFlight').lastElementChild,status);
+      if($('benchFlight').title!==status) $('benchFlight').title=status;
+    }
+    const spanStart=Math.min(started??Infinity,feed?videoStart:Infinity);
+    const seconds=Number.isFinite(spanStart)?Math.min(60,Math.max(5,Math.ceil((now-spanStart)/5000)*5)):60;
+    if(feed && now-videoStamp>300) {
+      videoTrend(now,feed.signal,seconds*1000,false);videoStamp=now;
+    }
+    put($('benchWindow'),seconds+' s');
+    if(!rx) {
+      numbers(bench,v,now,throttle);
+      dials(v,throttle,now,started,feed);
+    }
     const t=started??startedAt;
     const sec=t==null?0:Math.max(0,Math.floor((now-t)/1000));
     put(timer,pad(Math.floor(sec/60))+':'+pad(sec%60));
@@ -263,15 +298,11 @@ export function station(deck,tr,center,stop) {
     }
     if (started==null && sessionAt!=null) {
       for(const chart of charts) chart(now,null,0,true);
-      put($('benchWindow'),'60 s');
       sessionAt=undefined;
     }
     if (started!=null && v && (now-stamp>300 || started!==sessionAt)) {
-      const mode=v.mode?.replace(/[!*?]$/,'');
       const values=[v.quality,v.rssi1??v.rssi2,v.cells && v.volts!=null?v.volts/v.cells:null,
-        !mode?null:mode==='ANGL'?0:mode==='HOR'?1:2,v.amps,throttle];
-      const seconds=Math.min(60,Math.max(5,Math.ceil((now-started)/5000)*5));
-      put($('benchWindow'),seconds+' s');
+        v.amps,throttle];
       charts.forEach((chart,i)=>chart(now,values[i],seconds*1000,started!==sessionAt));
       sessionAt=started;stamp=now;
     }
@@ -294,4 +325,129 @@ export function station(deck,tr,center,stop) {
       setState({connected:false,phase:'idle',kind:'c3'});
     }
   }};
+}
+
+// Relative yaw is independent of the control commands. A missing report
+// leaves the scale visible and removes its indicator.
+export function orientation(attitude) {
+  if(!Array.isArray(attitude) || attitude.length!==3 || !attitude.every(Number.isFinite)) return null;
+  const [roll,pitch,yaw]=attitude;
+  const heading=(yaw%360+360)%360;
+  return {bank:-roll,offset:Math.max(-33,Math.min(33,pitch*1.2)),heading,
+    text:String(Math.round(heading)%360).padStart(3,'0')+'°'};
+}
+
+export function pointerAngle(value,min,max) {
+  if(![value,min,max].every(Number.isFinite) || max<=min) return null;
+  return -132+264*Math.min(1,Math.max(0,(value-min)/(max-min)));
+}
+
+function gauges(tr) {
+  const host=$('benchDials'), instructions=$('benchInstructions');
+  const dials=Array.from(host.children,el=>({
+    el,caption:el.querySelector('figcaption'),output:el.querySelector('output'),detail:el.querySelector('small'),
+    min:el.querySelector('.minimum'),max:el.querySelector('.maximum'),
+    moving:Array.from(el.querySelectorAll('.moving')),limit:el.querySelector('.limit')
+  }));
+  const transform=(el,value)=>{
+    if(el.getAttribute('transform')!==value) el.setAttribute('transform',value);
+  };
+  function show(el,on) {
+    const state=on?'visible':'hidden';
+    if(el.getAttribute('visibility')!==state) el.setAttribute('visibility',state);
+  }
+  function display(index,text,old=false) {
+    const d=dials[index];
+    d.el.toggleAttribute('data-valid',text!=null);
+    d.el.toggleAttribute('data-stale',old);
+    put(d.output,text??'—');
+  }
+  function dial(index,value,min,max,unit,digits,old=false) {
+    const angle=pointerAngle(value,min,max),d=dials[index];
+    put(d.min,String(min));put(d.max,String(max).replace('.',tr(',','.'))+([6,7].includes(index)?unit.trim():''));
+    d.el.toggleAttribute('data-missing',angle==null);
+    if(angle!=null) transform(d.moving[0],'rotate('+angle.toFixed(2)+')');
+    display(index,angle==null?null:value.toFixed(digits).replace('.',tr(',','.'))+unit,old);
+  }
+  let lang,previous;
+  return function render(v,throttle,now,origin,feed) {
+    const current=tr('es','en'), words=armTexts[current];
+    if(lang!==current) {
+      lang=current;
+      host.ariaLabel=words.units;
+      dials.forEach((d,i)=>{
+        put(d.caption,words.gauges[i]);
+        d.output.ariaLabel=words.gauges[i];
+        d.el.title=[words.angles,words.yaw,null,words.signal,words.video,words.complete,null,null,words.boardGas][i]||words.gauges[i];
+      });
+    }
+    if(previous?.origin!==origin || origin==null) previous={origin};
+    function keep(key,value) {
+      if(value!=null) previous[key]={value,now};
+      else if(previous[key] && now-previous[key].now<3000) return previous[key].value;
+      return value;
+    }
+    const a=orientation(keep('attitude',v?.attitude));
+    if(!a) transform(dials[1].moving[0],'rotate(0)');
+    if(a) {
+      transform(dials[0].moving[0],'rotate('+a.bank.toFixed(1)+') translate(0 '+a.offset.toFixed(1)+')');
+      transform(dials[0].moving[1],'rotate('+a.bank.toFixed(1)+')');
+      transform(dials[1].moving[0],'rotate('+(-a.heading).toFixed(1)+')');
+    }
+    display(0,a?'':null,!v?.attitude && !!a);
+    display(1,a?.text,!v?.attitude && !!a);
+    const q=keep('quality',v?.quality), dbm=keep('signal',v?.rssi1??v?.rssi2);
+    dial(2,q,0,100,'%',0,q!=null && v?.quality==null);
+    dials[2].el.toggleAttribute('data-low',v?.quality!=null && v.quality<60);
+    dial(3,dbm,-110,-30,'',0,dbm!=null && v?.rssi1==null && v?.rssi2==null);
+    const second=dials[3].el.querySelector('.second');
+    const both=v?.rssi1!=null && v?.rssi2!=null;
+    if(both) transform(second,'rotate('+pointerAngle(v.rssi2,-110,-30)+')');
+    show(second,both);
+    dial(4,feed?.signal,0,100,'',0);
+    dial(5,feed?.fps,0,60,'',1);
+    if(v?.cells===0) delete previous.cell;
+    const percent=v?.percent,cell=keep('cell',v?.cells && v?.volts!=null?v.volts/v.cells:null);
+    dial(6,cell,3,4.4,' V',2,cell!=null && !(v?.cells && v?.volts!=null));
+    put(dials[6].detail,percent!=null?percent+'%':'');
+    const hint=percent!=null?words.capacity:words.volts;
+    if(dials[6].el.title!==hint) dials[6].el.title=hint;
+    const amps=keep('amps',v?.amps);
+    const range=amps==null?5:Math.max(5,Math.ceil(Math.abs(amps)/5)*5);
+    const watts=v?.watts==null?null:v.watts.toFixed(1).replace('.',tr(',','.'))+' W';
+    dial(7,amps,amps<0?-range:0,range,' A',2,amps!=null && v?.amps==null);
+    put(dials[7].detail,watts||'');
+    dial(8,throttle==null?null:(throttle-1000)/10,0,100,'%',0);
+    const mark=dials[8].limit;
+    if(v?.limit!=null) transform(mark,'rotate('+pointerAngle(v.limit,1000,2000)+')');
+    show(mark,v?.limit!=null);
+    const shown=!$('armSlot').hidden && !!v?.ready;
+    instructions.hidden=!shown;
+    if(shown) {
+      for(const [i,name] of ['armNote','armWarning','armLimit'].entries()) {
+        put(instructions.children[i],$(name).textContent);
+      }
+    }
+  };
+}
+
+// BL and BR share a monotonic count of drone replies. Use a real interval
+// rather than counting request acknowledgements or UI updates.
+export function replyRate() {
+  let origin,since,total,result;
+  return (bench,now)=>{
+    if(!bench || origin!==bench.began || bench.frames<total) {
+      origin=bench?.began;
+      since=now;total=bench?.frames;result=null;
+    }
+    if(!bench) return null;
+    const elapsed=now-since;
+    if(elapsed>=2000) {
+      const perSecond=(bench.frames-total)*1000/elapsed;
+      const fraction=Math.round(perSecond*16/250*100);
+      result=elapsed>4000?null:perSecond.toFixed(1)+' /s'+(fraction<=100?' · '+fraction+'%':'');
+      since=now;total=bench.frames;
+    }
+    return result;
+  };
 }

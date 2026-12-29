@@ -46,11 +46,11 @@ export function setupLanguage(titles, render) {
   };
 }
 
-export function setupMonitor() {
+export function setupMonitor(videoMeasurements) {
   const $ = id => document.getElementById(id);
   const {body} = document;
   const drawer = $('drawer'), imageDrawer = $('imageDrawer'), picture = $('picture');
-  const flight = setupFlight();
+  const flight = setupFlight(videoMeasurements);
   const fullscreen = $('fullscreen');
   const videoTools = fullscreen.parentElement;
   const stops = {live: $('connect'), file: $('openFile'), sample: $('sample'), camera: $('startCamera')};

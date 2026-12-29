@@ -678,3 +678,45 @@ export class Receiver {
     if (this.owned && this.confirmed) this.send('V');
   }
 }
+
+// Receiver statistics only. There is no polling or extra write to the board.
+// Firmware's USBVIDEO_RATE pictures= counts rows / height. The visible FPS
+// counter always uses PictureRates.complete, never the row-equivalent number.
+export class VideoLinkStats {
+  constructor(now) { this.reset(now); }
+  reset(now) {
+    this.at=now;this.bytes=0;this.kBps=null;this.rateAt=this.offsetAt=-Infinity;
+    this.offset=this.device=null;
+  }
+  receive(bytes,now) {
+    this.bytes+=bytes;
+    const delay=now-this.at;
+    if(delay<1000) return;
+    this.kBps=delay<2500?Math.round(this.bytes/delay):null;
+    this.bytes=0;this.at=now;
+  }
+  report(line,tuner,now) {
+    if(/^USBVIDEO_RATE /.test(line)) {
+      const m=/\brows=(\d{1,6}) pictures=(\d{1,3}\.\d) kBps=(\d{1,6}) full=(\d{1,6}) stale=(\d{1,6})(?: |$)/.exec(line);
+      if(m) {
+        this.device={rows:+m[1],equivalents:+m[2],kBps:+m[3],full:+m[4],stale:+m[5]};
+        this.rateAt=now;
+      }
+    } else if(line.startsWith('STATUS ')) {
+      const m=/^STATUS channel=([RABEFL][1-8]) freq=(\d{4})\b.*?\boffset_khz=([+-]?\d{1,5})(?: |$)/.exec(line);
+      if(m && tuner?.current?.id===m[1] && tuner.current.mhz===+m[2] && !tuner.busy) {
+        this.offset=+m[3];this.offsetAt=now;
+      }
+    }
+  }
+  read({tuner,rx,rates,drawn,pic,epoch},now) {
+    if(!rx?.confirmed || tuner?.busy || tuner?.epoch!==epoch) return null;
+    const signal=tuner.reading(now);
+    const current=drawn && now-pic.lastAt<400 && now-rates.last<1800;
+    const device=now-this.rateAt<2400?this.device:null;
+    return {session:this,epoch,frequency:tuner.current?.mhz,channel:tuner.current?.id,
+      signal:!rx.profiles?.test && signal?.estimated===false?signal.value:null,
+      fps:current?rates.complete:null,kBps:now-this.at<1800?this.kBps:null,
+      offset:now-this.offsetAt<4500?this.offset:null,device};
+  }
+}

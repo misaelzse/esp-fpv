@@ -5,6 +5,7 @@ function fakeDevices({tail,fixture}) {
   const send = text => input.enqueue(encode(text));
   const state = window.testPort = {
     mode: 'normal', choices: [], commands: [], closed: 0, opened: 0, claims: [],
+    report(line) { send(line); },
     freeze() { clearInterval(timer); },
     unplug() { state.freeze(); input.error(Error('removed')); },
     resume() {
