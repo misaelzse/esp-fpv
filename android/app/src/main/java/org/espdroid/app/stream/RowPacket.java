@@ -1,7 +1,11 @@
 package org.espdroid.app.stream;
 
+import java.util.Arrays;
+import org.espdroid.app.image.ColorPlane;
+
 /**
  * The packet that carries one row, little endian: C5 56, flags, picture number, row, width, height, pixels, CRC.
+ * A packet with the color of the row before it has the same header and 40 bytes in the place of the pixels.
  * The firmware side is vstream.h of https://github.com/Ad4mk0/c5vrx-groundstation.
  */
 public final class RowPacket {
@@ -13,6 +17,9 @@ public final class RowPacket {
     static final int MAX_HEIGHT = 625;
     private static final int FOUR_BITS = 1;
     private static final int PAL = 2;
+    private static final int COLOR = 4;
+    /** On the rows of the lower half of an interlaced picture. Both halves are shown in the same rows. */
+    private static final int LOWER_HALF = 8;
 
     private RowPacket() {}
 
@@ -21,22 +28,40 @@ public final class RowPacket {
         int row = word(data, at + 4);
         int width = word(data, at + 6);
         int height = word(data, at + 8);
+        if ((data[at + 2] & ~(FOUR_BITS | PAL | COLOR | LOWER_HALF)) != 0) return 0;
         if (width == 0 || width > MAX_WIDTH || height == 0 || height > MAX_HEIGHT || row >= height) return 0;
+        if (color(data, at)) {
+            return (data[at + 2] & FOUR_BITS) != 0 && width % (2 * ColorPlane.CELLS) == 0 ? HEADER + ColorPlane.CELLS + CHECKSUM : 0;
+        }
         return HEADER + pixelBytes(width, data[at + 2]) + CHECKSUM;
     }
 
-    /** The row in a complete packet, or null if its checksum is wrong. */
-    static VideoRow parse(byte[] data, int at, int size) {
+    static boolean color(byte[] data, int at) {
+        return (data[at + 2] & COLOR) != 0;
+    }
+
+    static boolean intact(byte[] data, int at, int size) {
         int end = at + size - CHECKSUM;
-        if (Crc16.of(data, at + 2, end) != word(data, end)) return null;
+        return Crc16.of(data, at + 2, end) == word(data, end);
+    }
+
+    /** The color in a complete and intact packet. */
+    static ColorRow parseColor(byte[] data, int at) {
+        return new ColorRow(data[at + 3] & 0xff, word(data, at + 4), word(data, at + 6), word(data, at + 8),
+                Arrays.copyOfRange(data, at + HEADER, at + HEADER + ColorPlane.CELLS));
+    }
+
+    /** The row in a complete and intact packet. */
+    static VideoRow parse(byte[] data, int at) {
         int flags = data[at + 2];
         int width = word(data, at + 6);
         boolean fourBits = (flags & FOUR_BITS) != 0;
         byte[] gray = new byte[width];
         if (fourBits) {
-            for (int x = 0; x < width / 2 * 2; x++) {
-                int pair = data[at + HEADER + x / 2] & 0xff;
-                gray[x] = (byte) ((x % 2 == 0 ? pair >> 4 : pair & 15) * 17);
+            for (int x = 0, from = at + HEADER; x + 1 < width; x += 2, from++) {
+                int pair = data[from];
+                gray[x] = (byte) ((pair >> 4 & 15) * 17);
+                gray[x + 1] = (byte) ((pair & 15) * 17);
             }
         } else {
             System.arraycopy(data, at + HEADER, gray, 0, width);

@@ -7,6 +7,8 @@ public final class StreamReader {
     public interface Output {
         void row(VideoRow row);
         void line(String text);
+        /** The color of the row before it, from firmware that sends color. */
+        default void color(ColorRow row) {}
     }
 
     private static final int MAX_LINE = 1024;
@@ -15,6 +17,7 @@ public final class StreamReader {
     private final Output output;
     private final byte[] line = new byte[MAX_LINE];
     private int lineLength;
+    private boolean spoiled;
     private byte[] pending = new byte[2 * LARGEST_PACKET];
     private int length;
     private int damaged;
@@ -50,23 +53,34 @@ public final class StreamReader {
         if (pending[at + 1] != RowPacket.MAGIC_1) return text(at);
         if (available < RowPacket.HEADER) return 0;
         int size = RowPacket.size(pending, at);
-        if (size == 0) return text(at);
+        if (size == 0) return spoiled(at);
         if (available < size) return 0;
-        VideoRow row = RowPacket.parse(pending, at, size);
-        if (row == null) {
+        if (!RowPacket.intact(pending, at, size)) {
             damaged++;
-            return text(at); /* a real packet may start inside this one */
+            return spoiled(at); /* a real packet may start inside this one */
         }
-        output.row(row);
+        if (spoiled) lineLength = 0;
+        spoiled = false;
+        if (RowPacket.color(pending, at)) output.color(RowPacket.parseColor(pending, at));
+        else output.row(RowPacket.parse(pending, at));
         return size;
+    }
+
+    /** The pixels of a damaged packet look like text, so the line that they fall into is lost. */
+    private int spoiled(int at) {
+        spoiled = true;
+        return text(at);
     }
 
     private int text(int at) {
         byte value = pending[at];
         if (value == '\n') {
-            output.line(new String(line, 0, lineLength, StandardCharsets.US_ASCII));
+            if (!spoiled) output.line(new String(line, 0, lineLength, StandardCharsets.US_ASCII));
             lineLength = 0;
-        } else if (value >= ' ' && lineLength < MAX_LINE) {
+            spoiled = false;
+        } else if (value < ' ' && value != '\r') {
+            spoiled = true; /* the end of a packet whose start was lost: no text has such bytes */
+        } else if (value != '\r' && lineLength < MAX_LINE && !spoiled) {
             line[lineLength++] = value;
         }
         return 1;

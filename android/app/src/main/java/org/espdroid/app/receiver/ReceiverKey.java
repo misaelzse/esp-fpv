@@ -8,7 +8,9 @@ public enum ReceiverKey {
     NEXT_BAND('b'),
     SCAN('s'),
     STATUS('T'),
-    SIGNAL_REPORTS('R');
+    SIGNAL_REPORTS('R'),
+    NEXT_SIZE('P'),
+    AUTOMATIC_SIZE('p');
 
     public final byte letter;
 

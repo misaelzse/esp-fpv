@@ -32,6 +32,8 @@ import org.espdroid.app.usb.BoardFinder;
 
 /** A single activity keeps the boards open while the phone turns. */
 public final class ViewerActivity extends Activity implements BoardFinder.Listener {
+    private static final float VIDEO_REFRESH_HZ = 60; /* the video has at most 60 fields per second */
+
     private BoardFinder finder;
     private ReceiverSession session;
     private ReceiverState state;
@@ -279,13 +281,14 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         Picture picture = new Picture();
         simulation = link instanceof DemoReceiver;
         capture = new CaptureControls(screen, picture, this::notifyResult);
-        picker.begin(screen, picture);
+        picker.begin(screen, picture, size -> session.resize(size));
         view.show(picture);
         SessionListener listener = new SessionListener();
         listener.owner = session = new ReceiverSession(link, picture, listener, SystemClock::elapsedRealtime);
         screen.setVisibility(View.VISIBLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        display(new ReceiverState(ReceiverState.Phase.IDENTIFYING, "", 0, null, -1, Collections.emptyList(), 0));
+        refreshRate(VIDEO_REFRESH_HZ);
+        display(new ReceiverState(ReceiverState.Phase.IDENTIFYING, "", 0, null, -1, Collections.emptyList(), 0, ""));
         new Thread(session, "receiver").start();
         if (control.isOpen()) openControl(); // the video arrives behind the sticks, without stopping them
     }
@@ -312,7 +315,15 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         showProblem(reason);
         restoreConnect(); // a search that is cut short never answers
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        refreshRate(0);
         bars(true);
+    }
+
+    /** A wish for the whole screen. A faster one would only use more battery. 0 leaves the choice to the phone. */
+    private void refreshRate(float hertz) {
+        WindowManager.LayoutParams attributes = getWindow().getAttributes();
+        attributes.preferredRefreshRate = hertz;
+        getWindow().setAttributes(attributes);
     }
 
     private void openPicker(ViewerSheet.Page page) {

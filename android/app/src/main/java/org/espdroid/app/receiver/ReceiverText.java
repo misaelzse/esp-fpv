@@ -13,10 +13,15 @@ public final class ReceiverText {
     private static final Pattern TUNED = Pattern.compile("^(?:\\[CHANNEL\\]|\\[VIDEO\\] locked) (\\S+) (\\d+) MHz.*");
     private static final Pattern STATUS = Pattern.compile("^(?:STATUS|CONTROL) channel=(\\S+) freq=(\\d+).*");
 
+    private static final Pattern SIZE = Pattern.compile("^USBVIDEO(?:_RATE| on \\S+ [48]bit) mode=(fast|normal|sharp) auto=([01])\\b.*");
+    static final String AUTOMATIC = "auto";
+
     private boolean recognized;
     private final ScanResults results = new ScanResults();
     private boolean scanning;
     private Video video;
+    private String size = "";
+    private boolean automaticSize;
     private String channel = "";
     private int mhz;
 
@@ -24,6 +29,11 @@ public final class ReceiverText {
         recognized |= FIRMWARE.matcher(text).matches();
         if (text.startsWith("USBVIDEO on")) video = Video.ON;
         if (text.startsWith("USBVIDEO off") || text.startsWith("USBVIDEO refused")) video = Video.OFF;
+        Matcher sized = SIZE.matcher(text);
+        if (sized.matches()) {
+            size = sized.group(1);
+            automaticSize = sized.group(2).equals("1");
+        }
         Matcher tuned = TUNED.matcher(text);
         if (!tuned.matches()) tuned = STATUS.matcher(text);
         if (tuned.matches()) {
@@ -52,6 +62,16 @@ public final class ReceiverText {
 
     public Video video() {
         return video;
+    }
+
+    /** The size of the picture: fast, normal or sharp, or an empty text for firmware without a choice. */
+    public String size() {
+        return size;
+    }
+
+    /** The place among the sizes that the key steps through, where automatic is one of its own. */
+    String sizeStep() {
+        return automaticSize ? AUTOMATIC : size;
     }
 
     public boolean scanning() {

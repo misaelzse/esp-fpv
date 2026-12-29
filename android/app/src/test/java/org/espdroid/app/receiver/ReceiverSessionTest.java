@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 import org.espdroid.app.demo.DemoReceiver;
+import org.espdroid.app.stream.ColorRow;
 import org.espdroid.app.stream.Picture;
 import org.espdroid.app.stream.RowPacket;
 import org.espdroid.app.stream.VideoRow;
@@ -137,6 +138,17 @@ public final class ReceiverSessionTest implements ReceiverSession.Listener {
             session.stop();
         });
         run(board(row));
+    }
+
+    @Test public void aNewChannelStartsWithoutTheColorOfTheLastOne() {
+        ReceiverSession direct = new ReceiverSession(board(""), picture, this, () -> now);
+        direct.line("STATUS channel=R3 freq=5732");
+        direct.row(new VideoRow(0, 4, 160, 120, false, true, new byte[160]));
+        direct.color(new ColorRow(0, 4, 160, 120, new byte[40]));
+        direct.line("STATUS channel=R3 freq=5732");
+        assertNotNull(new Picture.Reader(picture).takeIfChanged().tint());
+        direct.line("STATUS channel=R4 freq=5769");
+        assertNull(new Picture.Reader(picture).takeIfChanged().tint());
     }
 
     @Test public void neverTouchesAnotherBoard() {

@@ -66,9 +66,9 @@ public final class ViewerSheet extends FrameLayout {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    void begin(ViewerOverlay viewer, Picture picture) {
+    void begin(ViewerOverlay viewer, Picture picture, Consumer<String> resize) {
         screen = viewer;
-        image.begin(viewer, picture);
+        image.begin(viewer, picture, resize);
         share.begin(viewer, picture);
     }
 
@@ -106,6 +106,7 @@ public final class ViewerSheet extends FrameLayout {
                     StatusText.channel(getResources(), current)));
         }
         if (page == Page.CHANNELS) channels.display(current);
+        if (page == Page.IMAGE) image.display(current);
         if (page == Page.FIND && (state == null || current.signal() != state.signal())) {
             finder.display(current.signal(), simulation);
         }
