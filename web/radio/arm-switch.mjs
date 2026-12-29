@@ -57,6 +57,7 @@ export function bindArmSwitch(slot, flick) {
     if (view) unconfirmed = view.drone !== 'disarmed';
     const look = armLook(view, older, lang, unconfirmed);
     slot.dataset.arm = look.state;
+    slot.toggleAttribute('data-unconfirmed', !view && unconfirmed);
     lever.disabled = !look.usable;
     lever.setAttribute('aria-checked', String(look.up));
     lever.ariaLabel = armTexts[lang].name;

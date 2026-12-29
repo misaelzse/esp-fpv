@@ -8,7 +8,7 @@ const files = new Set(['index.html', 'viewer.css', 'app.mjs', 'stream.mjs', 'usb
   'radio/telemetry.mjs','radio/telemetry-view.mjs','radio/telemetry.css',
   'radio/panel.mjs','radio/layout.mjs','radio/sticks.mjs','radio/link.mjs','radio/protocol.mjs','radio/profile.mjs',
   'radio/transmitter.mjs','radio/bench.mjs','radio/flight.css',
-  'radio/drive.mjs','radio/arm-switch.mjs','radio/arm-texts.mjs','radio/arm-switch.css']);
+  'radio/station.mjs','radio/drive.mjs','radio/arm-switch.mjs','radio/arm-texts.mjs','radio/station.css']);
 
 export function server() {
   return createServer(async (req, res) => {

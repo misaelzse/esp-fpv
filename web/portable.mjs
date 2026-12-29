@@ -13,7 +13,7 @@ const read = name => readFile(new URL(name,root),'utf8');
 const integrity = data => "'sha256-"+createHash('sha256').update(data).digest('base64')+"'";
 const detector = await read('../build/visor-model/coco.worker.js');
 if (/<\/script/i.test(detector)) throw Error('Unexpected script delimiter in detector');
-for (const [page,entry,styles] of [['index.html','app.mjs',['viewer.css','radio/flight.css','radio/telemetry.css','radio/arm-switch.css']],['capturadora.html','camera.mjs',['viewer.css','radio/flight.css','radio/telemetry.css','radio/arm-switch.css']]]) {
+for (const [page,entry,styles] of [['index.html','app.mjs',['viewer.css','radio/flight.css','radio/telemetry.css','radio/station.css']],['capturadora.html','camera.mjs',['viewer.css','radio/flight.css','radio/telemetry.css','radio/station.css']]]) {
   const bundle = await rolldown({input:fileURLToPath(new URL(entry,root)),platform:'browser'});
   const {output} = await bundle.generate({format:'iife',sourcemap:false});
   await bundle.close();

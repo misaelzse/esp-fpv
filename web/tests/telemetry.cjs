@@ -57,6 +57,7 @@ async function exercise(engine,base) {
       await shot(name);
     };
     await page.goto(base+'index.html?mode=controls&lang=es');
+    await click('#benchLog');
     await loc('#telemetryLog [data-load]').waitFor();
     await file('time_ms,event,value\n0,xx,123\n');
     await ready(()=>document.querySelector('#telemetryLog p').textContent.includes('No se pudo'));
@@ -97,6 +98,10 @@ async function exercise(engine,base) {
     console.log('Start bottom px',Math.round(start.y+start.height));
     assert.ok(start.y+start.height<=720 && connect.y+connect.height<=720);
     assert.equal(await loc('#telemetryLog [data-load]').isDisabled(),true);
+    await loc(bench('Safe')).check();
+    await click(bench('Start'));
+    await ready(()=>document.getElementById('flightState').textContent.includes('programa nuevo'));
+    assert.ok(await loc(bench('Start')).isDisabled());
     await loc(bench('Safe')).check();
     await click(bench('Start'));
     await ready(()=>fixture.seq>5);

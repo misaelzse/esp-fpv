@@ -48,7 +48,7 @@ async function exercise(engine,base) {
       assert.ok(shape.every(x=>x<2),JSON.stringify({w,h,shape}));
       for(const name of ['Left','Right','Neutral','Horizon','Video']) {
         const b=await ui(name).boundingBox();
-        assert.ok(b && b.x>=-.5 && b.y>=-.5 && b.x+b.width<=w+.5 && Math.min(b.width,b.height)>=43.5,JSON.stringify({w,h,name,b}));
+        assert.ok(b && b.x>=-.5 && b.y>=-.5 && b.x+b.width<=w+.5 && Math.min(b.width,b.height)>=(w<=720 || name==='Left' || name==='Right' ? 43.5:27.5),JSON.stringify({w,h,name,b}));
         if (b.y+b.height<=h) {
           assert.ok(await ui(name).evaluate(el=>{
             const r=el.getBoundingClientRect();
@@ -60,9 +60,9 @@ async function exercise(engine,base) {
     await page.goto(base+'index.html?lang=es&mode=controls');
     await wait(()=>document.querySelector('#bench-roll')?.textContent==='1500');
     assert.deepEqual(errors,[]);
-    assert.equal(await $('benchPose').textContent(),'Postura simulada');
+    assert.ok(await $('benchBlank').isVisible());
     assert.match(await $('benchSource').textContent(),/Simulación/);
-    assert.ok(await $('benchModel').evaluate(canvas=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(x=>x)));
+    assert.equal(await $('benchModel').count(),0);
     for(const [w,h] of [[1456,900],[1024,768],[812,375],[568,320],[390,844],[320,568]]) await preview(w,h);
     await page.setViewportSize({width:1300,height:820});
     await page.keyboard.down('w');
@@ -107,7 +107,7 @@ async function exercise(engine,base) {
     await set({linked:true});
     await wait(()=>document.querySelector('#flightConfirm').dataset.value==='confirmed');
     await page.evaluate(()=>fixture.send('BI 3500 -2400 9000'));
-    await wait(()=>document.querySelector('#benchPose').textContent==='Postura del dron');
+    await wait(()=>document.querySelector('#benchAttitude').textContent.includes('°'));
     assert.match(await $('benchStatus').textContent(),/Desarmado/);
     assert.match(await $('benchRssi').textContent(),/-48 dBm/);
     assert.match(await $('benchPower').textContent(),/0,23 W/);
@@ -115,7 +115,7 @@ async function exercise(engine,base) {
     await page.keyboard.press('m');
     await wait(()=>fixture.writes.at(-1).endsWith(' 1 0\n'));
     await wait(()=>document.querySelector('#flightConfirm').dataset.value==='requested');
-    await wait(()=>document.querySelector('#benchPose').textContent==='Postura simulada');
+    await wait(()=>document.querySelector('#benchAttitude').textContent==='—');
     await wait(()=>document.querySelector('#flightConfirm').dataset.value==='unconfirmed');
     await set({mode:'HOR*'});
     await wait(()=>document.querySelector('#flightConfirm').dataset.value==='confirmed');
@@ -130,7 +130,8 @@ async function exercise(engine,base) {
     assert.ok(!new URL(page.url()).searchParams.has('mode'));
     await ui('Tab').click();
     await page.locator('[data-board="c6"]').click();
-    assert.ok(await ui('Drive').isHidden());
+    assert.ok(await ui('Left').isHidden() && await ui('Right').isHidden());
+    assert.ok(await ui('Receiver').isVisible());
     await set({kind:'c6'});
     await ui('Connect').click();
     await wait(()=>document.querySelector('#flightMode').textContent==='ANGL*');
@@ -156,6 +157,10 @@ async function exercise(engine,base) {
     await ui('Choose').click();
     await ui('Safe').waitFor();
     assert.equal(await page.evaluate(()=>fixture.calls.length),1);
+    await ui('Safe').check();
+    await ui('Start').click();
+    await wait(()=>document.getElementById('flightState').textContent.includes('new program'));
+    assert.ok(await ui('Start').isDisabled());
     await ui('Safe').check();
     await ui('Start').click();
     await wait(()=>fixture.seq>2);

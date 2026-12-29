@@ -152,7 +152,7 @@ export function layout() {
         <div id="flightMethods" role="group">
           <button data-method="keys" data-alt="Keyboard">Teclado</button>
           <button data-method="pad" data-alt="LiteRadio via USB">LiteRadio por USB</button>
-          <button data-method="touch" data-alt="Mouse or touch">Mouse o dedos</button>
+          <button data-method="touch" data-alt="Touch">Táctil</button>
         </div>
       </div>
       <div class="flightStick">
@@ -170,38 +170,79 @@ export function layout() {
   open.before(tabs);
   deck.insertAdjacentHTML('afterbegin',`
     <header id="benchHeader">
-      <b class="benchBrand">esp-fpv</b>
+      <b class="benchBrand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</b>
       <div id="benchSwitch"></div>
-      <div id="benchEnd"><button id="benchRadio" data-alt="Board ↓">Placa ↓</button></div>
+      <div id="benchLinks">
+        <button id="benchVideoLink"><span></span><small></small></button>
+        <div id="benchPilot"><span></span><small id="benchSource"></small></div>
+      </div>
+      <div id="benchCapture">
+        <button id="benchTune" hidden><svg aria-hidden="true"><use href="#radio"/></svg><span></span></button>
+        <button id="benchScan" hidden><svg aria-hidden="true"><use href="#scanIcon"/></svg><span data-alt="Scan">Buscar</span></button>
+        <button id="benchSnap" hidden><svg aria-hidden="true"><use href="#camera"/></svg></button>
+        <button id="benchRecord" hidden><i></i><span></span></button>
+        <button id="benchSettings"><svg aria-hidden="true"><use href="#gear"/></svg></button>
+        <button id="benchLanguage"></button>
+      </div>
+      <time id="benchClock">00:00</time>
+      <div id="benchEnd"></div>
     </header>
-    <div id="benchHeading">
-      <div><span id="benchSource"></span><h2 data-alt="Control bench">Prueba de mandos</h2></div>
-      <span id="benchGuard" data-alt="Disarmed · Bench only">Desarmado · Solo banco</span>
-    </div>
-    <div id="benchSensors" hidden>
-      <section><h3 data-alt="Battery">Batería</h3><b id="benchPower"></b><small id="benchCharge"></small></section>
-      <section><h3 data-alt="Radio link">Enlace de radio</h3><b id="benchQuality"></b><small id="benchRssi"></small></section>
-      <section><h3 data-alt="Flight controller">Controladora</h3><b id="benchMode"></b><small id="benchStatus" role="status"></small></section>
-      <section><h3 data-alt="Aircraft attitude">Postura del dron</h3><b id="benchAttitude"></b><small data-alt="Roll · pitch · yaw">Alabeo · cabeceo · giro</small></section>
-    </div>
-    <div id="benchReadout">
-      <section id="benchChannels">
-        <h3 data-alt="RC channels">Canales RC</h3>
-        <div id="benchValues"></div>
-        <p id="benchAux"></p>
-      </section>
-      <section id="benchBoard"></section>
-    </div>`);
-  deck.querySelector('#flightDrive').after(deck.querySelector('#benchSensors'),deck.querySelector('#benchReadout'));
-  deck.querySelector('#flightDrive').insertAdjacentHTML('afterbegin',`
-    <figure id="benchFigure">
-      <b id="benchTarget"></b><canvas id="benchModel" aria-hidden="true"></canvas>
-      <figcaption id="benchPose"></figcaption>
-    </figure>`);
-  for(const [key,es,en] of [['roll','Alabeo','Roll'],['pitch','Cabeceo','Pitch'],['yaw','Giro','Yaw'],['throttle','Gas','Throttle']]) {
-    const row=document.createElement('div');
-    row.innerHTML='<span data-alt="'+en+'">'+es+'</span><i><b></b></i><output id="bench-'+key+'"></output>';
-    deck.querySelector('#benchValues').append(row);
+    <section id="benchVideo">
+      <div id="benchBlank">
+        <svg viewBox="0 0 64 46" aria-hidden="true">
+          <path d="M1 11V1h12M51 1h12v10M63 35v10H51M13 45H1V35"/>
+          <path d="M6 23h12l4-6 5 14 6-23 6 30 5-15h14"/>
+        </svg>
+        <h2 data-alt="No video signal">Sin señal de video</h2>
+        <p id="benchAdvice"></p>
+        <div id="benchSources">
+          <button id="benchConnect"><svg aria-hidden="true"><use href="#plug"/></svg><span></span></button>
+          <button id="benchChoose" hidden></button>
+        </div>
+      </div>
+      <section id="benchHistory" hidden></section>
+    </section>
+    <section id="benchDock">
+      <div id="benchSummary">
+        <div id="benchSensors" hidden>
+          <section><h3 data-alt="Power">Batería</h3><b id="benchPower"></b><small id="benchCharge"></small><canvas id="benchVolts" width="156" height="52" aria-hidden="true"></canvas></section>
+          <section><h3 data-alt="Link">Enlace</h3><b id="benchQuality"></b><small id="benchRssi"></small><canvas id="benchLink" width="156" height="52" aria-hidden="true"></canvas></section>
+          <section><h3 data-alt="Mode">Modo</h3><b id="benchMode"></b><small id="benchStatus" role="status"></small></section>
+          <section><h3 data-alt="Attitude">Postura</h3><b id="benchAttitude"></b><small data-alt="Roll · pitch · yaw">Alabeo · cabeceo · giro</small></section>
+        </div>
+        <div id="benchOffline"><span id="benchGuard"></span><span id="benchAux"></span></div>
+        <button id="benchLog" aria-controls="benchHistory" aria-expanded="false">
+          <svg aria-hidden="true"><use href="#pulse"/></svg><span data-alt="Telemetry">Telemetría</span>
+        </button>
+      </div>
+      <div id="benchReadout"><section id="benchBoard"></section></div>
+    </section>`);
+  const drive=deck.querySelector('#flightDrive'), center=deck.querySelector('#flightCenter');
+  deck.querySelector('#benchReadout').prepend(drive);
+  const buttons=deck.querySelector('#flightButtons');
+  buttons.before(deck.querySelector('#armSlot'));
+  buttons.before(deck.querySelector('#flightMethods'));
+  center.prepend(deck.querySelector('#benchBoard'));
+  center.insertAdjacentHTML('beforeend','<p id="benchHint" role="status" hidden></p>');
+  const keys=[['yaw','Giro','Yaw'],['throttle','Gas','Throttle'],['roll','Alabeo','Roll'],['pitch','Cabeceo','Pitch']];
+  for (const [i,pad] of [...drive.querySelectorAll('.flightStick')].entries()) {
+    const axes=document.createElement('div');
+    axes.className='benchAxes';
+    for (const [key,es,en] of keys.slice(i*2,i*2+2)) {
+      const meter=document.createElement('div');
+      meter.innerHTML='<span data-alt="'+en+'">'+es+'</span><output id="bench-'+key+'"></output><small>µs</small><div class="meter"><b></b></div>';
+      axes.append(meter);
+    }
+    const button=pad.querySelector('button');
+    const ticks=Array.from({length:21},(_,i)=>{
+      const p=12+i*3.8,d=i%5?.9:2;
+      return 'M'+p+' '+(50-d)+'v'+d*2+'M'+(50-d)+' '+p+'h'+d*2;
+    }).join('');
+    button.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="38"/><circle cx="50" cy="50" r="19"/>
+      <path d="M12 50h76M50 12v76"/><path d="`+ticks+`"/>
+    </svg>`);
+    pad.append(axes);
   }
   const switches=panel.querySelector('#flightSwitches');
   for (const name of ['SA','SB','SC','SD']) {
@@ -272,178 +313,4 @@ export function receiverView(panel) {
       ctx.fillRect(Math.floor(w*(1-(now-at)/8000)),rc?6:46,rc?2:5,30);
     }
   };
-}
-
-// Project the four-duct model from the original bench-screen/render.js (GPL-3.0).
-// The caller distinguishes fresh aircraft angles from a preview of the sticks.
-const TAU = 2 * Math.PI
-const rad = Math.PI / 180
-const ring = Array.from({length: 52}, (_, i) => [Math.cos(TAU*i/52), Math.sin(TAU*i/52)])
-const hubs = [[-38, 38], [38, 38], [-38, -38], [38, -38]]
-
-function transform({roll, pitch, yaw}) {
-  const cr = Math.cos(roll*rad), sr = Math.sin(roll*rad)
-  const cp = Math.cos(pitch*rad), sp = Math.sin(pitch*rad)
-  const cy = Math.cos(yaw*rad), sy = Math.sin(yaw*rad)
-  return (x, y, z) => {
-    const a = x*cr + z*sr, b = z*cr - x*sr
-    const c = y*cp + b*sp, h = b*cp - y*sp
-    const right = a*cy + c*sy, far = c*cy - a*sy
-    const depth = h*.8 - far*.6
-    const scale = 460 / (460 - depth)
-    return [right*scale, -(h*.6 + far*.8)*scale, depth]
-  }
-}
-
-export function drawModel(canvas, state) {
-  const ratio = Math.min(window.devicePixelRatio || 1, 2.5)
-  const w = Math.round(canvas.clientWidth*ratio), h = Math.round(canvas.clientHeight*ratio)
-  if (!w || !h) return
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w
-    canvas.height = h
-  }
-  const ctx = canvas.getContext('2d')
-  ctx.resetTransform()
-  ctx.globalAlpha = 1
-  ctx.clearRect(0, 0, w, h)
-  const size = Math.min(w/230, h/174)
-  ctx.setTransform(size, 0, 0, size, w/2, h/2+size*2)
-  ctx.lineJoin = 'round'
-  ctx.lineCap = 'round'
-  const point = transform(state)
-  const circle = (x, y, z, r) => ring.map(([a,b]) => point(x+r*a,y+r*b,z))
-  function path(vertices, loop = true) {
-    ctx.moveTo(vertices[0][0], vertices[0][1])
-    for (let i = 1; i < vertices.length; i++) ctx.lineTo(vertices[i][0], vertices[i][1])
-    if (loop) ctx.closePath()
-  }
-  function paint(shape, fill, stroke, width = 1, cutout) {
-    ctx.beginPath()
-    path(shape, !!fill)
-    if (cutout) path(cutout)
-    if (fill) {
-      ctx.fillStyle = fill
-      ctx.fill('evenodd')
-    }
-    if (stroke) {
-      ctx.lineWidth = width
-      ctx.strokeStyle = stroke
-      ctx.stroke()
-    }
-  }
-  const line = (start, finish, color, width) => paint([start,finish], null, color, width)
-  function sheen(center, radius, colors) {
-    const [x,y] = center
-    const g = ctx.createLinearGradient(x-radius, y-radius, x+radius, y+radius)
-    colors.forEach((color, i) => g.addColorStop(i / (colors.length-1), color))
-    return g
-  }
-
-  // A fixed reference arc makes left/right bank legible even at low stick input.
-  ctx.strokeStyle = '#3f5964'
-  ctx.lineWidth = .75
-  for (const side of [-1,1]) {
-    for (let i = -5; i <= 5; i++) {
-      const angle = i*rad*7.5
-      const x = side*Math.cos(angle), y = Math.sin(angle)
-      const len = i === 0 ? 9 : Math.abs(i) === 5 ? 6 : 3
-      line([x*98,y*98],[x*(98+len),y*(98+len)], i === 0 ? '#7f98a8' : '#42616f', .85)
-    }
-    const angle = state.roll*rad
-    const x = side*Math.cos(angle), y = side*Math.sin(angle)
-    line([x*89,y*89],[x*97,y*97], '#ffbd54', 2)
-  }
-
-  const shadow = ctx.createRadialGradient(0,26,2,0,26,87)
-  shadow.addColorStop(0,'#030a11ba')
-  shadow.addColorStop(1,'#030a1100')
-  ctx.fillStyle = shadow
-  ctx.fillRect(-90,-75,180,160)
-
-  const pod = () => {
-    const shell = [[0,31,5],[14,18,8],[20,-9,5],[12,-24,3],[-12,-24,3],[-20,-9,5],[-14,18,8]]
-    const top = shell.map(([x,y,z]) => point(x,y,z))
-    const bottom = shell.map(([x,y,z]) => point(x,y,z-12))
-    paint(bottom,'#141e29','#0c1420',2)
-    for (let i=0; i<top.length; i++) {
-      const next = (i+1)%top.length
-      paint([top[i],top[next],bottom[next],bottom[i]],i%2?'#354658':'#26384b','#0d1824',1.1)
-    }
-    const center = point(0,0,22)
-    paint(top,sheen(center,23,['#93a4b2','#516477','#1d2c3b']),'#98abbf',.85)
-    const ridge = [[0,24,13],[10,13,20],[11,-11,18],[6,-19,14],[-6,-19,14],[-11,-11,18],[-10,13,20]]
-    const vertices = ridge.map(([x,y,z]) => point(x,y,z))
-    for (let i=0; i<top.length; i++) {
-      const next = (i+1)%top.length
-      paint([top[i],top[next],vertices[next],vertices[i]], i<3 ? '#263342':'#435769','#14202b',.8)
-    }
-    paint(vertices,sheen(center,18,['#50667a','#223241','#121b24']),'#869daf',.8)
-    paint([[0,15],[7,1],[0,5],[-7,1]].map(([x,y])=>point(x,y,21)),'#ffbb45')
-    for (let i=0;i<3;i++) {
-      const y = -4-i*3
-      line(point(-5,y,19),point(5,y,19),'#0b1520',1.3)
-    }
-    for (const s of [-1,1]) {
-      paint(circle(s*14,-13,8,1.7),'#bdcbd4','#0d1824',.6)
-      line(point(s*19,-21,1),point(s*27,-32,4),'#162331',2.5)
-      line(point(s*27,-32,4),point(s*32,-36,6),'#ffac79',2.5)
-    }
-  }
-
-  function duct(x,y) {
-    const front = y > 0
-    const center = point(x,y,0)
-    const rim = front ? ['#fff3dd','#ffbd50','#91521a','#ffd37b'] : ['#e6edf3','#9eafbd','#607588','#bed0dc']
-    const side = front ? ['#614526','#392c22','#805628','#a97433'] : ['#4f6276','#202d3e','#324354','#657c8f']
-    const base = circle(x,y,-6,36.5), edge = circle(x,y,7,36.5), inside = circle(x,y,7,33)
-    paint(base,'#0b1720','#071018',1.8)
-    paint(edge,sheen(center,33,side),null,1,circle(x,y,-5,32.5))
-    for (let i=0;i<4;i++) {
-      const a = i*TAU/4 + Math.PI/4
-      const end = point(x+33*Math.cos(a),y+33*Math.sin(a),-4)
-      line(center,end,'#283b49',3.6)
-      line(center,end,'#495f6e',.7)
-    }
-    // Pitched, stationary blades. The amber arc below represents the gas channel.
-    const angle = Math.sign(x*y)*.26 + x/25
-    for (let i=0;i<3;i++) {
-      const a = angle + i*TAU/3
-      const blade = [[3,-2,0],[14,-6,1],[24,-5,2],[31,-1,3],[31,2,4],[25,5,4],[16,6,3],[8,4,1],[3,2,0]]
-      const bladePoint = ([u,v,z]) => {
-        v *= Math.sign(x*y)
-        return point(x+u*Math.cos(a)-v*Math.sin(a),y+u*Math.sin(a)+v*Math.cos(a),z)
-      }
-      const verts = blade.map(bladePoint)
-      paint(verts,sheen(center,24,['#566f80','#8197a4','#344957']),'#9ab3c177',.6)
-      line(verts[1],verts[2],'#acc3d5',.85)
-      line(verts[3],verts[4],front?'#ffbb45':'#ffb477',1.9)
-    }
-    paint(circle(x,y,0,9),'#111c27','#263948',1)
-    paint(circle(x,y,5,8),sheen(center,8,['#f7bf8d','#965a30','#ffa761']),'#1b2028',1.1)
-    paint(circle(x,y,6,6.2),'#1b2b35')
-    paint(circle(x,y,7,3.3),'#e0e8ea','#304250',1)
-    paint(circle(x,y,7,1.5),'#304552')
-    const outside = sheen(center,35,side)
-    for (let i=0;i<edge.length;i++) {
-      const j = (i+1)%edge.length
-      const [ax,ay] = edge[i], [bx,by] = edge[j], [cx,cy] = base[j]
-      if ((bx-ax)*(cy-ay) < (by-ay)*(cx-ax)) continue
-      paint([edge[i],edge[j],base[j],base[i]],outside,outside,.6)
-    }
-    paint(edge,sheen(center,34,rim),front?'#ffe2a3':'#d1dfe9',.55,inside)
-    if (state.throttle > 0) {
-      const start = Math.ceil(ring.length*.25)
-      const arc = [...edge,...edge].slice(start, start+Math.round(state.throttle*ring.length)+1)
-      paint(arc, null, '#ffbf77', 2.3)
-    }
-  }
-
-  for (const [x,y] of hubs) {
-    line(point(0,0,-4),point(x,y,-4),'#101b25',11)
-    line(point(0,0,-3),point(x,y,-3),'#47596a',7)
-  }
-  const parts = hubs.map(([x,y]) => ({z:point(x,y,0)[2],paint:()=>duct(x,y)}))
-  parts.push({z:point(0,0,22)[2],paint:pod})
-  parts.sort((a,b)=>a.z-b.z).forEach(part=>part.paint())
 }
