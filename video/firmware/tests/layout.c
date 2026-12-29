@@ -33,6 +33,11 @@ int main(void)
     for(unsigned h=240;h<=288;h+=48)for(unsigned wide=0;wide<2;wide++){
         int used[288]={0};
         for(unsigned phase=0;phase<2;phase++){
+            assert(field_start_ok(0,h,wide));
+            assert(!field_start_ok(h/2,h,wide));
+            assert(!field_start_ok(0,144,wide));
+            assert(field_start_ok(34,240,true)&&!field_start_ok(37,240,true));
+            assert(!field_start_ok(3,240,false));
             assert(layout_make(&p,h,wide,phase));
             assert(p.width%2==0 && p.width+2*p.x==320);
             assert(p.pixels==(wide?320:229));

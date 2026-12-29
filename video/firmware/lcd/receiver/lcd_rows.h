@@ -20,6 +20,15 @@ static inline bool field_due(uint32_t field,uint32_t previous,bool started,bool 
     if(started && field-previous<2u)return false;
     return backlog<=(wide?1u:5u);
 }
+// A long SD write can leave us halfway through a TV field. Never paint
+// its lower half over the previous picture. The next field starts fresh.
+static inline bool field_start_ok(unsigned line,unsigned height,bool wide)
+{
+    if(height!=240&&height!=288)return false;
+    unsigned span=wide?(height*VIEW_HEIGHT+120)/240:height;
+    unsigned first=(height-span)/2;
+    return line<=first+2;
+}
 void color_setup(void);
 // Within one strip only. The caller discards completely missing strips.
 static inline int nearest_line(unsigned mask,int row,int height)

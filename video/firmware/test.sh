@@ -45,6 +45,12 @@ sed -n '/^static uint32_t rx_.*addr(void)/,/^\/\* Sampling phase:/{ /^\/\* Sampl
     "$main/transport.c" > "$tmp/observer_copy.inc"
 run_test layout -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/receiver/lcd_rows.c"
 run_test lcd_signal -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/receiver/lcd_rows.c" "$main"/{vidcap,vidrow,chroma}.c
+run_test mjpeg -I"$here/lcd/main" -I"$here/lcd/receiver" "$here"/lcd/receiver/{frame_jpeg,lcd_rows}.c -- "$tmp/card.avi"
+if command -v ffmpeg >/dev/null; then
+    ffmpeg -xerror -v error -threads 1 -i "$tmp/card.avi" -f null - || failed+=(mjpeg_playback)
+fi
+run_test card -DLCD_LOCAL_STORAGE -I"$here/tests/card" -I"$here/lcd/main" -I"$here/lcd/receiver" "$here"/lcd/receiver/{frame_jpeg,lcd_clip,lcd_settings}.c
+run_test panel -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/main/key.c"
 run_test display -I"$here/lcd/main" "$here"/lcd/main/{drawing,key}.c
 run_test observer -I"$tmp"
 run_test ring_clock

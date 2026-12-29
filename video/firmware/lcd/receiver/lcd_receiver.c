@@ -4,11 +4,15 @@
 #include "usb_port.h"
 #include "lcd_receiver.h"
 #include "lcd_stream.h"
+#include "lcd_clip.h"
+#include "lcd_scan.h"
 #include "panel.h"
 #include "drawing.h"
 #include "card_check.h"
 #include "light.h"
-#include "key.h"
+#include "panel_ui.h"
+#include "panel_protocol.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
 #include "driver/gpio.h"
@@ -17,12 +21,40 @@
 
 enum { HOLD_MS=650, FIRST_SEARCH_MS=7500, RETRY_MS=25000, TEST_MS=12000 };
 static uint16_t *tile[2];
-static volatile bool ready,wide,gray,paused,diagnostic;
-static volatile uint32_t test_start,last_input;
-static uint32_t duration;
+enum { REC_IDLE, REC_OPEN, REC_RUN, REC_CLOSE, REC_DONE, REC_FAIL };
+static volatile unsigned rec;
+static volatile bool rec_test,muted;
+static int link_level=-1;
+sweep_t lcd_sweep;
+static volatile unsigned displayed=16;
+static volatile bool ready,wide,gray,paused,diagnostic,busy,automatic=true,meter=true;
+static volatile uint32_t test_start,last_input,revision,drawn;
+static uint32_t duration,challenge,requested_at;
+static QueueHandle_t requests;
+static panel_menu_t menu;
+static uint8_t selected=16; // B1
 static lcd_counts_t rate;
 static uint32_t window_ms;
 static uint32_t milliseconds(void){return (uint32_t)(esp_timer_get_time()/1000);}
+
+bool lcd_storage_idle(void){return !busy&&rec==REC_IDLE;}
+unsigned lcd_boot_channel(void){return selected;}
+
+bool lcd_console_key(uint8_t c)
+{
+    static panel_parser_t parser;
+    parser_event_t event=panel_byte(&parser,c);
+    if(event==LEGACY){
+        // A generic USB video probe must not take this display for an image source.
+        if(c=='T'){printf("\nLCD_C5 v=1\n");return true;}
+        return !lcd_storage_idle();
+    }
+    if(event==COMMAND){
+        if(!ready||!requests||xQueueSend(requests,&parser.line,0)!=pdTRUE)
+            printf("LCD_ACK cmd=LINE result=BUSY\n");
+    }
+    return true;
+}
 
 static bool confirmed(void)
 {
@@ -30,19 +62,46 @@ static bool confirmed(void)
     return !s_scan_active&&last>0&&now>=last&&now-last<1000*HOLD_MS;
 }
 
+static void refresh(void){last_input=milliseconds();revision++;}
+
+static void show(unsigned page)
+{
+    panel_go(&menu,page,milliseconds());
+    refresh();
+}
+
 static void background(bool clear,bool scan,bool crop,int freq)
 {
     int64_t start=esp_timer_get_time();
-    const lcd_info_t info={.channel=ready?rf_channel()->name:"B1",.mhz=freq,
-        .progress=scan?s_scan_progress:0,.scan=scan,.wide=crop,.sd=sd_status.repeated,.pause=paused};
+    unsigned page=menu.page,index=selected%48;
+    bool picking=page==SCREEN_MANUAL;
+    char label[3]={"RABEFL"[index/8],(char)('1'+index%8),0};
+    unsigned on_screen=ready?rf_channel_index():16;
+    bool chooser=scan&&!picking;
+    if(chooser){
+        label[0]="RABEFL"[on_screen/8];label[1]=(char)('1'+on_screen%8);
+    }
+    lcd_info_t info={.channel=picking||chooser?label:ready?rf_channel()->name:"B1",
+        .mhz=picking?rf_channel_freq(index):chooser?rf_channel_freq(on_screen):freq,
+        .scan=scan,.wide=crop,.sd=sd_status.mounted,.pause=paused,
+        .boot=!ready,.present=sd_status.repeated,.gray=gray,.automatic=automatic,.meter=meter,
+        .page=page,.item=menu.item,.value=clip_status().number};
+    sweep_snapshot(&lcd_sweep,info.seen,info.hits);
     for(int y=0,n=0;y<LCD_HEIGHT;y+=LCD_ROWS,n++){
         const int lines=LCD_HEIGHT-y<LCD_ROWS?LCD_HEIGHT-y:LCD_ROWS;
         uint16_t *stripe=tile[n&1];
-        if(clear)memset(stripe,0,lines*LCD_WIDTH*sizeof(*stripe));
+        if(clear){
+            memset(stripe,0,lines*LCD_WIDTH*sizeof(*stripe));
+            if(!crop&&meter&&!diagnostic){
+                const char *standard=!s_detected_std_valid?"":s_detected_std==VIDEO_STD_PAL?"PAL":"NTSC";
+                for(int i=0;i<lines;i++)detail_row(&stripe[i*LCD_WIDTH],y+i,&info,standard);
+            }
+        }
         else for(int i=0;i<lines;i++)search_row(&stripe[i*LCD_WIDTH],y+i,&info);
         ESP_ERROR_CHECK(lcd_push(0,y,LCD_WIDTH,lines,stripe));
     }
     ESP_ERROR_CHECK(lcd_finish());
+    if(!clear&&!page)displayed=on_screen;
     duration=esp_timer_get_time()-start;
     lcd_light(true);
 }
@@ -54,9 +113,65 @@ void lcd_receiver_init(void)
         tile[i]=heap_caps_malloc(LCD_WIDTH*LCD_ROWS*2,MALLOC_CAP_DMA|MALLOC_CAP_INTERNAL);
         ESP_ERROR_CHECK(tile[i]?ESP_OK:ESP_ERR_NO_MEM);
     }
+    lcd_prefs_t saved;
+    if(prefs_load(&saved)){
+        wide=saved.wide;gray=saved.gray;automatic=saved.automatic;meter=saved.meter;selected=saved.channel;
+    }
+    requests=xQueueCreate(3,sizeof(panel_line_t));
+    ESP_ERROR_CHECK(requests?ESP_OK:ESP_ERR_NO_MEM);
     background(false,true,false,5733);
-    (void)pixel_set(0,1,3);
+    (void)pixel_set(4,2,0);
     usb_video_print();
+}
+
+static void settle_record(void)
+{
+    if(rec!=REC_DONE&&rec!=REC_FAIL)return;
+    bool valid=rec==REC_DONE;
+    rec=REC_IDLE;
+    show(valid?SCREEN_SAVED:SCREEN_CARD_ERROR);
+}
+
+static const char *record_request(bool start)
+{
+    if(start){
+        if(!lcd_storage_idle()||s_scan_active||muted)return "BUSY";
+        if(!sd_status.mounted){show(SCREEN_NO_CARD);return "NO_FS";}
+        if(paused||(!diagnostic&&!confirmed()))return "NO_VIDEO";
+        rec_test=diagnostic;
+        show(SCREEN_LIVE);
+        rec=REC_OPEN;
+    }else{
+        if(rec!=REC_RUN)return "IDLE";
+        rec=REC_CLOSE;
+    }
+    uint32_t now=milliseconds();
+    while((rec==REC_OPEN||rec==REC_CLOSE)&&milliseconds()-now<5000)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    bool ok=rec==(start?REC_RUN:REC_DONE);
+    const char *reply=ok?"OK":rec==REC_FAIL?"WRITE":"PENDING";
+    settle_record();
+    return reply;
+}
+
+static void service_file(void)
+{
+    if(rec==REC_OPEN){
+        stream_quiet();
+        if((rec_test?diagnostic:confirmed())&&clip_start(milliseconds(),rec_test))
+            rec=REC_RUN;
+        else rec=REC_FAIL;
+    }
+    if(rec==REC_RUN&&(stream_write_error()||s_scan_active||rec_test!=diagnostic||
+        (!rec_test&&!confirmed())||milliseconds()-clip_status().started>2500+clip_status().elapsed))
+        rec=REC_CLOSE;
+    if(rec!=REC_CLOSE)return;
+    bool error=stream_write_error();
+    stream_quiet();
+    // No more pictures can reach the writer while the index is sealed.
+    panel_go(&menu,SCREEN_SAVING,milliseconds());
+    background(false,false,false,rf_channel()->freq_mhz);
+    rec=clip_finish(milliseconds())&&!error?REC_DONE:REC_FAIL;
 }
 
 static void paint_task(void *ctx)
@@ -66,51 +181,293 @@ static void paint_task(void *ctx)
     int mhz=-1;
     bool searching=false,stopped=false;
     for(;;){
+        service_file();
+        uint32_t version=revision;
         bool scan=s_scan_active;
         int freq=rf_channel()->freq_mhz;
         bool test=diagnostic&&!scan;
-        bool live=!paused&&(test||confirmed());
-        bool crop=wide;
-        unsigned mode=(live?STREAM_ON:0)|(crop?STREAM_WIDE:0)|(test?STREAM_TEST:0)|(gray?STREAM_GRAY:0);
-        if(mode!=current||stopped!=paused||(!live&&(searching!=scan||freq!=mhz))){
-            stream_set(0);
-            ESP_ERROR_CHECK(lcd_finish());
+        bool manual=menu.page==SCREEN_MANUAL;
+        bool live=(!menu.page||manual)&&!paused&&(test||confirmed());
+        bool capture=rec==REC_RUN;
+        bool crop=wide&&!capture;
+        unsigned mode=(live?STREAM_ON:0)|(crop?STREAM_WIDE:0)|(test?STREAM_TEST:0)|(gray?STREAM_GRAY:0)|
+            (manual?STREAM_MANUAL:0)|(capture?STREAM_RECORD:0)|(meter?STREAM_METER:0)|(test&&muted?STREAM_MUTE:0);
+        if(version!=drawn||mode!=current||stopped!=paused||(!live&&!menu.page&&(searching!=scan||freq!=mhz))){
+            stream_quiet();
             background(live,scan,crop,freq);
             if(stream_counts().faults)(void)pixel_set(5,0,0);
+            else if(capture)(void)pixel_set(16,0,0);
             else if(test)(void)pixel_set(3,1,0);
             else if(live)(void)pixel_set(0,3,1);
-            else (void)pixel_set(0,1,3);
+            else (void)pixel_set(4,2,0);
+            drawn=version;
             current=mode;
             stopped=paused;
             searching=scan;
             mhz=freq;
-            if(live)stream_set(mode);
+            if(live){stream_channel(manual?selected:rf_channel_index());stream_set(mode);}
         }
         stream_paint();
     }
 }
 
-static void scan_request(void)
+static bool command(int key)
 {
-    if(s_scan_active)return;
-    int c='s';
-    if(xQueueSend(s_commands,&c,0)==pdTRUE)last_input=milliseconds();
+    if(s_scan_active||!s_commands||xQueueSend(s_commands,&key,0)!=pdTRUE)return false;
+    last_input=milliseconds();
+    return true;
+}
+
+static bool tune(unsigned n)
+{
+    if(n>=48||s_scan_active)return false;
+    if(rf_channel_index()!=n){
+        if(!command(CONTROL_CHANNEL_SET+(int)n))return false;
+        uint32_t issued=milliseconds();
+        while(rf_channel_index()!=n&&milliseconds()-issued<900)vTaskDelay(pdMS_TO_TICKS(5));
+        if(rf_channel_index()!=n)return false;
+    }
+    selected=n;
+    return true;
+}
+
+static bool scan_request(void)
+{
+    if(!command('s'))return false;
+    diagnostic=paused=false;
+    return true;
+}
+
+static bool cancel_scan(unsigned channel)
+{
+    if(!sweep_cancel(&lcd_sweep,channel))return false;
+    // Hold until the user resumes searching. Do not modify the saved profile.
+    selected=channel;
+    automatic=false;
+    last_input=milliseconds();
+    return true;
+}
+
+static lcd_prefs_t current_prefs(void)
+{
+    return (lcd_prefs_t){selected,wide,gray,automatic,meter};
+}
+
+static void apply(lcd_prefs_t p)
+{
+    wide=p.wide;gray=p.gray;automatic=p.automatic;meter=p.meter;
+}
+
+// One bit per channel in each band. A candidate satisfies both analog
+// confidence and carrier offset. It is not a confirmed video lock.
+static void scan_map(void)
+{
+    uint8_t seen[6],hits[6];
+    sweep_snapshot(&lcd_sweep,seen,hits);
+    printf("\nLCD_MAP seen=%02x%02x%02x%02x%02x%02x hits=%02x%02x%02x%02x%02x%02x\n",
+           seen[0],seen[1],seen[2],seen[3],seen[4],seen[5],
+           hits[0],hits[1],hits[2],hits[3],hits[4],hits[5]);
+}
+void lcd_step(void)
+{
+    printf("\nLCD_STEP chan=%s mhz=%u\n",rf_channel()->name,rf_channel()->freq_mhz);
+    scan_map();
+}
+
+static void state(void)
+{
+    unsigned fps=window_ms?rate.frames*10000/window_ms:0;
+    clip_status_t file=clip_status();
+    scan_map();
+    printf("\nLCD_STATE v=1 chan=%s mhz=%u wide=%u gray=%u auto=%u scan=%u sync=%u test=%u fps=%u.%u "
+           "sd=%u fs=%u canfmt=%u busy=%u rec=%u sec=%u file=%u meter=%u signal=%d frames=%u mute=%u page=%u\n",
+        rf_channel()->name,rf_channel()->freq_mhz,wide,gray,automatic,
+        s_scan_active,confirmed(),diagnostic,fps/10,fps%10,(unsigned)sd_status.mib,
+        sd_status.format,sd_format_supported(),busy||rec==REC_OPEN||rec==REC_CLOSE,rec==REC_RUN,
+        (unsigned)((file.open?milliseconds()-file.started:file.elapsed)/1000),(unsigned)file.number,
+        meter,confirmed()&&!diagnostic?link_level:-1,(unsigned)file.frames,muted,menu.page);
+}
+
+static const char *store_prefs(void)
+{
+    if(!sd_status.mounted){show(SCREEN_NO_CARD);return "NO_FS";}
+    busy=true;
+    bool ok=prefs_store(current_prefs());
+    busy=false;
+    show(ok?SCREEN_PREFS:SCREEN_CARD_ERROR);
+    return ok?"OK":"WRITE";
+}
+
+static bool may_format(void)
+{
+    return sd_format_supported()&&!diagnostic&&!s_scan_active&&!confirmed()&&lcd_storage_idle();
+}
+
+static const char *format_card(void)
+{
+    if(!may_format()){show(SCREEN_CARD_ERROR);return "BUSY";}
+    busy=true;
+    challenge=0;
+    show(SCREEN_FORMATTING);
+    // The LCD must finish all SPI transfers before lending a DMA tile.
+    uint32_t until=milliseconds();
+    while(drawn!=revision&&milliseconds()-until<1200)vTaskDelay(pdMS_TO_TICKS(10));
+    bool ok=false;
+    if(drawn==revision&&receiver_pause("FAT32")){
+        ok=sd_make_fat32((uint8_t*)tile[0]);
+        receiver_resume();
+    }
+    if(ok){
+        lcd_prefs_t unused;
+        (void)prefs_load(&unused);
+    }
+    show(ok?SCREEN_CARD_READY:SCREEN_CARD_ERROR);
+    busy=false;
+    return ok?"OK":"FORMAT";
+}
+
+static const char *execute(const char *name,const char *arg)
+{
+    if(!strcmp(name,"GET")&&!arg)return "OK";
+    if(!strcmp(name,"ERASE")){
+        uint32_t token=challenge;
+        challenge=0;
+        if(!arg||!erase_valid(arg,token,milliseconds()-requested_at))return "DENIED";
+        return format_card();
+    }
+    challenge=0;
+    if(!strcmp(name,"STOP")&&!arg)return record_request(false);
+    if(!lcd_storage_idle())return "BUSY";
+    if(!strcmp(name,"START")&&!arg)return menu.page?"BUSY":record_request(true);
+    if(!strcmp(name,"TEST")&&!arg){
+        if(confirmed()||s_scan_active||diagnostic)return "BUSY";
+        show(SCREEN_LIVE);
+        usb_video_toggle_test();return "OK";
+    }
+    if(!strcmp(name,"MUTE")&&arg&&(!strcmp(arg,"1")||!strcmp(arg,"0"))){
+        if(!diagnostic)return "BUSY";
+        muted=*arg=='1';return "OK";
+    }
+    if(!strcmp(name,"CHECK")&&!arg)return sd_same_card()?"OK":"CARD";
+    if(!strcmp(name,"PREPARE")&&!arg){
+        if(!may_format())return "BUSY";
+        requested_at=milliseconds();
+        challenge=esp_random()|1u;
+        printf("\nLCD_CONFIRM token=%08X mib=%u\n",(unsigned)challenge,(unsigned)sd_status.mib);
+        return "OK";
+    }
+    if(!strcmp(name,"CANCEL")){
+        unsigned target=displayed;
+        if(arg){
+            const char *bands="RABEFL",*band=strchr(bands,*arg);
+            if(strlen(arg)!=2||!band||arg[1]<'1'||arg[1]>'8')return "INVALID";
+            target=(unsigned)(band-bands)*8+arg[1]-'1';
+        }
+        return cancel_scan(target)?"OK":"IDLE";
+    }
+    if(!strcmp(name,"SCAN")&&!arg){
+        if(!scan_request())return "BUSY";
+        show(SCREEN_LIVE);return "OK";
+    }
+    if(!strcmp(name,"SET")||!strcmp(name,"SAVE")){
+        lcd_prefs_t p;
+        if(!arg||!parse_prefs(arg,&p))return "INVALID";
+        bool save=!strcmp(name,"SAVE");
+        if(save&&!sd_status.mounted)return "NO_FS";
+        if(!tune(p.channel))return "BUSY";
+        apply(p);
+        paused=diagnostic=false;
+        show(SCREEN_LIVE);
+        return save?store_prefs():"OK";
+    }
+    return "INVALID";
+}
+
+static void receive(panel_line_t *line)
+{
+    char *name=line->body,*arg=strchr(name,' ');
+    if(arg)*arg++=0;
+    const char *result=execute(name,arg);
+    printf("\nLCD_ACK cmd=%.10s result=%s\n",name,result);
+    state();
+}
+
+static void physical(gesture_t *g,uint32_t now)
+{
+    static bool consumed,pressed_on_grid;
+    static unsigned anchor;
+    bool down=!gpio_get_level(28);
+    if(down&&!g->key.raw){
+        anchor=displayed;
+        pressed_on_grid=s_scan_active&&!menu.page&&lcd_storage_idle();
+    }
+    bool previous=g->key.down;
+    press_t key=gesture_read(g,down,now,menu.page==SCREEN_ERASE);
+    if(!previous&&g->key.down&&(pressed_on_grid||s_scan_active)&&!menu.page&&lcd_storage_idle()){
+        // Stop on the debounced down edge. Waiting for a 350 ms double
+        // tap timeout would move the tuner by another two or three channels.
+        // If the sweep finished in the 28 ms debounce interval, still consume
+        // this tap. A new video lock must never turn Stop into Record.
+        consumed=true;
+        if(!cancel_scan(anchor)&&!s_scan_active){
+            automatic=false;
+            (void)tune(anchor);
+        }
+    }
+    bool from_grid=consumed;
+    if(consumed&&key!=PRESS_NONE){
+        consumed=false;
+        if(key==PRESS_SINGLE)return;
+    }
+    lcd_prefs_t cfg=current_prefs();
+    unsigned page=menu.page;
+    operation_t op=panel_action(&menu,&cfg,key,!from_grid&&(confirmed()||diagnostic),rec!=REC_IDLE,!down&&!g->key.down,now);
+    if(key==PRESS_NONE&&page==menu.page)return;
+    challenge=0;
+    if(op==DEVICE_RECORD){(void)record_request(rec==REC_IDLE);return;}
+    if(rec!=REC_IDLE)return;
+    apply(cfg);
+    refresh();
+    if(op==DEVICE_SCAN)scan_request();
+    if(op==DEVICE_TUNE)(void)tune(cfg.channel);
+    if(op==DEVICE_SAVE)(void)store_prefs();
+    if(op==DEVICE_ERASE)(void)format_card();
 }
 
 static void status_task(void *ctx)
 {
     (void)ctx;
-    lcd_key_t key={0};
-    uint32_t last=milliseconds(),idle=last;
-    bool first=true;
+    gesture_t key={0};
+    uint32_t last=milliseconds(),idle=last,verify=0,bar=0;
+    bool first=true,scanning=false;
     lcd_counts_t prev=stream_counts();
     for(;;){
         uint32_t now=milliseconds();
-        action_t gesture=key_read(&key,!gpio_get_level(28),now);
-        if(gesture==KEY_HOLD)usb_video_next_size();
-        if(gesture==KEY_TAP){diagnostic=false;paused=false;scan_request();}
-        if(diagnostic&&(s_scan_active||now-test_start>=TEST_MS))diagnostic=false;
-        if(paused||s_scan_active||confirmed()||diagnostic||now-last_input<1000){
+        settle_record();
+        if(challenge&&now-requested_at>20000)challenge=0;
+        if(now-bar>=120){
+            bar=now;
+            int raw=s_signal_strength;
+            if(!confirmed()||diagnostic)link_level=-1;
+            else link_level=link_level<0?raw:(link_level*2+raw+1)/3;
+            stream_signal(link_level);
+        }
+        panel_line_t line;
+        if(xQueueReceive(requests,&line,0)==pdTRUE){receive(&line);now=milliseconds();}
+        physical(&key,now);
+        now=milliseconds();
+        if(diagnostic&&(confirmed()||s_scan_active||now-test_start>=TEST_MS))diagnostic=false;
+        if(!diagnostic)muted=false;
+        // A transient false positive at the end of a scan must not strand
+        // an unattended receiver on a silent channel.
+        if(scanning&&!s_scan_active)verify=now;
+        scanning=s_scan_active;
+        if(!scanning&&verify){
+            if(confirmed()){selected=rf_channel_index();verify=0;}
+            else if(now-verify>1800&&tune(selected))verify=0;
+        }
+        if(!automatic||key.key.raw||key.key.down||key.pending||menu.page||challenge||!lcd_storage_idle()||paused||s_scan_active||
+            confirmed()||diagnostic||now-last_input<1000){
             idle=now;
             if(s_scan_active)first=false;
         }else if(now-idle>=(first?FIRST_SEARCH_MS:RETRY_MS)){
@@ -126,6 +483,7 @@ static void status_task(void *ctx)
                 cur.faults-prev.faults,cur.color-prev.color,cur.repaired-prev.repaired,cur.deferred-prev.deferred};
             last=now;
             prev=cur;
+            state();
             usb_video_print();
         }
         vTaskDelay(pdMS_TO_TICKS(10));
@@ -137,21 +495,26 @@ void lcd_receiver_ready(void)
     usb_port_allow_reset(false);
     stream_init(tile[0],tile[1]);
     ready=true;
-    ESP_ERROR_CHECK(xTaskCreate(paint_task,"lcd_spi",4096,NULL,3,NULL)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
-    ESP_ERROR_CHECK(xTaskCreate(status_task,"lcd_state",4096,NULL,2,NULL)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
+    ESP_ERROR_CHECK(xTaskCreate(paint_task,"lcd_spi",5120,NULL,3,NULL)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
+    ESP_ERROR_CHECK(xTaskCreate(status_task,"lcd_state",5120,NULL,2,NULL)==pdPASS?ESP_OK:ESP_ERR_NO_MEM);
 }
 
 void usb_video_print(void)
 {
     unsigned fps=window_ms?rate.frames*10000/window_ms:0;
+    const media_info_t *m=&sd_status.media;
+    if(!sd_status.mounted)
+        printf("LCD_SD first=%s count=%u partition=%s type=%u start=%u sectors=%u blank=%u checked=%u code=%x\n",
+            volume_name(m->first),m->partitions,volume_name(m->partition),m->type,
+            (unsigned)m->start,(unsigned)m->span,m->empty,m->checked,(unsigned)sd_status.result);
     printf("LCD_RX ready=%u chan=%s freq=%u scan=%d sig=%d sync=%d on=%u wide=%u test=%u gray=%u "
            "ms=%u fps=%u.%u ok=%u target=%u rows=%u lost=%u stale=%u full=%u over=%u spi=%u color=%u fill=%u defer=%u "
-           "sd=%u read=%u t_us=%u heap=%u min=%u\n",
+           "sd=%u read=%u fs=%u mount=%u t_us=%u heap=%u min=%u\n",
         ready,rf_channel()->name,rf_channel()->freq_mhz,s_scan_active,s_signal_strength,confirmed(),
         stream_live(),wide,diagnostic,gray,(unsigned)window_ms,fps/10,fps%10,
         (unsigned)rate.frames,(unsigned)rate.attempts,(unsigned)rate.rows,(unsigned)rate.missed,
         (unsigned)rate.stale,(unsigned)rate.full,(unsigned)rate.overruns,(unsigned)rate.faults,
-        (unsigned)rate.color,(unsigned)rate.repaired,(unsigned)rate.deferred,(unsigned)sd_status.mib,sd_status.repeated,(unsigned)duration,
+        (unsigned)rate.color,(unsigned)rate.repaired,(unsigned)rate.deferred,(unsigned)sd_status.mib,sd_status.repeated,sd_status.format,sd_status.mount_result,(unsigned)duration,
         (unsigned)esp_get_free_heap_size(),(unsigned)esp_get_minimum_free_heap_size());
 }
 void usb_video_start(void){}
@@ -162,7 +525,7 @@ void usb_video_next_size(void){wide=!wide;last_input=milliseconds();}
 void usb_video_auto_size(void){wide=false;last_input=milliseconds();}
 void usb_video_toggle_test(void)
 {
-    if(!ready||s_scan_active){printf("LCD_TEST busy\n");return;}
+    if(!ready||s_scan_active||confirmed()||!lcd_storage_idle()){printf("LCD_TEST busy\n");return;}
     paused=false;
     last_input=test_start=milliseconds();
     diagnostic=!diagnostic;

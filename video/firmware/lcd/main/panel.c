@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Waveshare ESP32-C5-LCD-1.47. SD is probed once, then its chip select stays inactive.
+// Waveshare ESP32-C5-LCD-1.47. SPI2 is shared by the LCD and SD slot.
 #include "panel.h"
 #include "card_check.h"
 #include "driver/gpio.h"
@@ -13,7 +13,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
-enum { SD_CS=4, DATA=6, CLOCK=7, LIGHT=10, CS=23, DC=24, RESET=26 };
+enum { SD_CS=4, DATA=6, CLOCK=7, LIGHT=10, CS=LCD_SELECT, DC=24, RESET=26 };
 static esp_lcd_panel_handle_t panel;
 static SemaphoreHandle_t sent;
 static unsigned pending;
@@ -69,10 +69,13 @@ esp_err_t lcd_start(void)
     spi_bus_config_t bus={.sclk_io_num=CLOCK,.mosi_io_num=DATA,.miso_io_num=5,
         .quadwp_io_num=-1,.quadhd_io_num=-1,.max_transfer_sz=LCD_WIDTH*LCD_ROWS*2,.dma_burst_size=4};
     ESP_RETURN_ON_ERROR(spi_bus_initialize(SPI2_HOST,&bus,SPI_DMA_CH_AUTO),tag,"bus");
-    // Enter SPI mode with the card before the first display command on this bus.
+    gpio_pullup_en(5);
+    gpio_pullup_en(DATA);
+    gpio_pullup_en(CLOCK);
+    vTaskDelay(pdMS_TO_TICKS(2000));
     sd_check();
     const esp_lcd_panel_io_spi_config_t link={.cs_gpio_num=CS,.dc_gpio_num=DC,.spi_mode=0,
-        .pclk_hz=LCD_CLOCK,.lcd_cmd_bits=8,.lcd_param_bits=8,.trans_queue_depth=3,
+        .pclk_hz=LCD_CLOCK,.cs_ena_pretrans=1,.cs_ena_posttrans=1,.lcd_cmd_bits=8,.lcd_param_bits=8,.trans_queue_depth=3,
         .on_color_trans_done=sent_isr,.user_ctx=sent};
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_spi(SPI2_HOST,&link,&io),tag,"spi");
     const esp_lcd_panel_dev_config_t glass={.reset_gpio_num=RESET,
@@ -82,12 +85,14 @@ esp_err_t lcd_start(void)
     ESP_RETURN_ON_ERROR(esp_lcd_panel_init(panel),tag,"init");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_invert_color(panel,true),tag,"invert");
     ESP_RETURN_ON_ERROR(lcd_orient(false),tag,"rotation");
-    return esp_lcd_panel_disp_on_off(panel,true);
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(panel,true),tag,"display");
+    // Ready for the first frame.
+    return ESP_OK;
 }
 
 esp_err_t lcd_push(int x,int y,int w,int h,const uint16_t *pixels)
 {
-    if (!pixels||x<0||y<0||w<1||w>LCD_WIDTH||h<1||h>LCD_ROWS||
+    if (!pixels||x<0||y<0||w<1||w>LCD_WIDTH||h<1||h>LCD_HEIGHT||w*h>LCD_WIDTH*LCD_ROWS||
         x>LCD_WIDTH-w||y>LCD_HEIGHT-h) return ESP_ERR_INVALID_ARG;
     esp_err_t e=lcd_finish();
     if(e!=ESP_OK) return e;

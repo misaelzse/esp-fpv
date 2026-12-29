@@ -32,7 +32,7 @@ static void paint_card(void)
         uint16_t *stripe=tiles[n&1];
         for(int i=0;i<count;i++){
             uint16_t *row=&stripe[i*LCD_WIDTH];
-            if(pattern==2)search_row(row,y+i,&(lcd_info_t){.channel="B1",.mhz=5733,.scan=true,.wide=wide,.sd=sd_status.repeated,.progress=35});
+            if(pattern==2)search_row(row,y+i,&(lcd_info_t){.channel="B1",.mhz=5733,.scan=true,.wide=wide,.sd=sd_status.repeated,.seen={255,255}});
             else {
                 pattern_row(row,y+i,pattern,wide);
                 if(y+i>=136 && y+i<158){
