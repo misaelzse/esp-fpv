@@ -117,19 +117,7 @@ body[data-console] #flightDeck[data-console] {
 #benchFooter small {font-size:11px;color:var(--dim)}
 #benchFooter b {font:500 12px var(--meter)}
 #benchFooter small:last-of-type {margin-left:auto}
-#benchSensors {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1.18fr 1fr;min-height:0}
-#benchSensors section {
-  display:grid;grid-template-columns:minmax(0,1fr);position:relative;align-content:center;
-  padding:4px clamp(10px,1.2vw,22px);gap:2px;min-height:0
-}
-#benchSensors section:not(:nth-child(3n+1)) {border-left:1px solid var(--line)}
-#benchSensors section:nth-child(n+4) {border-top:1px solid var(--line)}
-#benchSensors h3,.benchAxes>div>span {line-height:1.25;font-size:11px;font-weight:560;text-transform:uppercase;letter-spacing:.08em;color:#aab4c0}
-#benchSensors :is(b,#benchVideoLevel) {font:600 clamp(22px,2vw,29px)/1.06 var(--meter);letter-spacing:-.04em;color:#f6f8fa}
-#benchSensors :is(b,#benchVideoLevel) em {font:500 13px var(--meter);letter-spacing:0;color:#c6ced7}
-#benchSensors small {font:12px/1.2 var(--meter);white-space:nowrap;color:#bec6ce;text-overflow:ellipsis;overflow:hidden}
-#benchSensors section[data-stale] :is(b,em) {color:#8b949e}
-#benchSensors canvas {width:100%;height:clamp(17px,2.5dvh,23px)}
+.benchAxes>div>span {line-height:1.25;font-size:11px;font-weight:560;text-transform:uppercase;letter-spacing:.08em;color:#aab4c0}
 #flightDeck[data-console] #benchLog {
   border:0;border-left:1px solid var(--line);background:transparent;height:100%;min-height:0;padding:0 14px;color:#e2e7ec
 }
@@ -309,7 +297,6 @@ body[data-console] #flightDeck[data-console] {
 
 @media(max-width:1199px) {
   #benchTime,#benchLinks small,.benchBrand svg,#flightDeck[data-console] #flightNeutral kbd {display:none}
-  #benchSensors small {font-size:11px}
   #benchHeader {gap:8px;padding-inline:10px}
   #flightDeck[data-console] #benchHeader #flightTabs button {padding-inline:8px}
   #flightDeck[data-console] #flightMethods button {padding:0 5px;font-size:11px}
@@ -320,8 +307,7 @@ body[data-console] #flightDeck[data-console] {
 
 #benchEvent {font:11px var(--meter);text-transform:uppercase;white-space:pre;letter-spacing:.02em}
 #benchLinks small:empty {display:none}
-#benchHeader #benchPilot,#benchHeader #benchArm,#benchHeader #benchDrone {border-radius:0}
-#benchHeader #benchLinks #benchArm {min-width:46px}
+#benchHeader #benchPilot,#benchHeader #benchDrone {border-radius:0}
 #benchHeader #benchLinks #benchDrone {min-width:69px}
 #benchGuard {white-space:nowrap}
 @media(max-width:1270px) {
@@ -349,11 +335,7 @@ body[data-console] #flightDeck[data-console] {
   #benchLog span,#flightDeck[data-console] #flightStop::after {display:none}
   #benchHeader #benchLinks>* {padding:0 5px;font-size:10px}
   #benchHeader #benchCapture {gap:0}
-  #benchHeader #benchLinks #benchDrone,#benchHeader #benchLinks #benchArm {min-width:0}
-  #benchSensors section {padding-inline:8px}
-  #benchSensors small {font-size:10px}
-  #benchSensors b {font-size:20px}
-  #benchSensors h3 {font-size:10px;letter-spacing:.04em}
+  #benchHeader #benchLinks #benchDrone {min-width:0}
   #benchDock {grid-template-columns:512px minmax(0,1fr)}
   body[data-console] #flightDeck[data-console] {--size:91px}
 }
@@ -366,11 +348,6 @@ body[data-console] #flightDeck[data-console] {
   #benchGuard {white-space:normal}
   #benchAux {display:none}
   #benchFooter,#benchOffline {gap:6px;padding-left:8px}
-  #benchFooter b {font-size:10px}
-  #benchSensors section {padding-inline:5px}
-  #benchSensors b {font-size:18px}
-  #benchSensors b em {font-size:10px}
-  #benchSensors small {white-space:normal;font:10px/1.1 system-ui,sans-serif}
   #benchDock {grid-template-columns:486px minmax(0,1fr)}
   body[data-console] #flightDeck[data-console] {--size:84px}
   #flightDeck[data-console] #flightHorizon::before {display:none}
@@ -389,7 +366,6 @@ body[data-console] #flightDeck[data-console] {
   #benchHeader #benchCapture #benchTune span {font-size:11px;max-width:52px;white-space:normal}
   #flightDeck[data-console] #benchHeader #flightStop {padding:0 7px}
   #benchHeader #benchLinks #benchVideoLink {padding-inline:4px;min-height:41px}
-  #benchHeader #benchLinks #benchArm {height:41px}
   #benchHeader #benchLinks {flex:none}
   #flightDeck[data-console] #flightCenter {gap:4px}
   #flightDeck[data-console] #flightMethods button {padding:0 3px}
@@ -409,13 +385,8 @@ body[data-console] #flightDeck[data-console] {
   body[data-console] #flightDeck[data-console] {--size:clamp(66px,calc(18dvh - 35px),128px);--rail:31px}
   #benchDock {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(120px,21dvh,180px)}
   #benchSummary {grid-area:2/1;border-left:0;border-top:1px solid var(--line)}
-  #benchSensors {grid-template-rows:1fr 1fr}
-  #benchSensors section {gap:1px;padding:2px 7px}
-  #benchSensors small {font:10px/1.1 system-ui;white-space:nowrap}
-  #benchSensors canvas {position:absolute;height:15px;width:44%;right:5px;top:4px}
   #benchFooter {font-size:10px}
   #benchFooter small,#benchEvent {font-size:10px}
-  #benchFooter b {font-size:11px}
   #benchOffline {display:none}
   #flightDeck[data-console] #flightDrive {
     grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px;
@@ -442,22 +413,13 @@ body[data-console] #flightDeck[data-console] {
   #benchHeader #benchCapture #benchTune {display:none}
   #flightDeck[data-console] #flightButtons #flightNeutral {max-width:115px}
   #flightDeck[data-console] #flightButtons #flightConfirm {font-size:10px;max-width:72px}
-  #benchSensors canvas {display:none}
-  #benchSensors b {font-size:16px}
-  #benchSensors h3 {font-size:9px}
 }
 @media(min-width:538px) and (max-width:764px) and (orientation:landscape) {
   body[data-console] {--dock:calc(208px + var(--safe-bottom));--button-h:29px}
   body[data-console] #flightDeck[data-console] {--size:clamp(68px,12.5vw,90px);--rail:48px}
   #benchDock {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--rail)}
   #benchSummary {grid-area:2/1;grid-template-columns:1fr auto;grid-template-rows:1fr;border:0;border-top:1px solid var(--line)}
-  #benchSensors {grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr}
-  #benchSensors section {padding:1px 4px}
-  #benchSensors section:nth-child(4) {border-left:1px solid var(--line)}
-  #benchSensors section:nth-child(n+4) {border-top:none}
-  #benchSensors h3 {font-size:9px}
-  #benchSensors b {font-size:15px}
-  #benchOffline,#benchSensors canvas,#benchSensors small,#benchFooter>:not(button) {display:none}
+  #benchOffline,#benchFooter>:not(button) {display:none}
   #benchFooter {padding:0;border:0}
   #flightDeck[data-console] #armLever {min-height:44px}
   #flightDeck[data-console] #flightCenter {gap:3px}
@@ -474,10 +436,6 @@ body[data-console] #flightDeck[data-console] {
 @media(max-height:680px) and (orientation:portrait) {
   body[data-console] {--dock:calc(clamp(440px,71dvh,467px) + var(--safe-bottom))}
   #flightDeck[data-console] #flightCenter #flightPanel {gap:3px}
-  #benchSensors section {padding-inline:5px;gap:0}
-  #benchSensors h3 {font-size:9px}
-  #benchSensors small {font-size:9.5px}
-  #benchSensors canvas {display:none}
 }
 @media(max-width:917px) {
   #benchHeader #benchLinks #benchVideoLink span {font-size:0}
@@ -487,8 +445,6 @@ body[data-console] #flightDeck[data-console] {
 #flightDeck[data-console] #flightButtons #flightNeutral {flex:1 1 0;max-width:max-content}
 #flightDeck[data-console] #flightButtons #flightNeutral span {min-width:0}
 #flightDeck[data-console] #flightButtons #flightConfirm[data-value=confirmed]::before {color:var(--dim)}
-body[data-console]:not([data-side]) #benchSensors section:nth-child(n+4) canvas,
-body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
 @media(min-width:918px) and (max-width:1399px) {
   #flightDeck[data-console] #flightNeutral kbd {display:none}
   #flightDeck[data-console] #flightButtons :is(#flightHorizon,#flightNeutral) {padding-inline:8px}
@@ -506,16 +462,6 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
     position:absolute;right:0;top:var(--head);bottom:var(--dock);
     width:var(--sidecar);grid-area:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 35px
   }
-  body[data-side]:not([data-history]) #benchSensors {grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(6,minmax(0,1fr))}
-  body[data-side]:not([data-history]) #benchSensors section {
-    grid-template-columns:42% minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);
-    padding:clamp(6px,1dvh,12px) 16px;gap:2px 10px;align-items:center;
-    border:0;border-bottom:1px solid var(--line)
-  }
-  body[data-side]:not([data-history]) #benchSensors h3 {font-size:11px;grid-column:1/-1}
-  body[data-side]:not([data-history]) #benchSensors :is(b,#benchVideoLevel) {white-space:nowrap;font-size:clamp(23px,3.2dvh,32px)}
-  body[data-side]:not([data-history]) #benchSensors small {font-size:12px;text-align:right}
-  body[data-side]:not([data-history]) #benchSensors canvas {grid-column:1/-1;width:100%;height:100%;max-height:40px;min-height:0}
   body[data-side]:not([data-history]) #benchFooter {gap:8px;padding-left:14px;border-top:0}
   body[data-side]:not([data-history]) #benchFooter small:first-child {display:none}
   body[data-side]:not([data-history]) #benchFooter #benchLog {padding-inline:10px}
@@ -614,53 +560,13 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
 @media(max-width:1160px) {#flightDeck[data-console] .benchAxes>div>span {font-size:9px;letter-spacing:0}}
 @media(max-width:917px) {#flightDeck[data-console] .benchAxes {width:calc(100% + 18px);min-width:100px;gap:3px}}
 
-#benchFourth .c5Only,#benchHeader #benchLinks #benchFlight,#benchExtra {display:none}
-.instrument .second {stroke:#b1bdca;stroke-width:1.5}
-.instrument[data-low] {color:var(--hot)}
-.instrument[data-missing] .pointer {visibility:hidden}
 #benchDials .instrument:not([data-valid]) output {color:var(--dim)}
-#benchHeader #benchLinks #benchFlight small {max-width:144px;text-overflow:ellipsis;overflow:hidden}
-#benchHeader #benchLinks #benchFlight {color:#e1e6eb}
-#benchHeader #benchLinks #benchFlight span {min-width:28px;text-align:center}
 @media(min-width:1100px) and (min-height:640px) {
-  body[data-side]:not([data-history]) #flightDeck[data-c5]:not([data-monitor]) #benchFourth>:not(.c5Only,canvas) {display:none}
-  body[data-side]:not([data-history]) #flightDeck[data-c5] #benchFourth>.c5Only {display:block}
-  body[data-side]:not([data-history]) #flightDeck[data-c5]:not([data-monitor]) #benchLinks #benchFlight {display:flex}
-  body[data-side]:not([data-history]) #benchExtra:not(:empty) {
-    display:inline-block;font:10px var(--meter);color:#c4cdd6;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis
-  }
   body[data-side]:not([data-history]) #benchFooter {gap:6px;padding-left:9px}
   body[data-side]:not([data-history]) #benchEvent {flex:0 0 205px}
-  body[data-side]:not([data-history]) #benchFooter #benchWindow {min-width:24px;text-align:right}
-  body[data-side]:not([data-history]) #benchFooter #benchAttitude {width:111px;white-space:nowrap}
-  body[data-side]:not([data-history]) #benchFooter #benchAttitude {font-size:10px;flex:none}
   body[data-side]:not([data-history]) #benchLinks {gap:3px}
   body[data-side]:not([data-history]) #benchHeader {gap:clamp(7px,.85vw,16px)}
   body[data-side]:not([data-history]) #benchHeader #benchLinks>* {padding-inline:6px}
-}
-@media(max-width:1539px) {
-  #benchHeader #benchLinks #benchFlight small {display:none}
-}
-@container (max-width:904px) {
-  #dialThrottle {display:none}
-}
-@container (max-width:844px) {
-  #dialRate {display:none}
-}
-@container (max-width:738px) {
-  #dialSignal {display:none}
-}
-@container (max-width:607px) {
-  #dialCurrent {display:none}
-}
-@container (max-width:500px) {
-  #dialBattery {display:none}
-}
-@container (max-width:400px) {
-  #dialVideo {display:none}
-}
-@container (max-width:296px) {
-  #dialQuality {display:none}
 }
 
 /* The device slots retain their footprint throughout discovery, video and flight. */
@@ -676,8 +582,6 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
 #benchVideoLink {width:127px}
 #benchPilot {width:177px}
 #benchDrone {width:91px}
-#benchArm {width:46px}
-#benchFlight {width:58px}
 #benchHeader #benchPortMenu {
   position:fixed;top:var(--head);z-index:2;padding:4px;flex-direction:column;width:212px;
   align-items:stretch;background:#15181c;border:1px solid #525c67;box-shadow:0 9px 32px #0009
@@ -736,12 +640,6 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
 #benchBlank #benchAdvice {font:400 13px/1.5 system-ui,sans-serif;max-width:468px;margin:0;color:#a9b5c2;padding:5px 9px}
 #benchBlank[data-image] #benchAdvice {background:#0a0d11ed;color:#e7ecf3;border-radius:3px}
 #benchBlank #cameraInput {max-width:100%;margin:0}
-@media(min-width:1700px) {
-  #benchFlight {width:198px}
-}
-@media(min-width:1540px) and (max-width:1699px) {
-  #benchFlight {width:133px}
-}
 @media(max-width:1519px) {
   #benchHeader #benchCapture {--tuner:74px;--scan:33px;--record:33px}
   #benchHeader #benchCapture :is(#benchRecord,#benchScan) span {display:none}
@@ -771,7 +669,6 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
 @media(max-width:700px) {
   #benchHeader #benchEnd {flex-basis:96px}
   #benchHeader #benchLinks :is(#benchPilot,#benchVideoLink) {width:44px;padding-inline:0}
-  #benchHeader #benchLinks #benchArm {width:35px}
   #benchHeader #benchCapture #benchSettings {display:none}
   #benchHeader #benchCapture {--snap:36px;--record:36px}
   #benchHeader #benchCapture :is(#benchRecord,#benchSnap) {min-width:36px;width:36px}
@@ -782,7 +679,6 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
   #benchHeader #benchEnd {flex-basis:82px}
   #benchHeader #benchEnd #flightStop {font-size:11px;gap:2px;padding-inline:2px}
   #benchHeader #benchEnd #flightStop::before {display:none}
-  #benchHeader #benchLinks #benchArm {display:none}
   #benchBlank {gap:10px}
   #benchSources {grid-template-columns:1fr;width:min(272px,95%);gap:8px}
   #benchBlank {--choice-height:74px}
@@ -955,3 +851,128 @@ body #flightDeck[data-console] #flightButtons #flightModes button:is(#flightAngl
 @media(max-width:720px) {
   #benchHeader #benchCapture #benchSizes button {min-height:44px}
 }
+
+/* Flight and radio data. The narrow view reveals details within the same
+   box so an expanded reading never moves the sticks or hides Stop. */
+#benchSensors {
+  min-height:0;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:100%;container:readings / size;scrollbar-width:thin;
+  scrollbar-color:#505963 transparent;overflow:auto;overscroll-behavior:contain
+}
+#benchSensors article {
+  min-width:0;display:flex;justify-content:center;flex-direction:column;gap:5px;
+  padding:8px clamp(8px,3cqw,16px);font-size:12px;line-height:1.2
+}
+#dataStats {border-left:1px solid var(--line)}
+#benchSensors :is(h3,.statRow,.statDetail) {
+  display:flex;gap:6px;justify-content:space-between;align-items:center;min-width:0;
+  white-space:nowrap;font-variant-numeric:tabular-nums;margin:0
+}
+#benchSensors h3 {
+  text-transform:uppercase;color:#abb4c0;font:650 11px/1.35 system-ui,sans-serif;
+  letter-spacing:.11em;margin:0 0 .3em
+}
+#benchSensors :is(h3 time,h3 small) {text-transform:none;letter-spacing:0;font:11px var(--meter)}
+#benchSensors :is(.statRow,.statDetail)>span {color:#c7ced7}
+#benchSensors :is(b,strong) {font:600 15px/1.16 var(--meter);color:#f5f7fa;letter-spacing:-.02em}
+#benchSensors small {font:12px/1.28 var(--meter);color:#cbd3df;min-width:0}
+#benchSensors #benchArm {min-width:0;text-align:right}
+#benchSensors #benchStatus {
+  display:block;overflow:hidden;text-overflow:ellipsis;font:500 12px/1.3 system-ui,sans-serif;color:#dce2e9
+}
+#benchSensors #benchArm[data-state=armed] #benchStatus {color:#ff8c8a;font-weight:700}
+#benchSensors #benchArm[data-state=search] #benchStatus {color:var(--hot)}
+#benchSensors #benchCell {font-size:11px;color:var(--dim)}
+#benchCell:empty,#benchSensors [hidden],#benchSensors .statDetail {display:none}
+#benchSensors #benchVoltage {margin-left:auto}
+#benchBatteryBar {height:4px;flex:1;min-width:28px;background:#333c46;border-radius:2px;overflow:hidden}
+#benchBatteryBar i {display:block;height:100%;background:#d5dce6;border-radius:2px}
+#benchPower b {margin-left:auto}
+#benchSensors #benchPower,#benchSensors #benchAngles {flex-wrap:wrap;gap:4px 8px}
+#benchAngles small,#benchPower small,#benchC5Temp {margin-left:auto}
+#benchSensors .bars {display:inline-flex;align-items:flex-end;gap:3px;height:16px;margin-left:auto;color:#e3e8ed}
+#benchSensors .bars i {width:4px;height:100%;background:#3d444d;border-radius:1px}
+#benchSensors .bars i:nth-child(1) {height:25%}
+#benchSensors .bars i:nth-child(2) {height:43%}
+#benchSensors .bars i:nth-child(3) {height:62%}
+#benchSensors .bars i:nth-child(4) {height:81%}
+#benchSensors .bars :is(i[data-lit]) {background:currentColor}
+#benchSensors .bars[data-level="2"] {color:var(--hot)}
+#benchSensors .bars[data-level="1"],#benchSensors .bars[data-level="0"] {color:#ff7479}
+#benchSensors .bars[data-level="0"]+b,#benchSensors .bars[data-level="0"]+strong {color:#ff7479}
+#benchSensors .bars+* {min-width:8.2ch;text-align:right}
+#benchFooter {justify-content:flex-end;gap:8px}
+#flightDeck[data-console] #benchDetails {
+  color:#d2dbe4;min-height:0;height:100%;font-size:12px;border:none;
+  background:transparent;padding:0 8px;margin-right:auto;min-width:62px
+}
+#flightDeck[data-console] #benchDetails[aria-expanded=true] {color:var(--hot)}
+#benchWindow {white-space:nowrap;overflow:hidden}
+#flightDeck[data-more-stats] #benchSensors {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));grid-template-rows:auto;align-content:start
+}
+:is(body[data-side]:not([data-history]) #flightDeck,#flightDeck[data-more-stats]) #benchSensors .statDetail:not([hidden]) {display:flex}
+:is(body[data-side]:not([data-history]) #flightDeck,#flightDeck[data-more-stats]) #benchSensors article {
+  padding:clamp(9px,2.2cqh,23px) clamp(13px,4.8cqw,20px);gap:clamp(5px,1cqh,12px);
+  justify-content:flex-start;font-size:13px
+}
+:is(body[data-side]:not([data-history]) #flightDeck,#flightDeck[data-more-stats]) #benchSensors .statRow {min-height:23px}
+:is(body[data-side]:not([data-history]) #flightDeck,#flightDeck[data-more-stats]) #benchSensors .statRow :is(b,strong) {font-size:18px}
+:is(body[data-side]:not([data-history]) #flightDeck,#flightDeck[data-more-stats]) #benchSensors h3 {color:#d1d8e0;margin-bottom:2px}
+:is(body[data-side]:not([data-history]) #flightDeck,#flightDeck[data-more-stats]) #benchSensors #benchStatus {white-space:normal}
+#benchSensors #benchBattery:has(#benchCharge:empty):has(#benchBatteryBar[hidden]) {display:none}
+#benchSensors .statDetail:has(+.statRow) {padding-bottom:7px;border-bottom:1px solid var(--line)}
+body[data-side]:not([data-history]) #benchSensors {grid-template-columns:1fr;grid-template-rows:max-content max-content}
+body[data-side]:not([data-history]) #benchSensors article {
+  min-height:max(50cqh,211px);padding-block:clamp(10px,2cqh,28px);
+  justify-content:space-between;gap:clamp(4px,.72cqh,11px)
+}
+body[data-side]:not([data-history]) #dataStats {border:0;border-top:1px solid var(--line)}
+body[data-side]:not([data-history]) #flightDeck[data-console] #benchDetails {display:none}
+body[data-side]:not([data-history]) #benchFooter #benchLog span {display:inline}
+body[data-side]:not([data-history]) #benchFooter #benchWindow {margin-left:0;margin-right:auto}
+body[data-side]:not([data-history]) #flightDeck[data-console] #benchDials {justify-content:center;gap:clamp(24px,4vw,65px)}
+@container readings (min-height:460px) {
+  body[data-side]:not([data-history]) #benchSensors .flightBattery #benchVoltage {font-size:24px}
+  #benchSensors small {font-size:13px}
+  #benchSensors .flightMode {padding-bottom:7px;border-bottom:1px solid var(--line)}
+  #benchSensors #benchAngles {padding-top:2px}
+  #benchSensors .bars {height:19px}
+}
+@container readings (max-width:460px) and (max-height:220px) {
+  #flightDeck:not([data-more-stats]) #benchSensors .statRow {gap:3px;font-size:11px}
+  #flightDeck:not([data-more-stats]) #benchSensors article {padding-inline:7px}
+  #flightDeck:not([data-more-stats]) #benchSensors .statRow :is(b,strong) {font-size:13px}
+  #flightDeck:not([data-more-stats]) #benchSensors #benchAck,
+  #flightDeck:not([data-more-stats]) #benchSensors #benchCell {display:none}
+  #flightDeck:not([data-more-stats]) #benchSensors .bars {gap:2px;height:14px}
+  #flightDeck:not([data-more-stats]) #benchSensors .bars i {width:3px}
+  #flightDeck:not([data-more-stats]) #benchSensors #benchStatus {font-size:11px}
+}
+@container readings (max-height:62px) {
+  #flightDeck:not([data-more-stats]) #benchSensors article {display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:9px;padding:1px 5px}
+  #flightDeck:not([data-more-stats]) #benchSensors :is(h3,.bars,#benchCell) {display:none}
+  #flightDeck:not([data-more-stats]) #benchSensors .statRow {flex-direction:column;align-items:flex-start;gap:2px;font-size:10px}
+  #flightDeck:not([data-more-stats]) #benchSensors .statRow :is(b,strong) {min-width:0;margin:0;text-align:left;font-size:12px}
+  #flightDeck:not([data-more-stats]) #benchSensors #benchArm {max-width:100%}
+}
+@media(max-width:1029px) {
+  #benchWindow {display:none}
+  #flightDeck[data-console] #benchLog {padding-inline:9px}
+}
+@media(min-width:538px) and (max-width:764px) and (orientation:landscape) {
+  #benchFooter {gap:2px}
+  #flightDeck[data-console] #benchDetails {font-size:11px;padding-inline:4px}
+  #flightDeck[data-more-stats] #benchSensors {position:fixed;inset:var(--head) 0 var(--dock);background:#14171b;z-index:4}
+}
+
+#flightDeck[data-console][data-phase=live]:not([data-recovery]):has(#armSlot:not([hidden])) #benchGuard {display:none}
+#flightDeck[data-console][data-phase=live]:not([data-recovery]) #benchEvent {display:none}
+#flightDeck[data-console][data-phase=live]:has(#armSlot:not([hidden])) #benchOffline {justify-content:center}
+#flightDeck[data-console] #benchOffline #benchGuard:empty {display:none}
+#flightDeck[data-console] #benchSummary:has(#benchDetails[aria-expanded=true]) #benchSensors {scroll-padding:10px}
+#benchSummary #benchFooter #benchLog span {display:inline}
+@media(max-width:960px) {#benchSummary #benchFooter #benchLog span {display:none}}
+body[data-side]:not([data-history]) #benchSensors #benchHeat {border-top:1px solid var(--line);padding-top:5px}
+body[data-side]:not([data-history]) #benchSensors #benchReports {color:var(--dim)}
+#benchSensors #benchAck {min-width:0;overflow:hidden;text-overflow:ellipsis}

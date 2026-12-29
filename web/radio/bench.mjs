@@ -194,7 +194,7 @@ export class Bench {
   view(now) {
     const mode = !this.reason && now - this.modeAt < 1600 ? this.mode : '';
     const link = !this.reason && now - this.linkAt < 1660;
-    const thermal = !this.reason && now-this.temperatureAt<6000;
+    const thermal = !this.reason && now-this.temperatureAt<20000;
     const power = !this.reason && now - this.batteryAt < 2400;
     const expected=modeNumber(this.demand);
     const sent=this.requested===expected;

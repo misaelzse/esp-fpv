@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {orientation,pointerAngle,replyRate} from '../radio/station.mjs';
+import {orientation,pointerAngle,replyRate,signalSteps} from '../radio/station.mjs';
 import {VideoLinkStats} from '../stream.mjs';
 import {Tuner} from '../tuner.mjs';
 
@@ -81,14 +81,19 @@ test('gain-derived guesses, wrong channels and the receiver test pattern do not 
   assert.equal(stats.read(s,103),null);
 });
 
-test('C5 temperature expires after six seconds and never supplies a video lock',()=>{
+test('C5 temperature expires after twelve seconds and never supplies a video lock',()=>{
   const stats=new VideoLinkStats(0),s=session();
   assert.equal(stats.read(s,0).temperature,null);
   stats.report('TEMP c=48',s.tuner,80);
   for(const line of ['TEMP c=126','TEMP c=-41','TEMP c=34.5','TEMP c=0 extra','TEMP c=NaN','BT 44 22'])
     stats.report(line,s.tuner,3000);
-  assert.equal(stats.read(s,6079).temperature,48);
-  assert.equal(stats.read(s,6080).temperature,null);
-  assert.equal(stats.read(s,6080).signal,null);
-  assert.equal(stats.read(s,6080).device,null);
+  assert.equal(stats.read(s,12079).temperature,48);
+  assert.equal(stats.read(s,12080).temperature,null);
+  assert.equal(stats.read(s,12080).signal,null);
+  assert.equal(stats.read(s,12080).device,null);
+});
+
+test('bars keep unknown signal distinct from zero and use five equal ranges',()=>{
+  assert.deepEqual([null,undefined,NaN,0,1,20,21,40,60,80,81,100].map(signalSteps),
+    [null,null,null,0,1,1,2,2,3,4,5,5]);
 });

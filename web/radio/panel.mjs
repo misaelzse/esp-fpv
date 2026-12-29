@@ -388,7 +388,8 @@ export function setupFlight(videoMeasurements) {
       armGuard(v,lang));
     const bench=tx.active ? tx.bench : null;
     if (canArm()) paintArm(v,tx.session?.older,lang);
-    desk.paint({rx:isRx(),now:painted,bench,local,v:bench?v:null,throttle:historyView.throttle(painted)});
+    desk.paint({rx:isRx(),now:painted,bench,local,v:bench?v:null,throttle:historyView.throttle(painted),
+      commandMs:bench && painted-tx.session?.ackAt<300 ? tx.session.commandMs : null});
     if (isRx()) return;
     const rest=armTexts[lang].rest, label=v?.arm==='armed'?rest.armed:rest.key;
     put($('flightNeutral').firstElementChild,rest.key);
@@ -465,8 +466,7 @@ export function setupFlight(videoMeasurements) {
     enableModes(local || phase==='live' && tx.active);
     const label=local ? tr('Simulación','Simulation') : state==='confirmed' ? tr('Confirmado','Confirmed') :
       state==='requested' ? tr('Pedido…','Requested…') : state==='unconfirmed' ? tr('Sin confirmar','Not confirmed') : '—';
-    const report=tr('Dron ','Drone ')+(v?.mode || '—');
-    put($('flightConfirm'),consoleOn && v ? report+' · '+label : label);
+    put($('flightConfirm'),label);
     if (phase==='search') put($('flightHelp'),tr('Buscando · Desarmado · ','Searching · Disarmed · ')+v.searchSeconds+' s');
     if (phase==='live' || local) {
       const pad=deck.dataset.input==='pad';

@@ -541,7 +541,7 @@ export class VideoLinkStats {
     const device=now-this.rateAt<2400?this.device:null;
     return {session:this,epoch,frequency:tuner.current?.mhz,channel:tuner.current?.id,
       signal:!rx.profiles?.test && signal?.estimated===false?signal.value:null,
-      temperature:now-this.temperatureAt<6000?this.temperature:null,
+      temperature:now-this.temperatureAt<12000?this.temperature:null,
       width:current?pic.width:null,height:current?pic.height:null,
       fps:current?rates.complete:null,kBps:now-this.at<1800?this.kBps:null,
       offset:now-this.offsetAt<4500?this.offset:null,device};

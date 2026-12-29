@@ -63,7 +63,7 @@ async function run(browser,base,reply,language) {
       assert.match(await page.textContent('#benchAux'),/AUX2  2000/);
       await page.evaluate(()=>fixture.drive.airName='ACRO');
       await mode('ACRO*');
-      assert.match(await page.textContent('#flightConfirm'),/ACRO\*/);
+      await page.waitForFunction(()=>document.getElementById('benchMode').textContent==='ACRO');
       assert.equal(await page.getAttribute('#flightAir','aria-pressed'),'true');
       for (const [width,height] of [[1440,790],[1100,640],[1024,740],[820,390],[568,320],[390,844],[320,568]]) {
         await page.setViewportSize({width,height});
