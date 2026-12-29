@@ -35,11 +35,12 @@ const correction = Int16Array.from({length:8161}, (_,i) => {
 
 // A bright line moving vertically can also look like a scanline error.
 // Compare a few columns with nearby rows from the previous observation.
-function movedRow(live,seen,y,w) {
+function movedRow(live,seen,y,w,scaleY=1) {
   const {last,prior,visits}=live, radius=Math.ceil(visits.length/20);
   for(let k=Math.max(0,y-radius); k<=Math.min(visits.length-1,y+radius); k++) {
-    if (k===y || visits[k]<1+Number(!!seen[k])) continue;
-    const previous=seen[k] ? prior : last;
+    const s=seen[scaleY===2 ? k>>1 : k];
+    if (k===y || visits[k]<1+Number(!!s)) continue;
+    const previous=s ? prior : last;
     let matches=0;
     for(let x=0; x<w; x+=4) {
       if (Math.abs(last[y*w+x]-previous[k*w+x])<=34) matches++;
@@ -87,7 +88,9 @@ export class PictureLook {
   }
 
   reset() {
-    this.source = this.levels = this.low = this.seq = this.mode = this.live = this.deinterlace = null;
+    this.source = this.levels = this.low = this.seq = this.mode = this.live = this.deinterlace = this.rawWoven = this.rowBuf = this.blended = this.blendedLuma = null;
+    this.interlaced = false;
+    this.dirtyAll = false;
     this.first = Infinity;
     this.last = -1;
     this.samples = 0;
@@ -95,244 +98,424 @@ export class PictureLook {
 
   get active() { return this.palette !== 'gray' || this.auto || this.steady; }
 
+  outputHeight(pic) {
+    const wire = pic?.height || (pic?.rgba && pic.width ? pic.rgba.length / (4*pic.width) : 0);
+    return pic?.interlaced ? wire * 2 : wire;
+  }
+
   prepare(pic) {
-    if (this.source !== pic.rgba) {
+    const wireH = pic.height || pic.rgba.length / (4*pic.width);
+    const wantInterlaced = !!pic.interlaced;
+    const upgraded = this.source === pic.rgba && !this.interlaced && wantInterlaced;
+    if (this.source !== pic.rgba || upgraded) {
+      const prevValid = upgraded ? this.valid : null;
+      const prevLevels = upgraded ? this.levels : null;
+      const prevTime = upgraded ? this.live?.time : null;
       this.reset();
       this.source = pic.rgba;
-      this.height = this.source.length / (4*pic.width);
-      this.valid = pic.seen ? pic.seen.slice() : new Uint8Array(this.height).fill(1);
+      this.interlaced = wantInterlaced;
+      this.height = wantInterlaced ? wireH * 2 : wireH;
+      this.valid = new Uint8Array(this.height);
       this.touched = new Uint8Array(this.height); // received since the last paint
       this.rebuild = new Uint8Array(this.height); // rows that this paint calculates again
       this.mended = new Uint8Array(this.height); // rows painted from their neighbors, until the next picture number
+      this.blended = new Uint8Array(this.height); // rows deinterlaced from the newest field on the last paint
+      this.blendedLuma = null;
+      this.rowBuf = new Uint16Array(pic.width);
+      if (wantInterlaced) {
+        this.deinterlace = new FieldDeinterlacer(pic.width, this.height, true);
+        this.rawWoven = this.deinterlace.curr;
+        if (this.steady) {
+          this.levels = new Uint16Array(pic.width * this.height);
+          if (pic.four && this.liveInput) {
+            this.live={last:new Uint8Array(pic.width * this.height),prior:new Uint8Array(pic.width * this.height),
+              time:new Float64Array(this.height).fill(-Infinity),period:new Float32Array(this.height),
+              jump:new Uint8Array(this.height),visits:new Uint8Array(this.height)};
+          }
+        }
+        // Preserve rows already received before the first lower-half bit arrived.
+        const w = pic.width, raw = pic.rgba;
+        let seeded = false;
+        for (let y=0; y<wireH; y++) {
+          const present = prevValid ? prevValid[y] : (pic.seen ? pic.seen[y] : 0);
+          if (!present) continue;
+          const lowerNow = !!pic.rowLower?.[y];
+          // During an upgrade, pic.rgba[y] may already hold the incoming lower half of row y.
+          if (upgraded && lowerNow && !prevLevels) continue;
+          const ry = upgraded ? (y << 1) : ((y << 1) | (lowerNow ? 1 : 0));
+          const wOff = y * w * 4, rStart = ry * w;
+          this.valid[ry] = 1;
+          seeded = true;
+          for (let x=0; x<w; x++) {
+            const v = upgraded && lowerNow ? (prevLevels[y * w + x] + 8) >> 4 : raw[wOff + x * 4];
+            this.rawWoven[rStart + x] = v;
+            if (this.levels) this.levels[rStart + x] = prevLevels ? prevLevels[y * w + x] : v << 4;
+            if (this.live) this.live.last[rStart + x] = this.live.prior[rStart + x] = v;
+          }
+          const t = upgraded && lowerNow ? (prevTime ? prevTime[y] : -Infinity) : (pic.arrival?.[y] ?? -Infinity);
+          if (this.live) { this.live.visits[ry] = 1; this.live.time[ry] = t; }
+          this.deinterlace.seed(ry, this.rawWoven, rStart, 1, t);
+        }
+        if (seeded) this.deinterlace.pass = 1;
+        this.first = 0;
+        this.last = this.height - 1;
+      } else {
+        this.valid = pic.seen ? pic.seen.slice() : new Uint8Array(this.height).fill(1);
+      }
     }
     if (this.steady && !this.levels) {
-      this.levels = new Uint16Array(this.source.length/4);
-      for (let i=0; i<this.levels.length; i++) this.levels[i] = this.source[i*4]<<4;
-      this.deinterlace = new FieldDeinterlacer(pic.width,this.height);
+      const len = pic.width * this.height;
+      this.levels = new Uint16Array(len);
+      if (this.interlaced) {
+        for (let i=0; i<len; i++) this.levels[i] = this.rawWoven[i] << 4;
+      } else {
+        for (let i=0; i<len; i++) this.levels[i] = this.source[i*4] << 4;
+        this.deinterlace = new FieldDeinterlacer(pic.width, this.height, false);
+      }
       if (pic.four && this.liveInput) {
-        this.live={last:new Uint8Array(this.levels.length),prior:new Uint8Array(this.levels.length),
+        this.live={last:new Uint8Array(len),prior:new Uint8Array(len),
           time:new Float64Array(this.height).fill(-Infinity),period:new Float32Array(this.height),
           jump:new Uint8Array(this.height),visits:new Uint8Array(this.height)};
       }
     }
-    if (!this.steady) this.levels = this.live = this.deinterlace = null;
+    if (!this.steady) {
+      this.levels = this.live = null;
+      if (!this.interlaced) this.deinterlace = null;
+    }
   }
 
   row(pic,y) {
     this.prepare(pic);
-    const fresh = !this.valid[y];
-    this.valid[y] = 1;
-    // Live chroma can use these rows even with every luma filter disabled.
-    this.first = Math.min(this.first,y);
-    this.last = Math.max(this.last,y);
-    this.touched[y] = 1;
+    const w = pic.width, raw = pic.rgba;
+    const ry = this.interlaced ? (y << 1) | (pic.rowLower?.[y] ? 1 : 0) : y;
+    const wireOff = y * w * 4;
+    const fresh = !this.valid[ry];
+    this.valid[ry] = 1;
+    // Live chroma and interlaced weaving can use these rows even with luma filters disabled.
+    this.first = Math.min(this.first,ry);
+    this.last = Math.max(this.last,ry);
+    this.touched[ry] = 1;
+    if (this.interlaced) {
+      const partner = ry ^ 1;
+      if (!this.valid[partner]) {
+        this.first = Math.min(this.first,partner);
+        this.last = Math.max(this.last,partner);
+        this.touched[partner] = 1;
+      }
+    }
+    if (this.deinterlace) {
+      const prevStep = this.deinterlace.stride;
+      this.deinterlace.row(ry, raw, pic.arrival?.[y], wireOff, 4);
+      if (this.deinterlace.stride !== prevStep) {
+        this.dirtyAll = true;
+        this.first = 0;
+        this.last = this.height - 1;
+      }
+    }
     if (!this.active) return;
     this.samples++;
     const history = this.levels;
     if (!history) return;
-    const prevStep=this.deinterlace.stride;
-    this.deinterlace.row(y,pic.rgba,pic.arrival?.[y]);
-    const step=this.deinterlace.stride;
-    if (step!==prevStep) { this.first=0; this.last=this.height-1; }
-    const start=y*pic.width, end=start+pic.width, raw=pic.rgba;
+    const step = this.deinterlace.stride;
+    const start = ry * w, end = start + w;
+    // deinterlace.curr already holds the incoming row packed at stride 1 in L1 cache.
+    const packed = this.deinterlace.curr;
     if (this.live) {
-      const {last,prior,jump,visits,time,period}=this.live;
-      const w=pic.width, vw=step*w, prevY=y-step, count=visits[y], now=pic.arrival?.[y];
+      const {last,prior,jump,visits,time,period} = this.live;
+      const vw = step * w, prevY = ry - step, count = visits[ry], now = pic.arrival?.[y];
       // A packet sequence can roll over in the middle of an edge. Keep only recent
       // same-field vertical evidence, independently of the field number.
-      const timed=Number.isFinite(now), age=prevY>=0 ? now-time[prevY] : Infinity;
-      const above=prevY>=0 && (timed ? age>=0 && age<=80 && visits[prevY]>1 : pic.seen?.[prevY]);
-      const dt=now-time[y];
-      const gap=timed && count>0 && (dt>=350 || (dt>=110 && dt>2.25*period[y]));
+      const timed = Number.isFinite(now), age = prevY >= 0 ? now - time[prevY] : Infinity;
+      const above = prevY >= 0 && (timed ? age >= 0 && age <= 80 && visits[prevY] > 1 :
+        (this.interlaced ? this.deinterlace.rowPass[prevY] === this.deinterlace.rowPass[ry] : pic.seen?.[prevY]));
+      const dt = now - time[ry];
+      const gap = timed && count > 0 && (dt >= 350 || (dt >= 110 && dt > 2.25 * period[ry]));
       if (timed) {
-        if (dt>5 && dt<350) period[y]=period[y] ? period[y]*.7+dt*.3 : dt;
-        else if (dt>=350 || dt<0) period[y]=0;
-        time[y]=now;
+        if (dt > 5 && dt < 350) period[ry] = period[ry] ? period[ry] * .7 + dt * .3 : dt;
+        else if (dt >= 350 || dt < 0) period[ry] = 0;
+        time[ry] = now;
       }
-      let jumps=0, left=0;
-      for(let i=start; i<end; i++) {
-        const a=raw[i*4], b=last[i], c=prior[i], old=history[i];
-        const delta=a-(old>>4);
-        if (Math.abs(delta)>=51) jumps++;
-        let target=a<<4;
-        let snap=fresh || (gap && Math.abs(delta)>=34);
-        if (count>=2 && Math.abs(delta)>=17 && Math.abs(a-b)>=34 && Math.abs(a-c)>=34 && Math.abs(b-c)<=34) {
-          const dir=delta>0?1:-1;
-          const right=i+1<end ? raw[i*4+4]-last[i+1] : 0;
-          const up=above ? last[i-vw]-prior[i-vw] : 0;
+      let jumps = 0, left = 0;
+      for (let i=start; i<end; i++) {
+        const a = packed[i], b = last[i], c = prior[i], old = history[i];
+        const delta = a - (old >> 4);
+        if (delta >= 51 || delta <= -51) jumps++;
+        let target = a << 4;
+        let snap = fresh || (gap && (delta >= 34 || delta <= -34));
+        if (count >= 2 && (delta >= 17 || delta <= -17) && (a - b >= 34 || b - a >= 34) && (a - c >= 34 || c - a >= 34) && (b - c <= 34 && c - b <= 34)) {
+          const dir = delta > 0 ? 1 : -1;
+          const right = i + 1 < end ? packed[i + 1] - last[i + 1] : 0;
+          const up = above ? last[i - vw] - prior[i - vw] : 0;
           // A moving edge gets the new level immediately. Only damp a
           // saturated outlier if it also disagrees with its same-field spatial peers.
-          const isolated=(a===0 || a===255) && i>start && i+1<end && above &&
-            Math.abs(a-raw[4*i-4])>34 && Math.abs(a-raw[4*i+4])>34 &&
-            Math.abs(a-last[i-vw])>34 &&
-            Math.min(Math.abs(a-raw[4*i-4]),Math.abs(a-raw[4*i+4]))<221;
-          const supported=dir*left>=34 || dir*right>=34 || dir*up>=34;
+          const isolated = (a === 0 || a === 255) && i > start && i + 1 < end && above &&
+            Math.abs(a - packed[i - 1]) > 34 && Math.abs(a - packed[i + 1]) > 34 &&
+            Math.abs(a - last[i - vw]) > 34 &&
+            Math.min(Math.abs(a - packed[i - 1]), Math.abs(a - packed[i + 1])) < 221;
+          const supported = dir * left >= 34 || dir * right >= 34 || dir * up >= 34;
           // Two 4-bit steps are often a moving low-contrast boundary.
           // Require a settled history plus a matching transition next to
           // this pixel, or an edge that advances by just one pixel.
-          if (b===c && old===(b<<4) && Math.abs(a-b)===34) {
-            const l=i>start ? raw[4*i-4] : -1, r=i+1<end ? raw[4*i+4] : -1;
-            if ((l===a && (left===a-b || r===b)) || (r===a && (right===a-b || l===b)) ||
-                (above && up===a-b && last[i-vw]===a)) snap=true;
+          if (b === c && old === (b << 4) && Math.abs(a - b) === 34) {
+            const l = i > start ? packed[i - 1] : -1, r = i + 1 < end ? packed[i + 1] : -1;
+            if ((l === a && (left === a - b || r === b)) || (r === a && (right === a - b || l === b)) ||
+                (above && up === a - b && last[i - vw] === a)) snap = true;
           }
-          if (!snap && (Math.abs(delta)<51 || isolated) && !supported) {
-            const med=a+b+c-Math.min(a,b,c)-Math.max(a,b,c);
-            target=(med*3+a)<<2;
+          if (!snap && (Math.abs(delta) < 51 || isolated) && !supported) {
+            const med = a + b + c - Math.min(a, b, c) - Math.max(a, b, c);
+            target = (med * 3 + a) << 2;
           }
         }
-        history[i]=snap ? a<<4 : old+correction[target-old+4080];
-        prior[i]=b;
-        last[i]=a;
-        left=a-b;
+        history[i] = snap ? a << 4 : old + correction[target - old + 4080];
+        prior[i] = b;
+        last[i] = a;
+        left = a - b;
       }
-      jump[y]=count>0 && jumps>w*.72 && pic.seen && !movedRow(this.live,pic.seen,y,w);
-      visits[y]=Math.min(3,count+1);
+      jump[ry] = count > 0 && jumps > w * .72 && pic.seen && !movedRow(this.live, pic.seen, ry, w, this.interlaced ? 2 : 1);
+      visits[ry] = Math.min(3, count + 1);
       return;
     }
-    for(let i=start; i<end; i++) {
-      const next=raw[i*4]<<4, old=history[i];
-      history[i] = fresh ? next : old+correction[next-old+4080];
+    for (let i=start; i<end; i++) {
+      const next = packed[i] << 4, old = history[i];
+      history[i] = fresh ? next : old + correction[next - old + 4080];
     }
   }
 
   // Incomplete fields need not share a sequence number. Sample the most recent
   // valid rows only, at most once per field's worth of new data in Smooth mode.
   contrast(pic) {
-    const count=this.histogram, step=this.auto ? 1 : 4;
-    const w=pic.width,omitOverlay=this.auto && w>=8 && this.height>=3;
+    const count = this.histogram, step = this.auto ? 1 : 4;
+    const w = pic.width, omitOverlay = this.auto && w >= 8 && this.height >= 3;
+    const interlaced = this.interlaced;
+    const wireH = interlaced ? this.height >> 1 : this.height;
     // Use either the fixed-point denoised history or the matching Y bytes.
     // Contrast is independent of the smoothing switch and of USB vs replay.
-    const values=this.levels||this.source, stride=this.levels?1:4;
-    const threshold=this.levels?136*16:136;
+    const values = this.levels || (interlaced ? this.rawWoven : this.source);
+    const stride = (this.levels || interlaced) ? 1 : 4;
+    const threshold = this.levels ? 136 * 16 : 136;
     // A narrow strip of live video cannot set the gain for a frozen
     // picture. Keep the last curve until at least half the rows return.
-    const timed=this.liveInput && Number.isFinite(pic.lastAt) && pic.arrival;
-    const cutoff=pic.lastAt-350;
-    if (timed && pic.recentRows(pic.lastAt,350)<this.height/2) return;
+    const timed = this.liveInput && Number.isFinite(pic.lastAt) && pic.arrival;
+    const cutoff = pic.lastAt - 350;
+    if (timed && pic.recentRows(pic.lastAt, 350) < wireH / 2) return;
     count.fill(0);
-    let total=0;
-    for(let y=0; y<this.height; y++) {
-      if (!this.valid[y] || (timed && timed[y]<=cutoff)) continue;
-      const start=y*pic.width;
-      for(let i=start; i<start+pic.width; i+=step) {
+    let total = 0;
+    for (let y=0; y<this.height; y++) {
+      const wy = interlaced ? y >> 1 : y;
+      if (!this.valid[y] || (timed && timed[wy] <= cutoff)) continue;
+      const start = y * w;
+      for (let i=start; i<start+w; i+=step) {
         if (omitOverlay) {
-          const j=i*stride,v=values[j],l=i>start?values[j-stride]:v,r=i+1<start+w?values[j+stride]:v;
-          const u=this.valid[y-1]&&(!timed||timed[y-1]>cutoff)?values[j-w*stride]:v;
-          const d=this.valid[y+1]&&(!timed||timed[y+1]>cutoff)?values[j+w*stride]:v;
-          if (Math.max(v,l,r,u,d)-Math.min(v,l,r,u,d)>threshold) continue;
+          const j = i * stride, v = values[j];
+          const l = i > start ? values[j - stride] : v, r = i + 1 < start + w ? values[j + stride] : v;
+          const u = y > 0 && this.valid[y - 1] && (!timed || timed[interlaced ? (y - 1) >> 1 : y - 1] > cutoff) ? values[j - w * stride] : v;
+          const d = y + 1 < this.height && this.valid[y + 1] && (!timed || timed[interlaced ? (y + 1) >> 1 : y + 1] > cutoff) ? values[j + w * stride] : v;
+          if (Math.max(v, l, r, u, d) - Math.min(v, l, r, u, d) > threshold) continue;
         }
-        count[this.levels ? this.levels[i]>>4 : this.source[i*4]]++;
+        count[this.levels ? this.levels[i] >> 4 : values[i * stride]]++;
         total++;
       }
     }
-    if (!total || (!this.auto && total*step < this.source.length/12)) return;
-    const ignored=Math.floor(total*(this.auto && !omitOverlay ? .01 : .02));
-    let low=0, high=255;
-    for(let n=count[0]; n<=ignored && low<255; n+=count[low]) low++;
-    for(let n=count[255]; n<=ignored && high>low; n+=count[high]) high--;
-    const weight=this.low==null ? 1 : this.auto ? .10 : .20;
-    this.low = this.low==null ? low : this.low+weight*(low-this.low);
-    this.high = weight===1 ? high : this.high+weight*(high-this.high);
+    if (!total || (!this.auto && total * step < w * this.height / 3)) return;
+    const ignored = Math.floor(total * (this.auto && !omitOverlay ? .01 : .02));
+    let low = 0, high = 255;
+    for (let n=count[0]; n<=ignored && low<255; n+=count[low]) low++;
+    for (let n=count[255]; n<=ignored && high>low; n+=count[high]) high--;
+    const weight = this.low == null ? 1 : this.auto ? .10 : .20;
+    this.low = this.low == null ? low : this.low + weight * (low - this.low);
+    this.high = weight === 1 ? high : this.high + weight * (high - this.high);
   }
 
   map(pic) {
-    const mode=this.auto ? (this.live ? 'auto-smooth' : 'auto') : this.steady ? 'smooth' : 'fixed';
-    const changed = mode!==this.mode || this.lastPalette!==this.palette;
-    if (mode!==this.mode) this.low=this.seq=null;
-    const refresh=this.auto ? this.low==null || this.seq!==pic.seq : this.steady && this.samples>=this.height;
+    const mode = this.auto ? (this.live ? 'auto-smooth' : 'auto') : this.steady ? 'smooth' : 'fixed';
+    const changed = mode !== this.mode || this.lastPalette !== this.palette;
+    if (mode !== this.mode) this.low = this.seq = null;
+    const wireH = this.interlaced ? this.height >> 1 : this.height;
+    const refresh = this.auto ? this.low == null || this.seq !== pic.seq : this.steady && this.samples >= wireH;
     if (!changed && !refresh) return false;
     if (refresh) {
       this.contrast(pic);
-      this.seq=pic.seq;
-      this.samples=0;
+      this.seq = pic.seq;
+      this.samples = 0;
     }
-    this.mode=mode;
-    this.lastPalette=this.palette;
-    let from=0, scale=1;
-    if (this.low!=null) {
-      const extent=this.high-this.low, center=(this.low+this.high)/2;
+    this.mode = mode;
+    this.lastPalette = this.palette;
+    let from = 0, scale = 1;
+    if (this.low != null) {
+      const extent = this.high - this.low, center = (this.low + this.high) / 2;
       if (this.auto) {
-        const range=Math.max(85,extent), keep=center*(1-range/255);
-        from=keep+(this.low-keep)*Math.min(1,extent/85);
-        scale=255/range;
+        const range = Math.max(85, extent), keep = center * (1 - range / 255);
+        from = keep + (this.low - keep) * Math.min(1, extent / 85);
+        scale = 255 / range;
       } else {
         // Modest gain only. Do not stretch a flat field or amplify its noise.
-        const weight=Math.max(0,Math.min(1,(extent-34)/51));
-        scale=1+weight*Math.max(0,Math.min(.16,232/Math.max(1,extent)-1));
-        from=center*(1-1/scale);
+        const weight = Math.max(0, Math.min(1, (extent - 34) / 51));
+        scale = 1 + weight * Math.max(0, Math.min(.16, 232 / Math.max(1, extent) - 1));
+        from = center * (1 - 1 / scale);
       }
     }
-    const palette=tables[this.palette];
-    let repaint=changed;
-    for (let i=0;i<256;i++) {
-      const color=palette[Math.max(0,Math.min(255,Math.round((i-from)*scale)))];
-      if (color!==this.colors[i]) repaint=true;
-      this.colors[i]=color;
+    const palette = tables[this.palette];
+    let repaint = changed;
+    for (let i=0; i<256; i++) {
+      const color = palette[Math.max(0, Math.min(255, Math.round((i - from) * scale)))];
+      if (color !== this.colors[i]) repaint = true;
+      this.colors[i] = color;
     }
     return repaint;
   }
 
   paint(pic,output,incremental=false,colorAt=null,saturation=1) {
     this.prepare(pic);
-    const full=this.map(pic)||!incremental;
-    const chroma=colorAt===null ? null : pic.chroma;
-    const dirty=chroma?.takeBand(colorAt);
-    const step=this.deinterlace?.stride ?? 1;
-    const top=full ? 0 : Math.min(Math.max(0,this.first-step),dirty?.top??Infinity);
-    const bottom=full ? this.height : Math.max(Math.min(this.height,this.last+step+1),dirty?.bottom??0);
-    this.first=Infinity;
-    this.last=-1;
-    const {valid,levels,source,colors,touched,rebuild}=this, w=pic.width, vw=step*w;
+    const full = this.map(pic) || this.dirtyAll || !incremental;
+    this.dirtyAll = false;
+    const interlaced = this.interlaced, scaleY = interlaced ? 2 : 1;
+    const chroma = colorAt === null ? null : pic.chroma;
+    const dirty = chroma?.takeBand(colorAt, scaleY);
+    const step = this.deinterlace?.stride ?? 1;
+    let top = full ? 0 : Math.min(Math.max(0, this.first - step), dirty?.top ?? Infinity);
+    let bottom = full ? this.height : Math.max(Math.min(this.height, this.last + step + 1), dirty?.bottom ?? 0);
+    this.first = Infinity;
+    this.last = -1;
+    const {valid,levels,source,colors,touched,rebuild,blended,rawWoven,rowBuf} = this, w = pic.width, vw = step * w;
     // Interlaced rows and the end of a field spread the band over most of the
-    // picture. Inside it, a row changes with its own samples, with its same-field
-    // spike neighbors, with older-field rows deinterlaced from it, and with color.
+    // picture. Inside it, only rows touched, same-field spike neighbors, moving
+    // deinterlaced rows, or rows whose color changed need repainting.
     if (full) rebuild.fill(1);
     else {
       rebuild.fill(0);
-      for(let y=top; y<bottom; y++) {
-        if (this.mended[y] || chroma?.touched[y]) rebuild[y]=1;
+      const deint = this.deinterlace;
+      for (let y=top; y<bottom; y++) {
+        if (this.mended[y] || blended[y] || chroma?.touched[interlaced ? y >> 1 : y]) rebuild[y] = 1;
         if (!touched[y]) continue;
-        const lo=Math.max(0,y-step), hi=Math.min(this.height-1,y+step);
-        for(let k=lo; k<=hi; k++) rebuild[k]=1;
+        rebuild[y] = 1;
+        if (y >= step) rebuild[y - step] = 1;
+        if (y + step < this.height) rebuild[y + step] = 1;
+        if (interlaced && chroma && chroma.referenceAt[y >> 1] !== -Infinity) {
+          const p = y ^ 1;
+          rebuild[p] = 1;
+          if (p < top) top = p;
+          if (p >= bottom) bottom = p + 1;
+        }
+      }
+      if (step > 1 && deint) {
+        for (let y=top; y<bottom; y++) {
+          if (!rebuild[y] && valid[y] && deint.bracket(y, valid)) rebuild[y] = 1;
+        }
+      }
+      if (interlaced) {
+        const hi = bottom;
+        for (let y=top; y<hi; y++) {
+          if (!rebuild[y]) continue;
+          const p = y ^ 1;
+          if (valid[y] !== valid[p]) {
+            rebuild[p] = 1;
+            if (p < top) top = p;
+            if (p >= bottom) bottom = p + 1;
+          }
+        }
       }
     }
     touched.fill(0);
     chroma?.touched.fill(0);
-    if (top>=bottom) return null;
-    const dest=new Uint32Array(output.buffer,output.byteOffset,output.length/4);
-    for(let y=top; y<bottom; y++) {
+    if (top >= bottom) return null;
+    const dest = new Uint32Array(output.buffer, output.byteOffset, output.length / 4);
+    const hasChroma = !!(chroma && saturation && chroma.fresh(colorAt));
+    let lumaOut = null;
+    if (hasChroma && step > 1) lumaOut = this.blendedLuma ??= new Uint8Array(w * this.height);
+    let mirrored = false;
+    for (let y=top; y<bottom; y++) {
       if (!rebuild[y]) continue;
-      const start=y*w, end=start+w;
+      const start = y * w, end = start + w;
       if (!valid[y]) {
-        dest.fill(tables.gray[0],start,end);
+        blended[y] = 0;
+        if (interlaced && valid[y ^ 1]) mirrored = true;
+        else dest.fill(tables.gray[0], start, end);
       } else if (!levels) {
-        for(let i=start;i<end;i++) dest[i]=colors[source[4*i]];
-      } else {
-        const near=y>=step && y+step<this.height && valid[y-step] && valid[y+step];
-        const fix=near && this.live?.jump[y] && !this.live.jump[y-step] && !this.live.jump[y+step] &&
-          pic.seen?.[y-step] && pic.seen[y] && pic.seen[y+step] && isolatedRow(levels,start,w,step);
-        this.mended[y]=Number(!!fix);
-        const span=step>1 && !fix ? this.deinterlace.bracket(y,valid) : null;
-        for(let i=start,x=0,left=levels[start];i<end;i++,x++) {
-          let v=levels[i];
-          const edge=v-left;
-          left=v;
-          if (fix && Math.abs(levels[i-vw]-levels[i+vw])<=34*16) {
-            v=(v*2+7*(levels[i-vw]+levels[i+vw])+8)>>4;
-          } else if ((edge>68*16 || edge<-68*16) && near && i+1<end) {
-            const stable=this.live && this.live.visits[y]>1 && Math.abs(this.live.last[i]-this.live.prior[i])<=34;
-            const point=this.live && ((v>=221*16 && Math.max(levels[i-1],levels[i+1])<=34*16) ||
-              (v<=34*16 && Math.min(levels[i-1],levels[i+1])>=221*16));
-            if (!stable && !point) v=despike(levels,i,w,v,step);
+        if (interlaced) {
+          const span = this.deinterlace.bracket(y, valid);
+          if (span) {
+            blended[y] = 1;
+            this.deinterlace.paintRawRow(rawWoven, start, span, colors, dest, lumaOut);
+          } else {
+            blended[y] = 0;
+            for (let i=start; i<end; i++) dest[i] = colors[rawWoven[i]];
           }
-          if (span) v=this.deinterlace.blendPixel(levels,i,x,v,span);
-          dest[i]=colors[(v+8)>>4];
+        } else {
+          blended[y] = 0;
+          for (let i=start; i<end; i++) dest[i] = colors[source[4 * i]];
+        }
+      } else {
+        const near = y >= step && y + step < this.height && valid[y - step] && valid[y + step];
+        const same = interlaced ? this.deinterlace.sameField(y, step)
+          : !!(pic.seen?.[y - step] && pic.seen[y] && pic.seen[y + step]);
+        const fix = near && same && this.live?.jump[y] && !this.live.jump[y - step] && !this.live.jump[y + step] &&
+          isolatedRow(levels, start, w, step);
+        this.mended[y] = Number(!!fix);
+        const span = step > 1 && !fix ? this.deinterlace.bracket(y, valid) : null;
+        if (span) {
+          blended[y] = 1;
+          let modified = false;
+          if (near) {
+            const live = this.live, visitsMore = !!(live && live.visits[y] > 1);
+            const liveLast = visitsMore ? live.last : null, livePrior = visitsMore ? live.prior : null;
+            for (let i=start+1, x=1, left=levels[start], endM1=end-1; i<endM1; i++, x++) {
+              const v = levels[i];
+              const edge = v - left;
+              left = v;
+              if (edge > 1088 || edge < -1088) {
+                if (visitsMore) {
+                  const ld = liveLast[i] - livePrior[i];
+                  if (ld <= 34 && ld >= -34) continue;
+                }
+                if (live && ((v >= 3536 && levels[i - 1] <= 544 && levels[i + 1] <= 544) ||
+                  (v <= 544 && levels[i - 1] >= 3536 && levels[i + 1] >= 3536))) continue;
+                const clean = despike(levels, i, w, v, step);
+                if (clean !== v) {
+                  if (!modified) { rowBuf.set(levels.subarray(start, end)); modified = true; }
+                  rowBuf[x] = clean;
+                }
+              }
+            }
+          }
+          this.deinterlace.paintRow(levels, start, span, colors, dest, modified ? rowBuf : null, lumaOut);
+        } else {
+          blended[y] = 0;
+          if (!fix && !near) {
+            for (let i=start; i<end; i++) dest[i] = colors[(levels[i] + 8) >> 4];
+          } else {
+            for (let i=start, left=levels[start]; i<end; i++) {
+              let v = levels[i];
+              const edge = v - left;
+              left = v;
+              if (fix && Math.abs(levels[i - vw] - levels[i + vw]) <= 34 * 16) {
+                v = (v * 2 + 7 * (levels[i - vw] + levels[i + vw]) + 8) >> 4;
+              } else if ((edge > 68 * 16 || edge < -68 * 16) && near && i + 1 < end) {
+                const stable = this.live && this.live.visits[y] > 1 && Math.abs(this.live.last[i] - this.live.prior[i]) <= 34;
+                const point = this.live && ((v >= 221 * 16 && Math.max(levels[i - 1], levels[i + 1]) <= 34 * 16) ||
+                  (v <= 34 * 16 && Math.min(levels[i - 1], levels[i + 1]) >= 221 * 16));
+                if (!stable && !point) v = despike(levels, i, w, v, step);
+              }
+              dest[i] = colors[(v + 8) >> 4];
+            }
+          }
+        }
+      }
+    }
+    if (mirrored) {
+      // Mirror freshly painted gray partners before tinting so startup has no black or combed lines.
+      for (let y=top; y<bottom; y++) {
+        if (rebuild[y] && !valid[y] && valid[y ^ 1]) {
+          const p = y ^ 1, pStart = p * w;
+          dest.copyWithin(y * w, pStart, pStart + w);
+          blended[y] = blended[p];
+          if (lumaOut && blended[p]) lumaOut.copyWithin(y * w, pStart, pStart + w);
         }
       }
     }
     // Only blend pixels that were just rebuilt from gray in this callback.
-    chroma?.apply(output,valid,colorAt,saturation,this.steady,top,bottom,source,rebuild);
-    return {top,height:bottom-top};
+    chroma?.apply(output, valid, colorAt, saturation, this.steady, top, bottom,
+      interlaced ? rawWoven : source, rebuild, scaleY, source, lumaOut ? blended : null, lumaOut);
+    return {top, height: bottom - top};
   }
 }
 
@@ -372,19 +555,22 @@ export function setupLook(current,shown=()=>{}) {
   function refresh(picture,force) {
     const now=performance.now();
     const tinted=signalControls(picture,now);
+    const interlaced=!!picture?.interlaced;
     // Switching between gray and color invalidates the entire output.
     force ||= tinted!==wasTinted;
     wasTinted=tinted;
-    if ((!look.active && !tinted) || !picture?.width) {
+    if ((!look.active && !tinted && !interlaced) || !picture?.width) {
       overlay.hidden = true;
       if (!picture?.width) look.reset();
       else look.prepare(picture);
       return;
     }
-    if (!pixels || pixels.width !== picture.width || pixels.height !== picture.height) {
+    const outHeight = look.outputHeight(picture);
+    if (!pixels || pixels.width !== picture.width || pixels.height !== outHeight) {
       overlay.width = picture.width;
-      overlay.height = picture.height;
-      pixels = context.createImageData(picture.width,picture.height);
+      overlay.height = outHeight;
+      pixels = context.createImageData(picture.width,outHeight);
+      force = true;
     }
     const band=look.paint(picture,pixels.data,!force && !overlay.hidden,
       tinted?now:null,tinted?Number(sat.value)/100:1);

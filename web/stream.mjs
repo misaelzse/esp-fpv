@@ -158,13 +158,16 @@ export class Picture {
     this.partial=refreshed<this.height*(this.partial ? .65 : .5);
     return this.partial?'partial':'';
   }
-  put({seq, width, height, y, four, pal, pixels}, receivedAt) {
+  put({seq, width, height, y, four, lower, pal, pixels}, receivedAt) {
     if (width !== this.width || height !== this.height || pal !== this.pal || this.four !== four) {
       Object.assign(this, {width, height, pal, four, seq: -1});
       this.rgba = new Uint8ClampedArray(width * height * 4);
       this.words = new Uint32Array(this.rgba.buffer);
       this.words.fill(gray8[0]);
       this.seen = new Uint8Array(height);
+      this.rowLower = new Uint8Array(height);
+      this.interlaced = false;
+      this.awaitLower = 0;
       this.arrival = new Float64Array(height).fill(-Infinity);
       this.pending = new Uint8Array(height);
       this.drawnRows=this.pendingRows=0;
@@ -181,7 +184,11 @@ export class Picture {
     this.lastAt=receivedAt;
     this.chroma?.remember(y,this.arrival[y],this.rgba,receivedAt);
     this.arrival[y]=receivedAt??-Infinity;
+    const half = lower ? 1 : 0;
+    if (half) this.interlaced = true;
+    this.rowLower[y] = half;
     this.awaitColor = y;
+    this.awaitLower = half;
     if (this.seq !== seq) {
       this.seen.fill(0);
       this.seq = seq;
@@ -204,9 +211,10 @@ export class Picture {
     this.changed = true;
   }
 
-  putColor({seq, width, height, y, pal, pixels}, now) {
+  putColor({seq, width, height, y, lower, pal, pixels}, now) {
     if (width!==this.width || height!==this.height || pal!==this.pal ||
         !hasColor(width,height,pal) || seq!==this.seq || y!==this.awaitColor ||
+        (lower ? 1 : 0)!==(this.awaitLower ?? 0) ||
         y<0 || y>=height || pixels.length!==CELLS || !Number.isFinite(now)) return false;
     this.awaitColor = -1;
     this.chroma ??= new ChromaPlane(width,height,this.arrival,fieldsOf(width,height,pal));
