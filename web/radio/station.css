@@ -932,10 +932,10 @@ body #flightDeck[data-console] #flightButtons #flightModes button:is(#flightAngl
   position:absolute;top:100%;right:0;text-align:center;font-size:11px;line-height:18px;
   padding:1px 6px;color:#ffc466;background:#251d12;border-radius:0 0 3px 3px;pointer-events:none
 }
-@media(max-width:1699px) {
+@media(max-width:1829px) {
   #benchHeader:has(#benchSizes:not([hidden])) #benchTime {display:none}
 }
-@media(min-width:1230px) and (max-width:1650px) {
+@media(min-width:1230px) and (max-width:1749px) {
   #benchHeader:has(#benchSizes:not([hidden])) #benchLinks :is(#benchVideoLink,#benchPilot,#benchDrone) {width:63px;min-width:0;justify-content:center}
   #benchHeader:has(#benchSizes:not([hidden])) #benchLinks :is(button,#benchDrone)>small {display:none}
 }
