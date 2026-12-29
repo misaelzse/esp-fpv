@@ -1,5 +1,5 @@
 import {Profile} from './profile.mjs';
-import {Bench} from './bench.mjs';
+import {Bench,commandMs} from './bench.mjs';
 import {deadline} from './link.mjs';
 import {serialTransport,discover} from '../usb.mjs';
 
@@ -130,8 +130,7 @@ export class Transmitter {
         s.bench=s.plan.open(performance.now(),s.modes);
         this.observe('start',s.bench.began,s.board.title);
         this.notify('search');
-        s.clock=setInterval(() => this.tick(s),10);
-        this.tick(s);
+        this.poll(s);
         break;
       case 'search':
       case 'live':
@@ -186,6 +185,26 @@ export class Transmitter {
     if (locks) locks.request('esp-fpv-bench-v2',{ifAvailable:true},begin).catch(() => this.fail(s,'busy'));
     else begin(true);
   }
+  // Poll the watchdog at most 10 ms apart. A fixed 10 ms interval used to
+  // turn a check at 39.9 ms into a command at 50 ms. Keep a single timer
+  // and aim its last check at the actual deadline of this command.
+  poll(s) {
+    this.tick(s);
+    if(this.session!==s || s.closing || !s.bench) return;
+    const remaining=commandMs-(performance.now()-s.bench.sentAt);
+    const wait=s.bench.waiting || remaining<=0 ? 10 : Math.min(10,Math.ceil(remaining));
+    s.clock=setTimeout(()=>this.poll(s),wait);
+  }
+  // A paint can run ahead of a timer in a busy foreground tab. Service an
+  // overdue command first, with the same timeout and ACK checks as poll().
+  // Defer a costly redraw if its measured cost would cross the next deadline.
+  beforePicture(cost) {
+    const s=this.session;
+    if (!this.active || !s.bench || s.bench.waiting) return false;
+    const remaining=commandMs-(performance.now()-s.bench.sentAt);
+    if (remaining<=0) this.tick(s);
+    return remaining>0 && cost>=4 && remaining<Math.min(10,cost);
+  }
   tick(s) {
     if (this.session !== s || s.closing) return;
     try {
@@ -207,7 +226,7 @@ export class Transmitter {
     s.closing=true;
     s.cancel?.abort();
     clearTimeout(s.limit);
-    clearInterval(s.clock);
+    clearTimeout(s.clock);
     s.profile?.close();
     s.bench?.stop(reason);
     // Written before the page is painted, which takes time and can fail.

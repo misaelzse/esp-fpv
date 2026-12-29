@@ -248,6 +248,13 @@ function schedule(s) {
 function draw(s, time) {
   s.paint = 0;
   if (current !== s) return;
+  // At most one paint may be delayed. While it waits, input rows continue
+  // accumulating in the same buffer and the dirty band only grows.
+  if(s.rx && !document.hidden && updateMonitor.beforePicture(s.paintCost) && !s.deferred) {
+    s.deferred=true;
+    return schedule(s);
+  }
+  s.deferred=false;
   if (onAndroid && s.rx) {
     // Carry the fractional remainder. Waiting two ticks every time on a 90 Hz
     // screen would cap even the fastest receiver at 45 drawings per second.
@@ -260,6 +267,7 @@ function draw(s, time) {
     if (s.pic.chroma) look.draw(s.pic);
     return;
   }
+  const start=performance.now();
   const p = s.pic;
   if (p.rgba !== s.buffer) {
     if (s.buffer) capture.stop();
@@ -274,6 +282,7 @@ function draw(s, time) {
   p.uploaded();
   objects.frame();
   look.draw(p);
+  s.paintCost=(s.paintCost || 0)*.75+(performance.now()-start)*.25;
   p.changed = false;
   if (!s.drawn || (s.health && p.refreshState(performance.now())!==s.health)) {
     s.drawn = true;

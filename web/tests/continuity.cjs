@@ -10,17 +10,34 @@ const {fakeSerial}=require('./radio-device.cjs');
 const {fakeDrive}=require('./drive-device.cjs');
 const root=process.env.VIEWER_ROOT || path.resolve(__dirname,'..');
 
-async function feed() {
-  const {crc16}=await import('/stream.mjs');
+async function feed({width=160,height=120}={}) {
+  const {crc16,Stream}=await import('/stream.mjs');
+  const {PictureLook}=await import('/look.mjs');
+  const measure=window.timings={push:[],paint:[],uploads:[]};
+  // Include the parser's row callback, but keep the visual filter separate.
+  for (const [type,key] of [[Stream,'push'],[PictureLook,'paint']]){
+    const fn=type.prototype[key];
+    type.prototype[key]=function(...args){
+      const t=performance.now(),result=fn.apply(this,args);
+      measure[key].push(performance.now()-t);
+      return result;
+    };
+  }
+  const put=CanvasRenderingContext2D.prototype.putImageData;
+  CanvasRenderingContext2D.prototype.putImageData=function(...args){
+    if(this.canvas.id==='picture') measure.uploads.push(performance.now());
+    return put.apply(this,args);
+  };
+  const size=width/2+12;
   const fields=[];
   for(let seq=0;seq<8;seq++){
-    const pixels=new Uint8Array(92*120);
-    for(let y=0;y<120;y++) {
-      const row=pixels.subarray(y*92,(y+1)*92);
-      row.set([197,86,1,seq,y,0,160,0,120,0]);
-      for(let x=0;x<80;x++) row[10+x]=17*((Math.floor((seq+x)/6)+y)%16);
-      const c=crc16(row,2,90);
-      row[90]=c;row[91]=c>>8;
+    const pixels=new Uint8Array(size*height);
+    for(let y=0;y<height;y++) {
+      const row=pixels.subarray(y*size,(y+1)*size);
+      row.set([197,86,1,seq,y,y>>8,width,width>>8,height,height>>8]);
+      for(let x=0;x<width/2;x++) row[10+x]=17*((Math.floor((seq+x)/6)+y)%16);
+      const c=crc16(row,2,size-2);
+      row[size-2]=c;row[size-1]=c>>8;
     }
     fields.push(pixels);
   }
@@ -48,7 +65,10 @@ async function open(browser,base,rate=1) {
   await p.goto(base+'/?lang=es&mode=controls');
   await p.click('#benchConnect');
   await p.waitForFunction(()=>document.body.hasAttribute('data-picture'));
-  await p.evaluate(feed);
+  const dimensions=process.env.PROBE_SIZE || '160x120';
+  assert.match(dimensions,/^(160x120|160x240|240x180|240x240|320x240)$/);
+  const [width,height]=dimensions.split('x').map(Number);
+  await p.evaluate(feed,{width,height});
   await p.evaluate(fakeSerial);
   await p.evaluate(fakeDrive);
   await p.evaluate(()=>{
@@ -57,6 +77,7 @@ async function open(browser,base,rate=1) {
     const write=fixture.drive.write;
     fixture.drive.write=text=>{
       if(text.startsWith('B2 ') && !text.includes('STOP')) fixture.times.push(performance.now());
+      if(text.includes('STOP')) fixture.stopAt=performance.now();
       return write(text);
     };
     window.focusEvents=0;
@@ -71,11 +92,14 @@ async function open(browser,base,rate=1) {
 }
 async function probe(browser,base,what) {
   const stress=typeof what==='number';
-  const {p,errors,cdp}=await open(browser,base,stress?4:1);
+  const {p,errors,cdp}=await open(browser,base,stress?Number(process.env.PROBE_SLOW||4):1);
   try {
     const ms=Number(process.env.PROBE_MS||1300);
     await p.waitForTimeout(stress?350:150);
-    const after=await p.evaluate(()=>[performance.now(),testPort.frames,fixture.times.length]);
+    const after=await p.evaluate(()=>{
+      timings.push.length=timings.paint.length=timings.uploads.length=0;
+      return [performance.now(),testPort.frames,fixture.times.length];
+    });
     if(stress) await p.evaluate(gap=>{
       const end=performance.now()+gap;
       while(performance.now()<end) {}
@@ -92,13 +116,24 @@ async function probe(browser,base,what) {
     const r=await p.evaluate(([start,frames,n])=>{
       const deck=document.getElementById('flightDeck');
       const times=fixture.times.slice(n-1);
+      const summary=data=>{
+        if(!data.length) return null;
+        data.sort((a,b)=>a-b);
+        return [.5,.95,1].map(p=>+data[Math.ceil(p*data.length)-1].toFixed(2));
+      };
+      const intervals=values=>summary(values.slice(1).map((t,i)=>t-values[i]));
+      const elapsed=performance.now()-start;
       return {phase:deck.dataset.phase,blur:focusEvents,video:document.body.dataset.input,
         card:!!document.getElementById('benchSources').getClientRects().length,
         requestedHz:testPort.frames===frames?0:Math.round((testPort.frames-frames)*1000/(performance.now()-start)),
         duration:Math.round(fixture.times.at(-1)-fixture.times[0]),
         gap:Math.round(Math.max(0,...times.slice(1).map((t,i)=>t-times[i]))),
         stop:fixture.writes.at(-1).includes('STOP'),controlClosed:fixture.closed,
-        rows:Number(document.getElementById('rows').textContent)};
+        rows:Number(document.getElementById('rows').textContent),
+        commands:times.length-1,step:intervals(times),picture:intervals(timings.uploads),
+        lastToStop:fixture.stopAt ? Math.round(fixture.stopAt-fixture.times.at(-1)) : null,
+        parsing:summary(timings.push),filter:summary(timings.paint),
+        uploadsPerSecond:+(timings.uploads.length*1000/elapsed).toFixed(2)};
     },after);
     console.log('probe',what,JSON.stringify(r));
     assert.deepEqual(errors,[]);

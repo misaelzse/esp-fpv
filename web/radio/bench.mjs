@@ -2,6 +2,7 @@
 // A command is generated only after a verified BENCH65 READY 2 response.
 export const neutral = Object.freeze({roll:1500, pitch:1500, yaw:1500, throttle:1000, horizon:false, air:false});
 const searchMs = 60000;
+export const commandMs = 40;
 
 export const modeNumber = value => value.air ? 2 : Number(value.horizon);
 export function modeMatches(number, reported) {
@@ -86,7 +87,7 @@ export class Bench {
     if (!this.check(now)) return;
     this.lastStep = now;
     if (this.sequence === 99999) this.stop('ended');
-    if (this.reason || this.waiting || now - this.sentAt < 40) return;
+    if (this.reason || this.waiting || now - this.sentAt < commandMs) return;
     this.sentAt = now;
     this.waiting = true;
     if (this.moving && this.requested !== modeNumber(this.demand)) {

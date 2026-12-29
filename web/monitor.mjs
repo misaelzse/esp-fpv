@@ -129,7 +129,9 @@ export function setupMonitor(videoMeasurements) {
   });
 
   let previous, lastPicture, lastRadio, lastLang;
-  return function update(mode, visible, lang, busy = false, radio = false) {
+  update.beforePicture=flight.beforePicture;
+  return update;
+  function update(mode, visible, lang, busy = false, radio = false) {
     const hasPicture = Boolean(visible);
     flight(mode,lang);
     if (lastLang !== lang) {

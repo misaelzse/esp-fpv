@@ -552,7 +552,7 @@ export function setupFlight(videoMeasurements) {
   document.addEventListener('visibilitychange',() => { if (document.hidden) pause(); });
   window.addEventListener('pagehide',() => { tx.close(); receiver.close(); });
   let initial=true;
-  return (mode,locale) => {
+  const update=(mode,locale) => {
     const blocked=mode==='sample' || mode==='file';
     // Let the operator explicitly release just the picture while disarmed.
     // USB loss or an arm transition still closes the session as before.
@@ -572,4 +572,6 @@ export function setupFlight(videoMeasurements) {
     else if (initial && (q.has('radio') || location.hash==='#radio')) showPanel();
     initial=false;
   };
+  update.beforePicture=cost=>tx.beforePicture(cost);
+  return update;
 }

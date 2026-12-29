@@ -1,10 +1,9 @@
 // A control session in which the drone can arm: DRIVE65 of radio/firmware/src/drive_protocol.h. Arm is a switch. The page
 // asks with it, the board checks, and only a report of the drone makes it armed. Telemetry is read as in the bench session.
-import {Bench, neutral, modeNumber, modeMatches} from './bench.mjs';
+import {Bench, neutral, modeNumber, modeMatches, commandMs} from './bench.mjs';
 
 export const benchLimit = 1200; // highest throttle, 20 % of the way
 const lastNumber = 99999;       // 1 follows
-const commandMs = 40;
 const searchMs = 60000;         // the battery of the drone may be connected after the start
 const pauseMs = 250;            // the board ends the session after 280 ms without a command
 const silenceMs = 1100;         // of the drone. The board waits for 1000 ms
