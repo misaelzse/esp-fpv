@@ -1,3 +1,5 @@
+import {hasColor} from './color.mjs';
+
 // The monitor can recolor a monochrome picture. Capture always reads the original.
 const palettes = {
   gray: [0x000000,0xffffff],
@@ -335,8 +337,8 @@ export function setupLook(current) {
   let pixels, sourceKind, useColor = true, wasTinted = false, available = false;
 
   function signalControls(picture,now) {
-    const visible = (sourceKind==='live' || sourceKind==='file') && picture?.width===160 &&
-      picture.height===(picture.pal ? 144 : 120) && look.palette==='gray';
+    const visible = (sourceKind==='live' || sourceKind==='file') && picture &&
+      hasColor(picture.width,picture.height,picture.pal) && look.palette==='gray';
     const fresh = visible && !!picture.chroma?.fresh(now);
     const tinted = fresh && useColor;
     if (box.hidden===visible) box.hidden = !visible;

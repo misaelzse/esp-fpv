@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {PictureLook} from '../look.mjs';
 import {test} from 'node:test';
-import {crc16,Picture,Stream,ChromaPlane} from '../stream.mjs';
+import {ChromaPlane} from '../color.mjs';
+import {crc16,Picture,Stream} from '../stream.mjs';
 
 for (const steady of [false,true]) test('old chroma stays with a stationary edge, not the departing object, smooth='+steady,()=>{
   const pic=new Picture(),look=new PictureLook();
@@ -121,7 +122,7 @@ test('an isolated chroma packet never claims video; no stale or duplicate colour
   s.push(packet(1,4,0,320,240));assert.equal(pic.chroma,null);
 });
 test('steady chroma cancels one-code flicker on flat color and follows moving edges on that packet',()=>{
-  const c=new ChromaPlane(120),data=new Uint8Array(40);
+  const c=new ChromaPlane(160,120),data=new Uint8Array(40);
   const y=new Uint8ClampedArray(160*120*4).fill(110);
   const valid=new Uint8Array(120);valid[0]=1;
   const pixel=steady=>{
@@ -150,7 +151,7 @@ test('steady chroma cancels one-code flicker on flat color and follows moving ed
   assert.deepEqual(pixel(true),pixel(false));
 });
 test('a small sustained shade reaches half strength on the second packet at both edges and the center',()=>{
-  const c=new ChromaPlane(120);
+  const c=new ChromaPlane(160,120);
   const data=new Uint8Array(40).fill(0x88);
   c.put(0,data,0);
   data.fill(0x79);
@@ -163,7 +164,7 @@ test('a small sustained shade reaches half strength on the second packet at both
   }
 });
 test('unsettled neighbors suppress an isolated shade without slowing a confirmed moving edge',()=>{
-  const c=new ChromaPlane(120);
+  const c=new ChromaPlane(160,120);
   const data=new Uint8Array(40).fill(0x88);
   c.put(0,data,0);
   data[20]=0x89;
@@ -177,7 +178,7 @@ test('unsettled neighbors suppress an isolated shade without slowing a confirmed
   assert.equal(c.blue[20],4);
 });
 test('over a saturated scene all full-scale black and white text stays neutral, midtones stay saturated',()=>{
-  const c=new ChromaPlane(120), valid=new Uint8Array(120); valid[0]=1;
+  const c=new ChromaPlane(160,120), valid=new Uint8Array(120); valid[0]=1;
   const raw=new Uint8ClampedArray(160*120*4);
   for (let i=0;i<160;i++) {
     const y=i%3===0?0:i%3===1?255:128;
@@ -197,7 +198,7 @@ test('over a saturated scene all full-scale black and white text stays neutral, 
   }
 });
 test('one-cell chroma spike is suppressed while wide edges and persistent changes track promptly',()=>{
-  const c=new ChromaPlane(120), data=new Uint8Array(40).fill(0x88);
+  const c=new ChromaPlane(160,120), data=new Uint8Array(40).fill(0x88);
   c.put(0,data,0);
   data[0]=data[20]=data[39]=0xe8;
   data[9]=data[10]=0x2a;
@@ -213,7 +214,7 @@ test('one-cell chroma spike is suppressed while wide edges and persistent change
   assert.equal(c.values[20],0x88);
 });
 test('steady weak signal stays smooth across slow rows but discards stale history',()=>{
-  const c=new ChromaPlane(120),data=new Uint8Array(40);
+  const c=new ChromaPlane(160,120),data=new Uint8Array(40);
   let err=0;
   for(let n=0;n<40;n++){
     c.put(4,data.fill(n%2?0x89:0x87),n*118);
@@ -227,7 +228,7 @@ for (const steady of [false,true]) test('partial RGB repaint matches a full repa
   const width=160,height=120,look=new PictureLook(),reference=new PictureLook();
   look.steady=reference.steady=steady;
   const pic={width,height,rgba:new Uint8ClampedArray(width*height*4),four:true,pal:false,
-    chroma:new ChromaPlane(height),seq:7,seen:new Uint8Array(height).fill(1)};
+    chroma:new ChromaPlane(160,height),seq:7,seen:new Uint8Array(height).fill(1)};
   const output=new Uint8ClampedArray(pic.rgba.length),raw=output.slice();
   const update=(y,v)=>{
     const end=(y+1)*width*4;
@@ -269,7 +270,7 @@ for (const steady of [false,true]) test('partial RGB repaint matches a full repa
   check(880,{top:115,height:5});
 });
 test('a dark saturated color survives a contrast curve that clips the displayed gray',()=>{
-  const c=new ChromaPlane(120),valid=new Uint8Array(120);
+  const c=new ChromaPlane(160,120),valid=new Uint8Array(120);
   const src=new Uint8ClampedArray(160*120*4).fill(17);
   src[0]=0; valid[0]=1;
   const out=new Uint8ClampedArray(src.length).fill(5);
@@ -287,7 +288,7 @@ test('CRC errors and impossible chroma layouts resync onto the next valid Y and 
   assert.deepEqual(texts,['STATUS ok']);
 });
 test('chroma interpolation is centred and cannot fill absent Y or bridge a long outage',()=>{
-  const c=new ChromaPlane(120), arr=new Uint8Array(40).fill(0x88);
+  const c=new ChromaPlane(160,120), arr=new Uint8Array(40).fill(0x88);
   arr[1]=0x8b;c.put(0,arr,8);
   c.put(4,arr.fill(0x89),8);
   const valid=new Uint8Array(120).fill(1);
