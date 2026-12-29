@@ -6,7 +6,7 @@ const old='time_ms,phase,rx_loss,mode,roll_us,pitch_us,yaw_us,throttle_us,arm_us
 const first='-120,before,1,lost,1500,1500,1500,885,1000,1000,600\n';
 const next='50,during,0,ANGL,1401,1500,1500,988,1000,1000,641\n';
 
-test('original AIR65 log keeps its time offsets and native RSSI units',()=>{
+test('original telemetry log keeps its time offsets and native RSSI units',()=>{
   const t=parseTelemetry('\uFEFF'+old+first+next);
   assert.equal(t.duration,170);
   assert.equal(t.value('mode',0),'lost');

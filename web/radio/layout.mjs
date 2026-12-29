@@ -92,7 +92,7 @@ export function layout() {
           <div><small data-alt="Voltage">Voltaje</small><b id="flightPower">—</b><span id="flightBatAge"></span></div>
         </div>
         <div id="flightActivity">
-          <div><span>Radio</span><span>AIR65</span><small>8 s</small></div>
+          <div><span>Radio</span><span data-alt="Drone">Dron</span><small>8 s</small></div>
           <canvas width="700" height="82" id="flightHistory" aria-hidden="true"></canvas>
         </div>
         <p id="flightCount"></p>
@@ -104,7 +104,7 @@ export function layout() {
       <input type="password" id="flightSecret" autocomplete="off" aria-describedby="flightHelp" enterkeyhint="done" minlength="1" autocorrect="off" spellcheck="false" autocapitalize="off">
       <button id="flightSave" data-alt="Link">Enlazar</button>
     </div>
-    <label id="flightSafety" hidden><input type="checkbox" id="flightSafe"><span data-alt="Bench only. Propellers removed, radio off, my AIR65 is secured.">Solo banco. Hélices retiradas, radio apagada y mi AIR65 sujeto.</span></label>
+    <label id="flightSafety" hidden><input type="checkbox" id="flightSafe"><span data-alt="Bench only. Propellers removed, radio off, drone secured.">Solo banco. Hélices retiradas, radio apagada y dron sujeto.</span></label>
     <div id="flightActions">
       <button class="action primary" id="flightConnect"></button>
       <button class="action" id="flightChoose" hidden data-alt="Choose another board">Elegir otra placa</button>

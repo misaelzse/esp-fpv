@@ -266,7 +266,7 @@ export function telemetryView(deck,{tr,offline,center}) {
     const disabled=running || !offline();
     load.disabled=open.disabled=store.disabled=disabled;
     store.hidden=open.hidden=!book?.rows.length;
-    const status=error ? tr('No se pudo leer el CSV. Usá un registro de ESP-FPV o AIR65.','Could not read this CSV. Select an ESP-FPV or AIR65 log.') :
+    const status=error ? tr('No se pudo leer el CSV. Elegí un registro de telemetría compatible.','Could not read this CSV. Choose a compatible telemetry log.') :
       book?.limited ? (disabled ? tr('Registro lleno. Detené la sesión para guardar.','Log full. Stop the session to save.') :
         tr('Registro lleno. Guardá el CSV.','Log full. Save the CSV.')) :
       book ? source+' · '+(running?tr('En vivo','Live'):tr('Última sesión','Last session'))+

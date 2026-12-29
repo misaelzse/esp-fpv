@@ -61,7 +61,8 @@ async function exercise(engine,base) {
     await loc('#telemetryLog [data-load]').waitFor();
     await file('time_ms,event,value\n0,xx,123\n');
     await ready(()=>document.querySelector('#telemetryLog p').textContent.includes('No se pudo'));
-    const csv=process.env.AIR65_LOG ? await fs.readFile(process.env.AIR65_LOG,'utf8') :
+    const externalLog=process.env.DRONE_LOG || process.env.AIR65_LOG;
+    const csv=externalLog ? await fs.readFile(externalLog,'utf8') :
       'time_ms,phase,rx_loss,mode,roll_us,pitch_us,yaw_us,throttle_us,arm_us,aux2_us,rssi\n'+
       '-10,before,1,lost,1500,1500,1500,885,1000,1000,0\n'+
       '90,during,0,ANGL,1400,1500,1400,988,1000,1000,640\n'+
@@ -69,10 +70,10 @@ async function exercise(engine,base) {
       '510,after,1,lost,1500,1500,1500,885,1000,1000,605\n';
     await loadText(csv);
     const seek=loc(dialog+' input');
-    assert.equal(await seek.getAttribute('max'),process.env.AIR65_LOG?'14965':'520');
+    assert.equal(await seek.getAttribute('max'),externalLog?'14965':'520');
     await click(dialog+' [data-play]');
     await ready(()=>Number(document.querySelector('#telemetryReplay input').value)>10);
-    await seek.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input'));},process.env.AIR65_LOG?'4000':'200');
+    await seek.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input'));},externalLog?'4000':'200');
     assert.match(await loc(dialog+' .telSummary').textContent(),/HOR/);
     assert.equal(await loc(dialog+' [data-metric=RAW]').isVisible(),true);
     assert.equal(await loc(dialog+' [data-metric=RSSI]').isVisible(),false);

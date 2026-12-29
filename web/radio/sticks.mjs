@@ -154,7 +154,7 @@ export class BenchInputs {
     }
   }
   tick(now, other = rest, throttleStays = false) {
-    // Same 340 ms ramp as the earlier bench, with a slower throttle.
+    // Use a 340 ms ramp for the three axes and 55% of that rate for the throttle.
     const step=this.last===null ? .1 : clamp((now-this.last)/340,0);
     const delta=Math.min(.22,step);
     this.last=this.held.size ? now : null;

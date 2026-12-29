@@ -1,6 +1,6 @@
 // node tools/draw-mark.mjs [--icons DIRECTORY]
 // rsvg-convert draws the social preview and optional launcher PNGs.
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -97,7 +97,8 @@ function render(name,content) {
   const result=spawnSync('rsvg-convert',['-o',fileURLToPath(new URL(name,media))],{input:content});
   if(result.status!==0) throw result.error||Error(result.stderr.toString());
 }
-render('preview.png',card);
+// Preserve the real bench preview. Only generate a fallback for a fresh media directory.
+if (!existsSync(new URL('preview.png',media))) render('preview.png',card);
 
 // One self-contained symbol in both viewers and in the offline copies.
 const favicon='data:image/svg+xml,'+encodeURIComponent(svg(96,96,'esp-fpv',`<g fill="${amber}">${small}</g>`));

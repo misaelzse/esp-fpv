@@ -23,7 +23,7 @@ Choose **Try without a board** for a [test card with channels](http://127.0.0.1:
 
 **Find my drone** scans the 48 channels. Compare the result with the transmitter. If the picture belongs to a different channel, press **Try next** or **Search again**. Tap the channel name for manual tuning, favorites and the last scan. The bars and tone indicate signal level. Stop recording before changing channels or size.
 
-| View on usbvideo23 | NTSC | PAL preview | Use |
+| View from usbvideo23 onward | NTSC | PAL preview | Use |
 | --- | --- | --- | --- |
 | **Fast** | 160 × 240 | 160 × 288 | Motion, two fields per picture |
 | **Detail** | 240 × 240 | 240 × 288 | Finer text, three fields |
@@ -31,7 +31,7 @@ Choose **Try without a board** for a [test card with channels](http://127.0.0.1:
 
 In **Controls**, use the three buttons by the channel. On usbvideo23 and later, computers start at **Sharp** and phones at **Automatic**. Versions 14–22 start at **Fast**. A confirmed choice takes priority. If USB drops rows for two seconds, the viewer temporarily steps down one size and shows **Reduced**. It keeps your saved preference and locks size while recording. **Automatic** returns the choice to the board. Earlier receivers can send 160 × 120 or 240 × 180 NTSC, and 160 × 144 or 240 × 216 PAL.
 
-**Image → Signal color** uses NTSC 4-bit video with a stable color burst. On usbvideo23, all three widths accept color. A fresh color packet changes the size hint to **Color signal**. Without fresh color the viewer shows **Luma only**. Earlier receivers may provide color only in Fast. Use **Smooth** to reduce noise. Tap the picture to hide controls and press Escape to restore them.
+**Image → Signal color** uses NTSC 4-bit video with a stable color burst. From usbvideo23 onward, all three widths accept color. A fresh color packet changes the size hint to **Color signal**. Without fresh color the viewer shows **Luma only**. Earlier receivers may provide color only in Fast. Use **Smooth** to reduce noise. Tap the picture to hide controls and press Escape to restore them.
 
 **Photo** and **Record** save locally without audio. Stop before closing the tab. Recording stops at five minutes or about 64 MiB. C5 captures use brightness data. USB cards retain their native color. Display filters and detection boxes stay out of the files.
 
@@ -46,7 +46,7 @@ The instruments show measured roll, pitch and relative heading. Heading is relat
 | Board | Role | Evidence |
 | --- | --- | --- |
 | ESP32-C6, native USB | Listen to remote channels | Experimental with radio sticks at rest. Telemetry preview |
-| ESP32-C3, native USB | Bench control | Simulated board and drone |
+| ESP32-C3, native USB | Bench control | Experimental. The BETAFPV Air75 responded to arming, throttle and disarming over `DRIVE65` on the bench. `BENCH65` used a simulated board and drone. |
 | ESP8266EX, 4 MiB, 160 MHz, CH340 | Bench control | Simulated board and drone |
 
 1. A new board offers **Link**. Enter your own ExpressLRS binding phrase. For ESP8266 hold **FLASH** while saving. The board retains a profile in flash. **Profile saved** alone does not indicate a live link.
@@ -67,7 +67,7 @@ Choose **Telemetry** to see the running graphs next to the image. Once disconnec
 ### Read the indicators
 
 - **fps** on the live C5 view counts complete pictures received each second. Every brightness row must pass its checksum under the same picture number. Repeated rows and optional color packets add nothing. This counter measures reception. The browser can display fewer pictures.
-- **≈** in settings divides rows received over USB or drawn by the viewer by picture height. The display can keep refreshing at 0 full fps. In an 8 s Air65 recording on R3 with usbvideo14 the C5 received 29.3 row equivalents per second, with 94.5 of 120 rows per picture at the median. Camera-to-screen delay is unknown.
+- **≈** in settings divides rows received over USB or drawn by the viewer by picture height. The display can keep refreshing at 0 full fps. In an 8 s Air75 recording on R3 with usbvideo14 the C5 received 29.3 row equivalents per second, with 94.5 of 120 rows per picture at the median. Camera-to-screen delay is unknown.
 - **Partial** means fewer than half the rows refreshed in 350 ms. It clears at 65% coverage. **Paused** means 400 ms without a brightness row. Try **Fast**, check the cable and confirm the transmitter channel.
 - **Image → Detect objects** runs locally with a confidence slider. Build the detector once for the source viewer using the commands below. The portable files include it. [Try the example](http://127.0.0.1:8785/?lang=en&demo=objects).
 
@@ -89,7 +89,7 @@ Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127
 
 **Buscar mi dron** recorre 48 canales. Compará el resultado con el transmisor. Si aparece otra imagen, tocá **Probar otro** o **Buscar de nuevo**. Tocá el nombre del canal para sintonizar a mano, ver favoritos y revisar el último barrido. Las barras y el tono indican el nivel de señal. Detené la grabación antes de cambiar de canal o tamaño.
 
-| Vista en usbvideo23 | NTSC | Vista previa PAL | Uso |
+| Vista desde usbvideo23 | NTSC | Vista previa PAL | Uso |
 | --- | --- | --- | --- |
 | **Rápido** | 160 × 240 | 160 × 288 | Movimiento, dos campos por imagen |
 | **Detalle** | 240 × 240 | 240 × 288 | Texto fino, tres campos |
@@ -97,7 +97,7 @@ Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127
 
 En **Controles** elegí el ancho junto al canal. Desde usbvideo23 las computadoras arrancan en **Nítido** y los teléfonos en **Automático**. Las versiones 14 a 22 arrancan en **Rápido**. Una elección confirmada tiene prioridad. Si el USB pierde filas durante dos segundos, el visor baja un tamaño y muestra **Ajustado**. Conserva tu preferencia y mantiene el tamaño fijo mientras grabás. **Automático** deja que la placa elija. Los receptores anteriores pueden entregar 160 × 120 o 240 × 180 en NTSC y 160 × 144 o 240 × 216 en PAL.
 
-**Imagen → Color de la señal** usa NTSC a 4 bits con una referencia estable de color. En usbvideo23 los tres anchos admiten color. El indicador cambia a **Color recibido** cuando llega información reciente de color y a **Solo brillo** cuando vence. Algunos receptores anteriores solo dan color en Rápido. Usá **Suavizar** para reducir el ruido. Tocá la imagen para ocultar los controles y presioná Escape para mostrarlos.
+**Imagen → Color de la señal** usa NTSC a 4 bits con una referencia estable de color. Desde usbvideo23 los tres anchos admiten color. El indicador cambia a **Color recibido** cuando llega información reciente de color y a **Solo brillo** cuando vence. Algunos receptores anteriores solo dan color en Rápido. Usá **Suavizar** para reducir el ruido. Tocá la imagen para ocultar los controles y presioná Escape para mostrarlos.
 
 **Foto** y **Grabar** guardan archivos locales sin audio. Detené la grabación antes de cerrar la pestaña. Se detiene a los cinco minutos o cerca de 64 MiB. Las capturas de la C5 usan el brillo. Las capturadoras conservan el color original. Los filtros y los recuadros de detección quedan fuera de los archivos.
 
@@ -112,7 +112,7 @@ Los instrumentos muestran alabeo, cabeceo y rumbo relativo a la referencia del d
 | Placa | Función | Pruebas |
 | --- | --- | --- |
 | ESP32-C6, USB nativo | Escuchar el mando | Experimental con la radio en reposo. Telemetría en vista previa |
-| ESP32-C3, USB nativo | Control en banco | Placa y dron simulados |
+| ESP32-C3, USB nativo | Control en banco | Experimental. El BETAFPV Air75 respondió al armado, al gas y al desarmado con `DRIVE65` en banco. Se probó `BENCH65` con placa y dron simulados. |
 | ESP8266EX, 4 MiB, 160 MHz, CH340 | Control en banco | Placa y dron simulados |
 
 1. Una placa nueva ofrece **Enlazar**. Escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar. La placa conserva el perfil en la memoria flash. **Perfil guardado** por sí solo no confirma una conexión.
@@ -133,7 +133,7 @@ Abrí **Telemetría** para ver los gráficos junto a la imagen. Después de desc
 ### Leer los indicadores
 
 - **fps** en vivo con la C5 cuenta imágenes completas recibidas por segundo. Todas las filas de brillo deben llegar con el mismo número de imagen y pasar la verificación. Las filas repetidas y los paquetes de color no suman. Este contador mide recepción. El navegador puede dibujar menos imágenes.
-- **≈** en los ajustes divide las filas recibidas por USB o dibujadas por el visor por la altura de la imagen. La imagen puede renovarse aun con 0 fps completos. En una toma de 8 s del Air65 en R3 con usbvideo14, la C5 recibió 29,3 imágenes equivalentes por segundo, con una mediana de 94,5 filas de 120 por imagen. Se desconoce la demora de la cámara a la pantalla.
+- **≈** en los ajustes divide las filas recibidas por USB o dibujadas por el visor por la altura de la imagen. La imagen puede renovarse aun con 0 fps completos. En una toma de 8 s del Air75 en R3 con usbvideo14, la C5 recibió 29,3 imágenes equivalentes por segundo, con una mediana de 94,5 filas de 120 por imagen. Se desconoce la demora de la cámara a la pantalla.
 - **Parcial** aparece cuando se renueva menos de la mitad de las filas en 350 ms. Se apaga al llegar al 65 %. **Pausa** indica 400 ms sin filas de brillo. Probá **Rápido**, revisá el cable y confirmá el canal del transmisor.
 - **Imagen → Detectar objetos** funciona localmente con un ajuste de confianza. Para el visor desde el código fuente prepará el detector una vez con los comandos siguientes. Los archivos portátiles lo incluyen. [Probar el ejemplo](http://127.0.0.1:8785/?lang=es&demo=objects).
 
@@ -151,6 +151,9 @@ node --test web/tests/*.test.mjs
 node web/tests/recording.mjs web/sample.stream
 node web/tests/colors.cjs chromium
 node web/tests/modes.cjs chromium
+for test in arm aux console control-sizes reopen station telemetry; do
+  node "web/tests/$test.cjs" chromium
+done
 node web/tests/continuity.cjs
 node web/tests/recovery.cjs
 node web/tests/smooth.cjs
@@ -170,7 +173,9 @@ done
 - [TensorFlow.js COCO-SSD](https://github.com/tensorflow/tfjs-models/tree/master/coco-ssd) · SSDLite MobileNet V2 · [Chelsea](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.chelsea) · Stefan van der Walt · CC0 · [Notices / Avisos](NOTICE-model.txt)
 - [Web Serial](https://developer.chrome.com/docs/capabilities/serial/) · [WebUSB](https://developer.chrome.com/docs/capabilities/usb) · [getUserMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 
-The radio illustration is drawn by `radio/layout.mjs` from the received channels. El dibujo del mando se genera en `radio/layout.mjs` con los canales recibidos.
+The radio illustration is drawn by `radio/layout.mjs` from the received channels.
+
+El dibujo del mando se genera en `radio/layout.mjs` con los canales recibidos.
 
 ### Reference decoder / Decodificador de referencia
 

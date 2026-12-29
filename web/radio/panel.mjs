@@ -24,8 +24,8 @@ const labels = {
   ended:['Prueba finalizada','Test complete'],
   watch:['Esperando la radio…','Waiting for the radio…'],
   noReturn:['Radio · Telemetría apagada','Radio · Telemetry off'],
-  radio:['Radio · Buscando al AIR65…','Radio · Waiting for AIR65…'],
-  air:['Radio y AIR65 en línea','Radio and AIR65 online'],
+  radio:['Radio · Buscando al dron…','Radio · Waiting for the drone…'],
+  air:['Radio y dron en línea','Radio and drone online'],
   mismatch:['El modelo no coincide','Model mismatch'],
   setup:['Enlazar','Link'],
   retrySetup:['No se guardó la frase','Phrase was not saved'],
@@ -33,13 +33,13 @@ const labels = {
   ready:['Perfil guardado · Radio apagada','Profile saved · Radio off'],
   start:['Preparando el enlace…','Preparing link…'],
   search:['Ahora conectá la batería del dron','Now connect the drone’s battery'],
-  live:['AIR65 · Mando desarmado','AIR65 · Disarmed controls'],
-  notFound:['Sin respuesta del AIR65','No reply from AIR65'],
+  live:['Mando desarmado','Disarmed controls'],
+  notFound:['Sin respuesta del dron','No reply from the drone'],
   padLost:['Mando USB desconectado · Prueba detenida','USB controller disconnected · Test stopped'],
   invalid:['Respuesta USB inesperada','Unexpected USB response'],
   refused:['La placa rechazó la prueba','Board refused the test'],
   unsafe:['Estado de vuelo inesperado','Unexpected flight state'],
-  lost:['Se perdió el retorno del AIR65','AIR65 replies stopped'],
+  lost:['El dron dejó de responder','Drone stopped responding'],
   paused:['Prueba detenida al salir de la pantalla','Test stopped when screen lost focus'],
   stopped:['Transmisión detenida','Transmission stopped'],
   unsupported:['Este navegador no ofrece Web Serial','Web Serial is unavailable here'],
@@ -193,10 +193,10 @@ export function setupFlight(videoMeasurements) {
     if (which==='notFound') return tr('Desconectá la batería. Volvé a conectar la placa y tocá Iniciar antes de poner la batería.',
       'Disconnect the battery. Reconnect the board and press Start before plugging the battery back in.');
     if (which==='padLost') return tr('Revisá el mando y volvé a iniciar en reposo.','Check the controller and restart with centered sticks.');
-    if (which==='watch') return tr('Perfil guardado. El AIR65 puede estar quieto.','Profile saved. AIR65 can stay still.');
-    if (which==='lost') return tr('Revisá la vinculación y la alimentación del AIR65 antes de volver a probar.','Check the AIR65 binding and power before testing again.');
-    if (isRx()) return tr('Conectá solo la C6. Si es nueva, elegí Enlazar para escuchar tu radio y el AIR65.',
-                          'Connect only the C6. If new, choose Link to listen to your radio and AIR65.');
+    if (which==='watch') return tr('Perfil guardado. Podés dejar el dron quieto.','Profile saved. The drone can stay still.');
+    if (which==='lost') return tr('Revisá la vinculación y la alimentación del dron antes de volver a probar.','Check the drone’s binding and power before trying again.');
+    if (isRx()) return tr('Conectá solo la C6. Si es nueva, elegí Enlazar para escuchar tu radio y el dron.',
+                          'Connect only the C6. If new, choose Link to listen to your radio and drone.');
     return (kind==='esp8266' ? tr('Experimental · CH340. ','Experimental · CH340. ') : '')+
       tr('Conectá por USB. Si es nueva, elegí Enlazar. La radio queda apagada hasta iniciar.', 'Connect over USB. If new, choose Link. Radio stays off until you start.');
   }
@@ -219,7 +219,7 @@ export function setupFlight(videoMeasurements) {
     $('flightRoles').hidden=transmitting || (consoleOn && connected && !rx);
     $('flightTitle').dataset.board=name();
     $('flightTitle').textContent='Radio · '+(rx?'RX':'TX')+($('flightRoles').hidden || phase==='watch'?' · '+name():'');
-    put($('flightState'), show === 'idle' ? rx ? 'Radio  /  AIR65' : name()+tr(' · Banco',' · Bench') : tr(...labels[show]));
+    put($('flightState'), show === 'idle' ? rx ? tr('Radio  /  Dron','Radio  /  Drone') : name()+tr(' · Banco',' · Bench') : tr(...labels[show]));
     put($('flightHelp'),help(show));
     if (phase==='ready' && tx.session?.older) {
       put($('flightState'),armTexts[lang].older);
