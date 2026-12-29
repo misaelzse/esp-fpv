@@ -21,8 +21,8 @@ The projects that esp-fpv builds on, the parts it uses from each one, and relate
 | [esp32-s3-elrs-receiver](https://github.com/villimikko/esp32-s3-elrs-receiver) by villimikko | LoRa decoder and sampling on the ESP8266 | `radio/esp8266` | GPL-3.0-or-later |
 | [ESP-AnalogRadio](https://github.com/kaboom748/ESP-AnalogRadio) by kaboom748 | Radio registers of the ESP8266 | `radio/esp8266` | GPL-3.0 |
 | [ESP8266_2.4GHz_SSB_TRX](https://github.com/SP8ESA/ESP8266_2.4GHz_SSB_TRX) by SP8ESA | Radio registers of the ESP8266 | `radio/esp8266` | MIT |
-| [ESP32-DATV](https://github.com/SP8ESA/ESP32-DATV) by SP8ESA | Reference for the hardware sequence of the ESP32-C3 transmitter | `radio/firmware/src/lora_playback.h` | PolyForm Noncommercial 1.0.0 |
-| [LiteRadio 3 photo](https://betafpv.com/products/literadio-3-radio-transmitter) by BETAFPV | Picture of the switches | `web/radio`, `android` | Rights of BETAFPV |
+| [ChiplessLRS](https://github.com/HoarderSam/ChiplessLRS) by HoarderSam | First port to the ESP32-C3 and the way to send LoRa | `radio/firmware/src/lora_send.h` | GPL-3.0 |
+| [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx) by whstudio123 | Frequency register of the tone generator | `radio/firmware/src/lora_send.h` | GPL-3.0-or-later |
 | [Gradle](https://github.com/gradle/gradle) | Build of the Android app | `android` | Apache-2.0 |
 
 ### License texts
@@ -30,11 +30,8 @@ The projects that esp-fpv builds on, the parts it uses from each one, and relate
 | Part | License | Notices |
 | --- | --- | --- |
 | `video/firmware` | [GPL-3.0-only](../video/firmware/LICENSE) | [NOTICE](../video/firmware/NOTICE) |
-| `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Receiver](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
+| `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Radio](../radio/NOTICE), [receiver](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
 | Third-party parts of `web` | [MIT, c5vrx-groundstation](../web/LICENSE-groundstation.txt) | [Apache-2.0, model and photo](../web/NOTICE-model.txt) |
-| Transmit sequence in `radio/firmware/src/lora_playback.h` | [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | Required Notice: Copyright (c) 2026 SP8ESA (https://github.com/SP8ESA) |
-
-**The transmit sequence follows ESP32-DATV, whose license excludes commercial use. The GPL does not allow that restriction.**
 
 ### Related projects
 
@@ -82,8 +79,8 @@ Los proyectos en los que se basa esp-fpv, las partes que usa de cada uno y proye
 | [esp32-s3-elrs-receiver](https://github.com/villimikko/esp32-s3-elrs-receiver), de villimikko | Decodificador LoRa y muestreo en la ESP8266 | `radio/esp8266` | GPL-3.0-or-later |
 | [ESP-AnalogRadio](https://github.com/kaboom748/ESP-AnalogRadio), de kaboom748 | Registros de radio de la ESP8266 | `radio/esp8266` | GPL-3.0 |
 | [ESP8266_2.4GHz_SSB_TRX](https://github.com/SP8ESA/ESP8266_2.4GHz_SSB_TRX), de SP8ESA | Registros de radio de la ESP8266 | `radio/esp8266` | MIT |
-| [ESP32-DATV](https://github.com/SP8ESA/ESP32-DATV), de SP8ESA | Referencia para la secuencia de hardware del transmisor de la ESP32-C3 | `radio/firmware/src/lora_playback.h` | PolyForm Noncommercial 1.0.0 |
-| [Foto de la LiteRadio 3](https://betafpv.com/products/literadio-3-radio-transmitter), de BETAFPV | Imagen de los interruptores | `web/radio`, `android` | Derechos de BETAFPV |
+| [ChiplessLRS](https://github.com/HoarderSam/ChiplessLRS), de HoarderSam | Primera versión para la ESP32-C3 y forma de transmitir LoRa | `radio/firmware/src/lora_send.h` | GPL-3.0 |
+| [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx), de whstudio123 | Registro de frecuencia del generador de tono | `radio/firmware/src/lora_send.h` | GPL-3.0-or-later |
 | [Gradle](https://github.com/gradle/gradle) | Compilación de la app de Android | `android` | Apache-2.0 |
 
 ### Textos de las licencias
@@ -91,11 +88,8 @@ Los proyectos en los que se basa esp-fpv, las partes que usa de cada uno y proye
 | Parte | Licencia | Avisos |
 | --- | --- | --- |
 | `video/firmware` | [GPL-3.0-only](../video/firmware/LICENSE) | [NOTICE](../video/firmware/NOTICE) |
-| `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Receptor](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
+| `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Radio](../radio/NOTICE), [receptor](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
 | Partes de terceros en `web` | [MIT, c5vrx-groundstation](../web/LICENSE-groundstation.txt) | [Apache-2.0, modelo y foto](../web/NOTICE-model.txt) |
-| Secuencia de transmisión en `radio/firmware/src/lora_playback.h` | [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) | Required Notice: Copyright (c) 2026 SP8ESA (https://github.com/SP8ESA) |
-
-**La secuencia de transmisión sigue a ESP32-DATV, cuya licencia excluye el uso comercial. La GPL no permite esa restricción.**
 
 ### Proyectos relacionados
 
