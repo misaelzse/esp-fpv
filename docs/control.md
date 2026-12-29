@@ -2,7 +2,7 @@
 
 Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, states and commands.
 
-**Preview** · **Vista previa** · [English](#english) · [Español](#español) · [Install and link](usb-radio.md)
+**Experimental** · [English](#english) · [Español](#español) · [Install and link](usb-radio.md)
 
 > [!WARNING]
 > **USE AT YOUR OWN RISK.** The motors can turn. For bench use, without warranty of any kind. **Do not fly with it.** Remove the propellers, secure the drone, turn its own remote control off and use a single transmitter.
@@ -19,13 +19,13 @@ Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, stat
 | [Android](phone-apps.md) | Sticks, mode and arming | Sticks and mode, arming off |
 | Sessions | `BENCH65`, `DRIVE65` | `BENCH65` |
 | Physical stop | **BOOT** | **FLASH** |
-| State | [Preview](usb-radio.md#status) | [Preview](usb-radio.md#status) |
-| Verified with | Simulated board and drone. An earlier build armed a BETAFPV Air65 for 2 seconds | Simulated board and drone |
+| State | [Experimental](usb-radio.md#status) | [Preview](usb-radio.md#status) |
+| Verified with | `DRIVE65`: BETAFPV Air65. `BENCH65`: simulated board and drone, and the Air65 with an earlier build | Simulated board and drone |
 
 | Session | Arming | Sticks while armed | State | Verified with |
 | --- | --- | --- | --- | --- |
 | `BENCH65` | A button that is held, for 2 seconds at most | Centered | Preview | Simulated board and drone |
-| `DRIVE65` | A switch on the screen, without a time limit | Free | Preview | Simulated board and drone |
+| `DRIVE65` | A switch on the screen, without a time limit | Free | Experimental | BETAFPV Air65: arming, throttle and disarming on a bench |
 
 In a `DRIVE65` session the motors turn for as long as the switch is on. No button of the board takes part in arming. **BOOT** stops both kinds of session.
 
@@ -195,13 +195,13 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 | [Android](phone-apps.md#español) | Sticks, modo y armado | Sticks y modo, sin armado |
 | Sesiones | `BENCH65`, `DRIVE65` | `BENCH65` |
 | Parada física | **BOOT** | **FLASH** |
-| Estado | [Vista previa](usb-radio.md#estado) | [Vista previa](usb-radio.md#estado) |
-| Verificado con | Placa y dron simulados. Una versión anterior armó un BETAFPV Air65 durante 2 segundos | Placa y dron simulados |
+| Estado | [Experimental](usb-radio.md#estado) | [Vista previa](usb-radio.md#estado) |
+| Verificado con | `DRIVE65`: BETAFPV Air65. `BENCH65`: placa y dron simulados, y el Air65 con una versión anterior | Placa y dron simulados |
 
 | Sesión | Armado | Sticks con el dron armado | Estado | Verificado con |
 | --- | --- | --- | --- | --- |
 | `BENCH65` | Un botón que se mantiene apretado, 2 segundos como máximo | Centrados | Vista previa | Placa y dron simulados |
-| `DRIVE65` | Una llave en la pantalla, sin límite de tiempo | Libres | Vista previa | Placa y dron simulados |
+| `DRIVE65` | Una llave en la pantalla, sin límite de tiempo | Libres | Experimental | BETAFPV Air65: armado, gas y desarmado en banco |
 
 En una sesión `DRIVE65` los motores giran mientras la llave está arriba. Ningún botón de la placa interviene en el armado. **BOOT** detiene los dos tipos de sesión.
 

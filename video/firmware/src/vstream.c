@@ -3,7 +3,6 @@
 #include <string.h>
 #include "testcard.h"
 
-#define CARRIED_MAX 3u           /* field starts slept through before one is looked at */
 #define WAIT_LINES 32u           /* 2 ms: longest wait of a packet */
 #define REST_LINES 64u           /* 4 ms: time for a full port to empty before rows are repeated */
 
@@ -153,12 +152,7 @@ static void make_packet(vs_t *s, unsigned row)
     s->has_color = vm_row_has_color(s->size, row) && s->four_bit && !s->trk.free_run && make_color(s);
 }
 
-bool vs_time_to_sleep(vs_t *s)
-{
-    if (!vc_in_blanking(&s->trk) || s->trk.field == s->slept_field || s->trk.carried >= CARRIED_MAX) return false;
-    s->slept_field = s->trk.field;
-    return true;
-}
+bool vs_time_to_sleep(vs_t *s) { return vc_may_sleep(&s->trk, &s->slept_field); }
 
 int vs_step(vs_t *s)
 {

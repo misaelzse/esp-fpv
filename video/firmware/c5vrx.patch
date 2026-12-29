@@ -1,13 +1,14 @@
 diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
-index 066e9d7..5faa33a 100644
+index 066e9d7..99ff70e 100644
 --- a/main/CMakeLists.txt
 +++ b/main/CMakeLists.txt
-@@ -4,19 +4,22 @@ idf_component_register(
+@@ -4,19 +4,23 @@ idf_component_register(
          "control.c" "calibration.c" "calibration_sphase.c" "calibration_filter.c" "calibration_dc.c"
          "calibration_bench.c" "menu.c" "menu_ui.c" "menu_raster.c" "analog_video_detect.c"
          "experimental.c" "experimental_phy.c" "settings.c" "console.c" "profile.c" "diag.c" "flightlog.c" "sense_lab.c"
 +        # USB video (console V/B): CPU rows from the raw ring to the USB port.
 +        "usb_video.c" "usb_port.c" "ring_source.c" "vstream.c" "vidcap.c" "chroma.c" "vidrow.c" "vidmode.c" "testcard.c"
++        "rawline.c" "phase_code.c"
 +        "board_temperature.c"
      INCLUDE_DIRS "."
      REQUIRES esp_wifi esp_phy nvs_flash esp_event esp_netif esp_driver_parlio
@@ -407,7 +408,7 @@ index 21cdcdc..f6b7c00 100644
      window_stats_t w;
      const bool copied = collect_stats(24, &w, true);
 diff --git a/main/console.c b/main/console.c
-index fd6693b..f1058ee 100644
+index fd6693b..fd01b91 100644
 --- a/main/console.c
 +++ b/main/console.c
 @@ -1,6 +1,7 @@
@@ -437,7 +438,7 @@ index fd6693b..f1058ee 100644
  }
  
  /* 8190 contiguous IQ bytes as hex lines (tools/capture_iq_snapshot.py). */
-@@ -199,11 +201,13 @@ static void help(void)
+@@ -199,11 +201,14 @@ static void help(void)
             "  I IQ snapshot, J bench frame sweep (one frame of IQ, still camera; tools/frame_sweep.py), o menu open/close, n/x menu next/select, c next channel, b next band, s scan,\n"
             "  v video standard AUTO/NTSC/PAL, f analog filter AUTO/NARROW/NORMAL/WIDE (this boot; calibrated classes),\n"
             "  e close menu (web menu direct controls),\n"
@@ -449,10 +450,11 @@ index fd6693b..f1058ee 100644
             "  S + suite key: bench PHY sensitivity lab with the VTX ON (docs/PHY_SENSITIVITY_LAB.md),\n"
 +           "  V USB video on/off (binary rows, as in docs/usb-video.md), B USB video 8-bit <-> 4-bit, @R3 channel by name,\n"
 +           "  P next size of the USB video (automatic, fast, normal, sharp), p automatic size, t its test picture on/off,\n"
++           "  r whole lines of the signal instead of rows, q finer, w with every sample; again: rows,\n"
             "  ` reboot to USB download (flashing)\n");
  }
  
-@@ -219,7 +223,7 @@ static void usb_reader_task(void *arg)
+@@ -219,7 +224,7 @@ static void usb_reader_task(void *arg)
      for (;;) {
          for (unsigned k = 0; k < 64; ++k) {
              uint8_t c;
@@ -461,7 +463,7 @@ index fd6693b..f1058ee 100644
              if (c == '`') rf_reboot_to_download();   /* never returns */
              (void)xQueueSend(s_keys, &c, 0);
          }
-@@ -229,11 +233,19 @@ static void usb_reader_task(void *arg)
+@@ -229,11 +234,19 @@ static void usb_reader_task(void *arg)
              beat = esp_timer_get_time();
              printf("HB t_s=%lld stage=%s gain=%u menu=%u startup=%u busy=%u\n", beat / 1000000, s_boot_stage,
                     s_current_gain, s_menu_active, calibration_in_startup(), menu_status_active());
@@ -481,7 +483,7 @@ index fd6693b..f1058ee 100644
  static void console_task(void *arg)
  {
      (void)arg;
-@@ -241,6 +253,7 @@ static void console_task(void *arg)
+@@ -241,6 +254,7 @@ static void console_task(void *arg)
          uint8_t c;
          static int64_t sense_until;   /* S waits 5 s for the suite key */
          static int64_t level_until;   /* l waits 5 s for the OUTPUT digit */
@@ -489,7 +491,7 @@ index fd6693b..f1058ee 100644
          while (xQueueReceive(s_keys, &c, pdMS_TO_TICKS(100)) == pdTRUE) {
              if (sense_until && esp_timer_get_time() < sense_until && sense_lab_suite_valid((char)c)) {
                  sense_until = 0;
-@@ -249,6 +262,14 @@ static void console_task(void *arg)
+@@ -249,6 +263,14 @@ static void console_task(void *arg)
                  continue;
              }
              sense_until = 0;
@@ -504,7 +506,7 @@ index fd6693b..f1058ee 100644
              if (level_until) {
                  const bool waiting = esp_timer_get_time() < level_until;
                  level_until = 0;
-@@ -270,7 +291,14 @@ static void console_task(void *arg)
+@@ -270,7 +292,17 @@ static void console_task(void *arg)
              case 'I': snapshot(); break;
              case 'J': frame_sweep(); break;
              case 'F': filter_request(); break;
@@ -516,11 +518,14 @@ index fd6693b..f1058ee 100644
 +            case 'P': usb_video_next_size(); break;
 +            case 'p': usb_video_auto_size(); break;
 +            case 't': usb_video_toggle_test(); break;
++            case 'r': usb_video_toggle_coded_lines(); break;
++            case 'q': usb_video_toggle_fine_lines(); break;
++            case 'w': usb_video_toggle_sample_lines(); break;
 +            case '@': channel_keys = 1; break;
              case 'C': calibration_dump_request(); break;
              case 'D': diag_report(); break;
              case 'M': receiver_print_map(); break;
-@@ -306,10 +334,12 @@ static void console_task(void *arg)
+@@ -306,10 +338,12 @@ static void console_task(void *arg)
  
  void console_start(void)
  {
@@ -922,7 +927,7 @@ index a044b7e..2529d55 100644
      vTaskDelete(s_observer);
      s_observer = s_sentinel = NULL;
 diff --git a/main/receiver.h b/main/receiver.h
-index 6b56f3b..826a34b 100644
+index 6b56f3b..32510dc 100644
 --- a/main/receiver.h
 +++ b/main/receiver.h
 @@ -57,6 +57,7 @@ extern uint8_t s_raw_ring[RAW_RING_BYTES];
@@ -941,7 +946,7 @@ index 6b56f3b..826a34b 100644
  void control_start(void);
  bool control_prepare(void); /* reserve control stack/TCB and command queue before driver allocations */
  video_standard_t menu_standard(void);
-@@ -360,6 +362,17 @@ bool blob_store(const char *key, const void *data, size_t size);
+@@ -360,6 +362,20 @@ bool blob_store(const char *key, const void *data, size_t size);
  
  /* ---- console.c ---- */
  void console_start(void);
@@ -954,6 +959,9 @@ index 6b56f3b..826a34b 100644
 +void usb_video_next_size(void);     /* console P: automatic, fast, normal, sharp */
 +void usb_video_auto_size(void);     /* console p */
 +void usb_video_toggle_test(void);   /* console t: made-up picture, no transmitter needed */
++void usb_video_toggle_coded_lines(void);    /* console r: whole lines of the signal instead of rows */
++void usb_video_toggle_fine_lines(void);     /* console q: the same in finer steps */
++void usb_video_toggle_sample_lines(void);   /* console w: the same with every sample */
 +bool usb_video_running(void);       /* gain, AFC and drift monitor look less often meanwhile */
 +bool usb_video_showing(void);       /* a picture is on its way, or was a moment ago: no automatic flash writes */
  const char *firmware_id(void);   /* "<version>+<commit 12>", the fw= field of log lines */
@@ -984,7 +992,7 @@ index 6e636eb..17944bd 100644
      REG32(HP_SRAM_USAGE) &= ~0x00010f00u;
      (void)esp_wifi_stop();
 diff --git a/main/transport.c b/main/transport.c
-index f92dc52..c2a1336 100644
+index f92dc52..e4845bc 100644
 --- a/main/transport.c
 +++ b/main/transport.c
 @@ -98,6 +98,7 @@ DMA_ATTR __attribute__((aligned(64))) static dma_descriptor_t s_live_tx_nodes[LI
@@ -1012,7 +1020,170 @@ index f92dc52..c2a1336 100644
      __asm__ __volatile__("fence rw, rw" ::: "memory");
      return count;
  }
-@@ -981,6 +983,7 @@ void rx_clock_slip(uint32_t us)
+@@ -792,7 +794,15 @@ int ring_node_index(uint32_t addr)
+     return -1;
+ }
+ 
+-static uint32_t rx_active_addr(void) { return AHB_DMA.channel[s_rx_dma_ch].in.in_dscr_bf0.val; }
++static uint32_t rx_named_addr(void) { return AHB_DMA.channel[s_rx_dma_ch].in.in_dscr_bf0.val; }
++
++/* As in ring_source.c, BF0 is fetched ahead. The previous node can still be
++ * receiving bytes, so only the data before that node are complete. */
++static int rx_filling_node(uint32_t address)
++{
++    const int named = ring_node_index(address);
++    return named < 0 ? -1 : named ? named - 1 : s_rx_node_count - 1;
++}
+ 
+ static bool completed_plan(int active, size_t need, control_copy_plan_t *out)
+ {
+@@ -816,7 +826,7 @@ bool copy_control_window(uint8_t *dst, size_t bytes)
+      * (GDMA, timers) still run. */
+     vTaskSuspendAll();
+     int64_t start = esp_timer_get_time();
+-    int active = ring_node_index(rx_active_addr());
++    int active = rx_filling_node(rx_named_addr());
+     if (active < 0) {
+         ++s_control_copy.pointer_invalid;
+         (void)xTaskResumeAll();
+@@ -837,7 +847,7 @@ bool copy_control_window(uint8_t *dst, size_t bytes)
+     }
+     sync_dma_m2c(src, bytes);
+     memcpy(dst, src, bytes);
+-    int after = ring_node_index(rx_active_addr());
++    int after = rx_filling_node(rx_named_addr());
+     const int64_t took = esp_timer_get_time() - start;
+     (void)xTaskResumeAll();
+     if ((uint64_t)took > s_control_copy.max_us) s_control_copy.max_us = (uint32_t)took;
+@@ -856,7 +866,7 @@ bool copy_probe_window(uint8_t dst[PROBE_BYTES], int *node)
+     static const size_t offset[PROBE_REGIONS] = {512u, 1536u, 2560u, 4028u};
+     if (s_rx_dma_ch < 0 || s_rx_node_count < 2) return false;
+     int64_t start = esp_timer_get_time();
+-    int active = ring_node_index(rx_active_addr());
++    int active = rx_filling_node(rx_named_addr());
+     if (active < 0) return false;
+     control_copy_plan_t plan;
+     if (!completed_plan(active, CONTROL_BYTES, &plan)) return false;
+@@ -868,7 +878,7 @@ bool copy_probe_window(uint8_t dst[PROBE_BYTES], int *node)
+         memcpy(dst + r * PROBE_REGION_BYTES, src + offset[r], PROBE_REGION_BYTES);
+     }
+     const uint64_t took = (uint64_t)(esp_timer_get_time() - start);
+-    const int after = ring_node_index(rx_active_addr());
++    const int after = rx_filling_node(rx_named_addr());
+     if (took > 300 || after < 0 || !control_copy_current(&plan, (unsigned)s_rx_node_count,
+         (unsigned)active, (unsigned)after, took, IQ_RATE_HZ)) return false;
+     if (node) *node = (int)plan.index;
+@@ -879,25 +889,33 @@ bool copy_sentinel_window(uint8_t dst[64])
+ {
+     if (s_rx_dma_ch < 0 || s_rx_node_count < 3) return false;
+     const int64_t start = esp_timer_get_time();
+-    const int active = ring_node_index(rx_active_addr());
++    const int active = rx_filling_node(rx_named_addr());
+     control_copy_plan_t plan;
+     if (!completed_plan(active, 1984u + 64u, &plan)) return false;
+     uint8_t *src = s_rx_nodes[plan.index].buffer;
+     if (!src || src < s_raw_ring || src + 2048u > s_raw_ring + sizeof(s_raw_ring)) return false;
+     sync_dma_m2c(src + 1984u, 64u);
+     memcpy(dst, src + 1984u, 64u);
+-    const int after = ring_node_index(rx_active_addr());
++    const int after = rx_filling_node(rx_named_addr());
+     return after >= 0 && control_copy_current(&plan, (unsigned)s_rx_node_count,
+         (unsigned)active, (unsigned)after, (uint64_t)(esp_timer_get_time() - start), IQ_RATE_HZ);
+ }
+ 
+-/* 8190 contiguous bytes (204.75 us) ending where the active descriptor
+- * began, valid only if RX could not have reached them during the copy. */
+-bool copy_snapshot(uint8_t *dst)
++static bool snapshot_current(size_t end, size_t copied, size_t safe, int64_t start)
+ {
+-    if (s_rx_dma_ch < 0 || s_rx_node_count < 4) return false;
+-    int64_t start = esp_timer_get_time();
+-    int active = ring_node_index(rx_active_addr());
++    const uint64_t elapsed = (uint64_t)(esp_timer_get_time() - start);
++    const int later = rx_filling_node(rx_named_addr());
++    if (later < 0) return false;
++    const size_t total = sizeof(s_raw_ring), after = (size_t)(s_rx_nodes[later].buffer - s_raw_ring);
++    return c5v4_snapshot_current(total, copied, (after + total - end) % total, s_rx_nodes[later].length,
++                                 elapsed, safe, IQ_RATE_HZ);
++}
++
++/* Use the descriptor observed at the timestamp, even if the short final
++ * descriptor ends between the observation and the copy. */
++static bool snapshot_before(uint8_t *dst, uint32_t address, int64_t start)
++{
++    const int active = rx_filling_node(address);
+     if (active < 0) return false;
+     uintptr_t base = (uintptr_t)s_raw_ring, first = (uintptr_t)s_rx_nodes[0].buffer;
+     if (first < base || first - base >= sizeof(s_raw_ring)) return false;
+@@ -916,12 +934,14 @@ bool copy_snapshot(uint8_t *dst)
+     memcpy(dst, s_raw_ring + plan.offset, plan.first);
+     size_t rest = C5V4_LEVEL_SAMPLE_BYTES - plan.first;
+     if (rest) { sync_dma_m2c(s_raw_ring, rest); memcpy(dst + plan.first, s_raw_ring, rest); }
+-    uint64_t elapsed = (uint64_t)(esp_timer_get_time() - start);
+-    int later = ring_node_index(rx_active_addr());
+-    if (later < 0) return false;
+-    size_t after = (size_t)(s_rx_nodes[later].buffer - s_raw_ring);
+-    return c5v4_snapshot_current(total, C5V4_LEVEL_SAMPLE_BYTES, (after + total - end) % total,
+-                                 s_rx_nodes[later].length, elapsed, plan.safe_bytes, IQ_RATE_HZ);
++    return snapshot_current(end, C5V4_LEVEL_SAMPLE_BYTES, plan.safe_bytes, start);
++}
++
++bool copy_snapshot(uint8_t *dst)
++{
++    if (s_rx_dma_ch < 0 || s_rx_node_count < 4) return false;
++    const int64_t start = esp_timer_get_time();
++    return snapshot_before(dst, rx_named_addr(), start);
+ }
+ 
+ /* Bench frame sweep (console J): wait for the next RX descriptor boundary,
+@@ -938,35 +958,36 @@ bool copy_snapshot_at_boundary(uint8_t *dst, int64_t *boundary_us)
+     uint32_t start, now;
+     int64_t t;
+     portENTER_CRITICAL(&mux);
+-    start = rx_active_addr();
++    start = rx_named_addr();
+     do {
+-        now = rx_active_addr();
++        now = rx_named_addr();
+         t = esp_timer_get_time();
+     } while (now == start && t < limit);
+     portEXIT_CRITICAL(&mux);
+-    /* copy_snapshot ends at the descriptor active when it starts (and checks
+-     * itself that RX did not reach the copied bytes): still the timed one. */
+-    if (now == start || rx_active_addr() != now) return false;
++    if (now == start || rx_named_addr() != now) return false;
+     *boundary_us = t;
+-    return copy_snapshot(dst);
++    return snapshot_before(dst, now, t);
+ }
+ 
+ /* Endpoint bytes (odd ring byte of each pair) of the newest `n` pairs. */
+ bool copy_recent_endpoints(uint8_t *dst, size_t n)
+ {
+-    if (s_rx_dma_ch < 0 || s_rx_node_count < 2 || 2u * n > sizeof(s_raw_ring) / 2u) return false;
+-    int idx = ring_node_index(rx_active_addr());
++    if (s_rx_dma_ch < 0 || s_rx_node_count < 2 || !n || n > sizeof(s_raw_ring) / 4u) return false;
++    const int64_t start = esp_timer_get_time();
++    int idx = rx_filling_node(rx_named_addr());
+     if (idx < 0) return false;
+     uint8_t *buf = s_rx_nodes[idx].buffer;
+     if (buf < s_raw_ring || buf >= s_raw_ring + sizeof(s_raw_ring)) return false;
+     size_t end = (size_t)(buf - s_raw_ring) & ~(size_t)1u;
+-    size_t pos = (end + sizeof(s_raw_ring) - 2u * n) % sizeof(s_raw_ring);
++    c5v4_snapshot_plan_t plan;
++    if (!c5v4_snapshot_plan(sizeof(s_raw_ring), end, s_rx_nodes[idx].length, 2u * n, &plan)) return false;
++    size_t pos = plan.offset;
+     sync_dma_m2c(s_raw_ring, sizeof(s_raw_ring));
+     for (size_t k = 0; k < n; ++k) {
+         dst[k] = s_raw_ring[pos + 1u];
+         pos = (pos + 2u) % sizeof(s_raw_ring);
+     }
+-    return true;
++    return snapshot_current(end, 2u * n, plan.safe_bytes, start);
+ }
+ 
+ /* Sampling phase: holding the RX divider one count higher for ~1 us moves
+@@ -981,6 +1002,7 @@ void rx_clock_slip(uint32_t us)
      HAL_FORCE_MODIFY_U32_REG_FIELD(PCR.parl_clk_rx_conf, parl_clk_rx_div_num, div + 1u);
      esp_rom_delay_us(us);
      HAL_FORCE_MODIFY_U32_REG_FIELD(PCR.parl_clk_rx_conf, parl_clk_rx_div_num, div);

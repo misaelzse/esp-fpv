@@ -121,6 +121,10 @@ unsigned vc_height(const vc_tracker_t *t);
 /* Behind the last picture line and before the first one of the next field. */
 bool vc_in_blanking(const vc_tracker_t *t);
 
+/* Whether the caller may sleep for a tick now without losing a row: once a field, behind its last line. Every fourth
+ * field stays awake and finds the start of the next one. slept_field: a note of the caller, UINT32_MAX at first. */
+bool vc_may_sleep(const vc_tracker_t *t, uint32_t *slept_field);
+
 /* Lines gone by since vc_tracker_init(): a clock of 64 us. */
 static inline uint32_t vc_lines_gone(const vc_tracker_t *t) { return t->n.lines + t->n.coasted; }
 
@@ -133,6 +137,13 @@ bool vc_row_fits(const vc_tracker_t *t, uint32_t at);
  * 0 = blanking level, top value = 100 IRE. Waits until the line is complete.
  * Returns 0, VC_NO_ROW on a suspect signal or DMA overrun, or a VC_ERR_*. */
 int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, uint8_t *dst);
+
+/* Copies the raw samples at + from .. at + from + samples - 1 of the line at `at`. Waits until they are there and the
+ * line has its closing pulse. Returns like vc_demod_row(). */
+int vc_copy_line(vc_tracker_t *t, uint32_t at, int from, unsigned samples, uint8_t *dst);
+
+/* Phase of an I/Q byte, 256 = one turn; valid after the first vc_tracker_init(). */
+const uint8_t *vc_phase_table(void);
 
 /* The color of the same line: VC_CHROMA_CELLS bytes, see chroma.h. Call it
  * right after vc_demod_row(). False without a reliable burst, for PAL, whose

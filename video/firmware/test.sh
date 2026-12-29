@@ -40,6 +40,10 @@ stand_in made_dma esp_attr.h esp_cpu.h esp_timer.h receiver.h soc/ahb_dma_struct
 stand_in made_usb driver/usb_serial_jtag.h driver/usb_serial_jtag_vfs.h esp_attr.h esp_heap_caps.h esp_intr_alloc.h \
     esp_timer.h freertos/FreeRTOS.h freertos/task.h hal/usb_serial_jtag_ll.h soc/interrupts.h
 
+# Exercise the real receiver copies without compiling the peripheral setup.
+sed -n '/^static uint32_t rx_.*addr(void)/,/^\/\* Sampling phase:/{ /^\/\* Sampling phase:/!p; }' \
+    "$main/transport.c" > "$tmp/observer_copy.inc"
+run_test observer -I"$tmp"
 run_test ring_clock
 run_test ring_source -I"$tmp/made_dma" "$here/src/ring_source.c"
 run_test usb_ring
@@ -53,6 +57,7 @@ run_test sync_lock "${video[@]}"
 run_test signal_loss "${video[@]}"
 run_test field_phase "${video[@]}"
 run_test signal "${video[@]}" -- "$@"
+run_test lines "${video[@]}" "$main"/{rawline,phase_code}.c
 run_test gain_table "$main/agc.c"
 run_test afc_measure "$tmp"/afc_{original,changed}.o
 python3 -B "$here/tests/chroma_tables.py" || failed+=(chroma_tables)

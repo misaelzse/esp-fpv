@@ -98,9 +98,7 @@ void vs_set_format(vs_t *s, const vm_size_t *size, bool four_bit);
  * briefly (no signal, transport stopped). */
 int vs_step(vs_t *s);
 
-/* Whether the caller may sleep for a tick now without losing a row: once a
- * field, behind its last line. Every fourth field stays awake and finds the
- * start of the next one. */
+/* See vc_may_sleep(). */
 bool vs_time_to_sleep(vs_t *s);
 
 uint16_t vs_crc16(const uint8_t *p, size_t n);

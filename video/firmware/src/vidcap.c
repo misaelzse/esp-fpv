@@ -16,6 +16,7 @@
 #define STEP_BYTES 2u
 #define EDGE_L 32                /* edge filter arm, steps (1.6 us; front porch is 1.5-1.65 us) */
 #define TRACK_HALF 12            /* tracking window, steps each side (+-0.6 us) */
+#define CARRIED_MAX 3u           /* field starts slept through before one is looked at */
 #define ACQ_HALF 24
 #define ACQ_TIP_OFF 88u          /* second half of a horizontal pulse, beyond the edge filter */
 #define ACQ_DEPTH_Q8 (8 * 256)   /* same minimum step as the acquisition edge, 625 kHz */
@@ -306,6 +307,13 @@ bool vc_in_blanking(const vc_tracker_t *t)
     return t->locked && t->in_field && t->line_in_field >= first_line(t) + vc_height(t);
 }
 
+bool vc_may_sleep(const vc_tracker_t *t, uint32_t *slept_field)
+{
+    if (!vc_in_blanking(t) || t->field == *slept_field || t->carried >= CARRIED_MAX) return false;
+    *slept_field = t->field;
+    return true;
+}
+
 /* Whether broad pulses may come in the next line. */
 static bool field_may_start(const vc_tracker_t *t)
 {
@@ -491,6 +499,22 @@ static VC_HOT bool pulse_present(const vc_tracker_t *t, uint32_t at)
     return depth >= ACQ_DEPTH_Q8 && 2 * abs(sync - tail) <= depth;
 }
 
+/* Whether the line at `at` ends with a sound pulse: 0, VC_NO_ROW or a VC_ERR_*. Waits for the pulse. */
+static int closing_pulse(vc_tracker_t *t, uint32_t at)
+{
+    const vc_source_t *src = t->src;
+    const uint32_t next = at + (t->period_q8 >> 8);
+    const int err = need(t, next + SYNC_OFF + 4u * SYNC_STEPS + 1u, at);
+    if (err == VC_ERR_OVERRUN) return late(t);
+    if (err) return unlock(t, err);
+    if (!pulse_present(t, next)) {
+        if (src->write_pos(src->ctx) - at > src->safe_bytes) return late(t);
+        return ++t->suspect_rows >= 2 ? unlock(t, VC_ERR_LOST) : VC_NO_ROW;
+    }
+    t->suspect_rows = 0;
+    return 0;
+}
+
 int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, uint8_t *dst)
 {
     const vc_source_t *src = t->src;
@@ -504,22 +528,31 @@ int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, ui
     vr_demod(&t->tone, whole_line(t, start) + (width == 160u ? 1u : 0u), s_phase, dst);
     /* Charge the host clock for the additional work of the wider windows. */
     vc_lookups += ROW_LOOKUPS + (width == 320u ? 25u : width == 240u ? 13u : 0u);
-    if (!t->free_run) {
-        const uint32_t next = at + (t->period_q8 >> 8);
-        err = need(t, next + SYNC_OFF + 4u * SYNC_STEPS + 1u, at);
-        if (err == VC_ERR_OVERRUN) return late(t);
-        if (err) return unlock(t, err);
-        if (!pulse_present(t, next)) {
-            if (src->write_pos(src->ctx) - at > src->safe_bytes) return late(t);
-            return ++t->suspect_rows >= 2 ? unlock(t, VC_ERR_LOST) : VC_NO_ROW;
-        }
-        t->suspect_rows = 0;
-    }
+    if (!t->free_run && (err = closing_pulse(t, at)) != 0) return err;
     /* The data must still be there after reading it. */
     const uint32_t w1 = src->write_pos(src->ctx);
     if (w1 - at > src->safe_bytes) return late(t);
     /* Where write_pos moves in steps, their average is unbiased. */
     t->row_cost = (t->row_cost * 7u + (w1 - w0) + 4u) / 8u;
+    ++t->n.rows;
+    return 0;
+}
+
+const uint8_t *vc_phase_table(void) { return s_phase; }
+
+int vc_copy_line(vc_tracker_t *t, uint32_t at, int from, unsigned samples, uint8_t *dst)
+{
+    const vc_source_t *src = t->src;
+    const uint32_t start = at + (uint32_t)from, oldest = from < 0 ? start : at;
+    int err = need(t, start + samples, oldest);
+    if (err == VC_ERR_OVERRUN) return late(t);
+    if (err) return unlock(t, err);
+    if ((err = closing_pulse(t, at)) != 0) return err;
+    const uint32_t first = start & src->mask, before = src->mask + 1u - first;
+    memcpy(dst, src->ring + first, before < samples ? before : samples);
+    if (before < samples) memcpy(dst + before, src->ring, samples - before);
+    vc_lookups += samples / 64u;                 /* the host clock: about 12 us */
+    if (src->write_pos(src->ctx) - oldest > src->safe_bytes) return late(t);
     ++t->n.rows;
     return 0;
 }

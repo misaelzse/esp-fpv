@@ -2,7 +2,7 @@
 
 Receives analog 5.8 GHz FPV video with the radio of an ESP32-C5 and sends the picture over USB, row by row.
 
-**Work in progress · En desarrollo** · Version `usbvideo27` · [English](#english) · [Español](#español)
+**Work in progress · En desarrollo** · Version `usbvideo30` · [English](#english) · [Español](#español)
 
 ## English
 
@@ -21,14 +21,15 @@ The program demodulates the video on the chip, follows its lines and sends each 
 | Function | State | Verified with |
 | --- | --- | --- |
 | NTSC video in color, 160 pixels wide | Working | XIAO ESP32-C5 and BETAFPV Air65 |
-| NTSC video in color, 240 and 320 pixels wide | Experimental | XIAO ESP32-C5 and its test picture, color with a simulated transmitter |
-| Both halves of an interlaced picture | Experimental | Simulated transmitter |
+| NTSC video in color, 240 and 320 pixels wide | Experimental | XIAO ESP32-C5 and BETAFPV Air65 |
+| Both halves of an interlaced picture | Experimental | XIAO ESP32-C5 and BETAFPV Air65 |
+| Whole lines of the signal for a decoder on the computer | Experimental | XIAO ESP32-C5 and BETAFPV Air65 |
 | Automatic size | Experimental | XIAO ESP32-C5 and its test picture |
 | Scan of the channels | Experimental | XIAO ESP32-C5 and BETAFPV Air65 |
 | PAL video | Preview | Simulated transmitter |
 | Board without PSRAM | Preview | Build |
 
-The source in this folder is `usbvideo27`. The image in [`image/`](image) is `usbvideo21`, with 160 × 120, 240 × 180 and 320 × 240 pixels and color only at 160.
+The image in [`image/`](image) is built from the source in this folder, version `usbvideo30`.
 
 ### Write it to the board
 
@@ -109,6 +110,8 @@ Refresh rate = rows received per second ÷ rows of the picture. A row that arriv
 
 With 8 bits per pixel the port is full and rows are left out.
 
+`usbvideo30`, Air65 on channel B1, NTSC, color, 320 × 240, 4 bits per pixel, in Chrome on a Mac, 33 seconds with the control session on: 18 pictures per second on average and 885 kB/s.
+
 `usbvideo21`, Air65 on channel R3, NTSC, color, 160 × 120, 4 bits per pixel, antenna attached, 12 seconds. A picture is complete when all its rows arrived. The first and the last picture of a recording are cut and do not count.
 
 | Value | Result |
@@ -172,14 +175,15 @@ El programa demodula el video en el chip, sigue sus líneas y manda cada fila de
 | Función | Estado | Verificado con |
 | --- | --- | --- |
 | Video NTSC en color, 160 píxeles de ancho | Funciona | XIAO ESP32-C5 y BETAFPV Air65 |
-| Video NTSC en color, 240 y 320 píxeles de ancho | Experimental | XIAO ESP32-C5 y su imagen de prueba, color con un transmisor simulado |
-| Las dos mitades de una imagen entrelazada | Experimental | Transmisor simulado |
+| Video NTSC en color, 240 y 320 píxeles de ancho | Experimental | XIAO ESP32-C5 y BETAFPV Air65 |
+| Las dos mitades de una imagen entrelazada | Experimental | XIAO ESP32-C5 y BETAFPV Air65 |
+| Líneas completas de la señal para un decodificador en la computadora | Experimental | XIAO ESP32-C5 y BETAFPV Air65 |
 | Tamaño automático | Experimental | XIAO ESP32-C5 y su imagen de prueba |
 | Búsqueda de canales | Experimental | XIAO ESP32-C5 y BETAFPV Air65 |
 | Video PAL | Vista previa | Transmisor simulado |
 | Placa sin PSRAM | Vista previa | Compilación |
 
-El código de esta carpeta es `usbvideo27`. La imagen de [`image/`](image) es `usbvideo21`, con 160 × 120, 240 × 180 y 320 × 240 píxeles y color solo en 160.
+La imagen de [`image/`](image) se compila con el código de esta carpeta, versión `usbvideo30`.
 
 ### Grabarlo en la placa
 
@@ -259,6 +263,8 @@ Frecuencia de refresco = filas recibidas por segundo ÷ filas de la imagen. Una 
 | 320 × 240 | 8 | 2990 | 12,5 Hz | 993 kB/s | 0 |
 
 Con 8 bits por píxel el puerto está lleno y quedan filas sin mandar.
+
+`usbvideo30`, Air65 en el canal B1, NTSC, color, 320 × 240, 4 bits por píxel, en Chrome en una Mac, 33 segundos con la sesión de mando activa: 18 imágenes por segundo en promedio y 885 kB/s.
 
 `usbvideo21`, Air65 en el canal R3, NTSC, color, 160 × 120, 4 bits por píxel, antena puesta, 12 segundos. Una imagen está completa cuando llegaron todas sus filas. La primera y la última de una grabación están cortadas y no cuentan.
 

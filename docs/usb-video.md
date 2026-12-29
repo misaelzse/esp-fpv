@@ -1,6 +1,6 @@
 # USB video protocol
 
-Format of the video that the ESP32-C5 sends over USB, version `usbvideo27`.
+Format of the video that the ESP32-C5 sends over USB, version `usbvideo30`.
 
 [English](#english) · [Español](#español)
 
@@ -110,6 +110,31 @@ const stream = new Stream(
 stream.push(bytes);                                    // Uint8Array, in pieces of any size
 ```
 
+### Whole signal lines
+
+With `r`, `q` or `w` the board sends lines of the received signal instead of rows, for a decoder on the computer. They hold brightness at the full rate, the color carrier and the burst. The viewer reads rows. After a start the board sends rows.
+
+| Key | A line carries | Bytes, typical | Lines per second |
+| --- | --- | ---: | ---: |
+| `r` | Phase, 16 steps per turn | 150 | 7,300 |
+| `q` | Phase, 32 steps per turn | 190 | 5,200 to 5,700, simulated |
+| `w` | Every I/Q sample | 2,738 | 340, simulated |
+
+| Byte | Content |
+| ---: | --- |
+| 0 | `C5 57` |
+| 2 | Flags: bit 0 phase (else samples), bit 1 PAL, bit 2 32 steps, bit 3 lower half |
+| 3 | Field, counts up and wraps at 256 |
+| 4 | Row, `uint16` |
+| 6 | Bytes of the payload, `uint16` |
+| 8 | First sample, counted from the line start, `int16` |
+| 10 | Sync edge from the line start in 1/256 sample, `int16` |
+| 12 | Sync level, turns per 50 ns × 65536, `int16` |
+| 14 | Blanking level, the same unit, `int16` |
+| 16 | Payload, then the CRC over bytes 2 to the end of the payload |
+
+A sample lasts 25 ns. The phase has one value for 5 samples, 464 per line, as a prediction error in words of 1 to 8 bits. [`phase_code.h`](../video/firmware/src/phase_code.h) holds the tables and a decoder, [`rawline.h`](../video/firmware/src/rawline.h) the order of the lines. Numbers are little endian.
+
 ### Commands
 
 Single ASCII characters, without Enter. Uppercase and lowercase differ.
@@ -120,6 +145,7 @@ Single ASCII characters, without Enter. Uppercase and lowercase differ.
 | `B` | 4 or 8 bits per pixel | `USBVIDEO on …`. With the video off, `USBVIDEO depth=…` |
 | `P` | Next size: automatic, fast, normal, sharp | `USBVIDEO on …`. With the video off, `USBVIDEO size=…` |
 | `p` | Automatic size | The same as `P` |
+| `r`, `q`, `w` | [Whole signal lines](#whole-signal-lines) or rows | `USBVIDEO on lines=coded`, `fine` or `samples`. With the video off, `USBVIDEO lines=…` |
 | `t` | Test picture on or off | `USBVIDEO on …`. With the video off, `USBVIDEO test=…` |
 | `@R3` | Channel by name: band R, A, B, E, F or L and a number from 1 to 8 | `[CHANNEL] R3 5732 MHz` or `CHANNEL refused name=…` |
 | `b`, `c` | Next band, next channel | `[CHANNEL] …` |
@@ -251,6 +277,31 @@ const stream = new Stream(
 stream.push(bytes);                                    // Uint8Array, en partes de cualquier tamaño
 ```
 
+### Líneas completas de la señal
+
+Con `r`, `q` o `w` la placa manda líneas de la señal recibida en vez de filas, para un decodificador en la computadora. Traen el brillo a la velocidad completa, la portadora de color y la ráfaga. El visor lee filas. Al arrancar, la placa manda filas.
+
+| Tecla | Una línea lleva | Bytes, típico | Líneas por segundo |
+| --- | --- | ---: | ---: |
+| `r` | Fase, 16 pasos por vuelta | 150 | 7300 |
+| `q` | Fase, 32 pasos por vuelta | 190 | 5200 a 5700, simulado |
+| `w` | Todas las muestras I/Q | 2738 | 340, simulado |
+
+| Byte | Contenido |
+| ---: | --- |
+| 0 | `C5 57` |
+| 2 | Indicadores: bit 0 fase (si no, muestras), bit 1 PAL, bit 2 32 pasos, bit 3 mitad inferior |
+| 3 | Campo, sube de a uno y vuelve a 0 en 256 |
+| 4 | Fila, `uint16` |
+| 6 | Bytes del contenido, `uint16` |
+| 8 | Primera muestra, contada desde el comienzo de la línea, `int16` |
+| 10 | Flanco de sincronismo desde el comienzo de la línea en 1/256 de muestra, `int16` |
+| 12 | Nivel de sincronismo, vueltas por 50 ns × 65536, `int16` |
+| 14 | Nivel de borrado, en la misma unidad, `int16` |
+| 16 | Contenido y después el CRC, desde el byte 2 hasta el final del contenido |
+
+Una muestra dura 25 ns. La fase tiene un valor cada 5 muestras, 464 por línea, como error de predicción en palabras de 1 a 8 bits. [`phase_code.h`](../video/firmware/src/phase_code.h) tiene las tablas y un decodificador, y [`rawline.h`](../video/firmware/src/rawline.h) el orden de las líneas. Los números son little endian.
+
 ### Comandos
 
 Son caracteres ASCII sueltos, sin Enter. Las mayúsculas y las minúsculas son distintas.
@@ -261,6 +312,7 @@ Son caracteres ASCII sueltos, sin Enter. Las mayúsculas y las minúsculas son d
 | `B` | 4 u 8 bits por píxel | `USBVIDEO on …`. Con el video apagado, `USBVIDEO depth=…` |
 | `P` | Tamaño siguiente: automático, rápido, normal, nítido | `USBVIDEO on …`. Con el video apagado, `USBVIDEO size=…` |
 | `p` | Tamaño automático | La misma que `P` |
+| `r`, `q`, `w` | [Líneas completas de la señal](#líneas-completas-de-la-señal) o filas | `USBVIDEO on lines=coded`, `fine` o `samples`. Con el video apagado, `USBVIDEO lines=…` |
 | `t` | Prende o apaga la imagen de prueba | `USBVIDEO on …`. Con el video apagado, `USBVIDEO test=…` |
 | `@R3` | Canal por su nombre: banda R, A, B, E, F o L y número del 1 al 8 | `[CHANNEL] R3 5732 MHz` o `CHANNEL refused name=…` |
 | `b`, `c` | Banda siguiente, canal siguiente | `[CHANNEL] …` |
