@@ -47,7 +47,7 @@ Use a second USB port for radio. To combine it with video, start live video firs
 
 1. A new board offers **Link**. Enter your own ExpressLRS binding phrase. For ESP8266 hold **FLASH** while saving. The board retains a profile in flash. **Profile saved** alone does not indicate a live link.
 2. For the C6, use your remote and watch the four switches, two sticks and channel values. The C6 only receives.
-3. For bench control, turn the physical remote off, secure the drone without propellers and confirm the conditions. Press **Start disarmed**. Wait for the reply before using the sticks. The browser keeps the drone disarmed.
+3. For bench control, turn the physical remote off, secure the drone without propellers and confirm the conditions. Press **Start disarmed**. Wait for the reply before using the sticks. With the ESP32-C3, the **ARM** switch or **R** in **Controls** arms the drone, with 20 % of throttle at most. In every other session the browser keeps it disarmed.
 4. Release the sticks to center them and lower the throttle. Use **Stop** to finish. Leaving the tab or losing focus interrupts control.
 
 ### Read the indicators
@@ -99,7 +99,7 @@ Usá otro puerto USB para la radio. Para combinarla con el video, iniciá primer
 
 1. Una placa nueva ofrece **Enlazar**. Escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar. La placa conserva el perfil en la memoria flash. **Perfil guardado** por sí solo no confirma una conexión.
 2. Con la C6 usá el mando y mirá las cuatro llaves, los dos sticks y los canales. La C6 solo recibe.
-3. Para el control en banco, apagá el mando físico, sujetá el dron sin hélices y confirmá las condiciones. Tocá **Iniciar desarmado**. Esperá la respuesta antes de usar los sticks. El navegador mantiene el dron desarmado.
+3. Para el control en banco, apagá el mando físico, sujetá el dron sin hélices y confirmá las condiciones. Tocá **Iniciar desarmado**. Esperá la respuesta antes de usar los sticks. Con la ESP32-C3, la llave **ARM** o la tecla **R** en **Controles** arma el dron, con 20 % de gas como máximo. En cualquier otra sesión el navegador lo mantiene desarmado.
 4. Soltá los sticks para centrarlos y bajar el gas. Usá **Detener** para terminar. El control se interrumpe si cambiás de pestaña o la ventana pierde el foco.
 
 ### Leer los indicadores

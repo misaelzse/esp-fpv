@@ -15,7 +15,7 @@ Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, stat
 
 | | ESP32-C3 | ESP8266 |
 | --- | --- | --- |
-| Browser | Sticks and mode, arming off | Sticks and mode, arming off |
+| Browser | Sticks, mode and arming | Sticks and mode, arming off |
 | [Android](phone-apps.md) | Sticks, mode and arming | Sticks and mode, arming off |
 | Sessions | `BENCH65`, `DRIVE65` | `BENCH65` |
 | Physical stop | **BOOT** | **FLASH** |
@@ -97,7 +97,8 @@ Both kinds of session end in the same way. If the arm channel was high in the la
 | ESP8266 | 10 minutes, an armed drone, a drone of another profile or four missed packets in a row |
 | App | **Stop**, closing the panel or the app, hiding the tab or another window in front |
 | App | An answer of the board that is late or does not match the command |
-| Browser | No drone in 20 seconds, 10 minutes, or an armed drone |
+| Browser | No drone in 60 seconds. In `BENCH65`, 10 minutes or an armed drone |
+| Browser | In `DRIVE65`, a drone that arms without being asked, or reports armed 1.6 seconds after the switch goes off |
 | Android | No drone in 45 seconds, or a screen that does not respond for 0.25 seconds |
 | Android | A drone that arms without being asked, or stays armed 1.6 seconds after the release |
 
@@ -178,7 +179,7 @@ The board listens in one of every 16 packet slots and sends each valid reply ove
 
 | | ESP32-C3 | ESP8266 |
 | --- | --- | --- |
-| Navegador | Sticks y modo, sin armado | Sticks y modo, sin armado |
+| Navegador | Sticks, modo y armado | Sticks y modo, sin armado |
 | [Android](phone-apps.md#español) | Sticks, modo y armado | Sticks y modo, sin armado |
 | Sesiones | `BENCH65`, `DRIVE65` | `BENCH65` |
 | Parada física | **BOOT** | **FLASH** |
@@ -260,7 +261,8 @@ Los dos tipos de sesión terminan de la misma manera. Si el canal de armado estu
 | ESP8266 | 10 minutos, un dron armado, un dron de otro perfil o cuatro paquetes perdidos seguidos |
 | App | **Detener** o **Parar**, cerrar el panel o la app, ocultar la pestaña u otra ventana delante |
 | App | Una respuesta de la placa que llega tarde o no corresponde al comando |
-| Navegador | Ningún dron en 20 segundos, 10 minutos, o un dron armado |
+| Navegador | Ningún dron en 60 segundos. En `BENCH65`, 10 minutos o un dron armado |
+| Navegador | En `DRIVE65`, un dron que arma sin que se lo pidan, o que informa armado 1,6 segundos después de bajar la llave |
 | Android | Ningún dron en 45 segundos, o una pantalla que no responde durante 0,25 segundos |
 | Android | Un dron que arma sin que se lo pidan, o sigue armado 1,6 segundos después de soltar |
 
