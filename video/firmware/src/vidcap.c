@@ -44,7 +44,7 @@
 #define ACTIVE_NTSC 388u         /* sync edge to the first sample of a row */
 #define ACTIVE_PAL 420u
 #define BURST_OFF 220u           /* sync edge to the first sample of the color burst window */
-#define ROW_LOOKUPS 300u         /* cost of a row, whatever its width */
+#define ROW_LOOKUPS 300u         /* base cost of a row, in groups of 21 instructions */
 #define COLOR_LOOKUPS 200u       /* cost of its color */
 #define FREE_BLANK_Q8 -3277      /* -1 MHz */
 #define FREE_SYNC_Q8 -9503       /* -2.9 MHz */
@@ -452,6 +452,7 @@ static const uint8_t *whole_line(vc_tracker_t *t, uint32_t start)
     const uint32_t at = start & src->mask, before = src->mask + 1u - at;
     if (before >= VR_READ) return src->ring + at;
     /* Words with words: a copy of single bytes costs more than the row. */
+    _Static_assert(sizeof(t->line) >= VR_READ + 3u, "aligned copy of a raw line");
     const uint32_t shift = at & 3u;
     memcpy(t->line, src->ring + at - shift, before + shift);
     memcpy((uint8_t *)t->line + shift + before, src->ring, VR_READ - before);
@@ -493,14 +494,16 @@ static VC_HOT bool pulse_present(const vc_tracker_t *t, uint32_t at)
 int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, uint8_t *dst)
 {
     const vc_source_t *src = t->src;
-    const uint32_t start = at + (t->std == VC_STD_PAL ? ACTIVE_PAL : ACTIVE_NTSC);
+    /* The wide pixels reach one sample farther each way. Keep the old centers and DMA deadline. */
+    const uint32_t start = at + (t->std == VC_STD_PAL ? ACTIVE_PAL : ACTIVE_NTSC) - 1u;
     int err = need(t, start + VR_READ, at);
     if (err == VC_ERR_OVERRUN) return late(t);
     if (err) return unlock(t, err);
     const uint32_t w0 = src->write_pos(src->ctx);
     vr_tone_update(&t->tone, width, four_bit, t->sync_q8, t->blank_q8);
-    vr_demod(&t->tone, whole_line(t, start), s_phase, dst);
-    vc_lookups += ROW_LOOKUPS;
+    vr_demod(&t->tone, whole_line(t, start) + (width == 160u ? 1u : 0u), s_phase, dst);
+    /* Charge the host clock for the additional work of the wider windows. */
+    vc_lookups += ROW_LOOKUPS + (width == 320u ? 25u : width == 240u ? 13u : 0u);
     if (!t->free_run) {
         const uint32_t next = at + (t->period_q8 >> 8);
         err = need(t, next + SYNC_OFF + 4u * SYNC_STEPS + 1u, at);

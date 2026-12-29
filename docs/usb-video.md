@@ -81,7 +81,7 @@ B = Y + 1.772 Cb
 
 Every line of a field that has a turn becomes a row, and every size changes 60 times per second with NTSC. A color packet has 52 bytes. The program starts with the automatic size and 4 bits per pixel. The automatic size starts at `fast` and moves to `normal` after 3 seconds in which the port carries 85 % of the data of `normal`. It moves down after 2 seconds with less than 85 % of the rows, or at once below 65 %, and then waits 10 to 40 seconds before it moves up again. It never moves to `sharp`, because the data of `normal` does not show whether `sharp` fits.
 
-The pixels hold no color carrier (3.58 MHz). At 160 pixels each one is the mean over 300 ns. The wider sizes add three steps of 75 ns with the weights 4, 1 and 4, whose sum is zero at 3.6 MHz.
+The pixels hold no color carrier (3.58 MHz). At 160 pixels each one is the mean over 300 ns, and at the wider sizes over 275 ns: about one period of the carrier.
 
 Receivers up to `usbvideo21` send 160 × 120 and 240 × 180 pixels (PAL 160 × 144 and 240 × 216), with color only at 160 pixels.
 
@@ -222,7 +222,7 @@ B = Y + 1.772 Cb
 
 Cada línea de un campo a la que le toca se convierte en una fila, y todos los tamaños cambian 60 veces por segundo con NTSC. Un paquete de color tiene 52 bytes. El programa arranca con el tamaño automático y 4 bits por píxel. El tamaño automático empieza en `fast` y pasa a `normal` después de 3 segundos en los que el puerto lleva el 85 % de los datos de `normal`. Baja después de 2 segundos con menos del 85 % de las filas, o enseguida por debajo del 65 %, y espera de 10 a 40 segundos antes de volver a subir. Nunca pasa a `sharp`, porque los datos de `normal` no muestran si `sharp` entra.
 
-Los píxeles no contienen la portadora de color (3,58 MHz). Con 160 píxeles, cada uno es el promedio de 300 ns. Los tamaños más anchos suman tres pasos de 75 ns con los pesos 4, 1 y 4, cuya suma es cero en 3,6 MHz.
+Los píxeles no contienen la portadora de color (3,58 MHz). Con 160 píxeles, cada uno es el promedio de 300 ns, y en los tamaños más anchos, de 275 ns: cerca de un período de la portadora.
 
 Los receptores hasta `usbvideo21` mandan 160 × 120 y 240 × 180 píxeles (PAL 160 × 144 y 240 × 216), con color solo en 160 píxeles.
 
