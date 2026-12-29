@@ -218,17 +218,22 @@ async function run(engine){
     await tick(300);
     assert.equal(await el('freshRows').innerText(),'0 / 120');
     await click('closeDrawer');
-    // All the bytes in one burst share one animation callback. The USB
-    // rate includes repeated y positions. The HUD counts uploaded rows.
+    // Three pictures' worth of rows, two complete IDs and one canvas update.
+    // Even the transition from 255 to 0 must not conflate those counts.
     const burst=bars(crc16,1,false);
     for(let i=0;i<10;i++) {
-      await send(Buffer.concat([burst,burst]));
+      const copy=bars(crc16,(255+i*2)&255,false);
+      await send(Buffer.concat([copy,copy,bars(crc16,(i*2)&255,false)]));
       await tick(96);
     }
     await click('settings');
     const rate=async id=>Number((await el(id).textContent()).replace(',','.').match(/[\d.]+/)[0]);
-    assert(await rate('usbRate')>await rate('drawRate'));
-    assert.equal(await rate('drawRate'),await rate('rate'));
+    assert(await rate('usbRate')>await rate('completeRate'));
+    assert(await rate('completeRate')>await rate('drawRate'));
+    assert.equal(await rate('completeRate'),await rate('rate'));
+    assert.match(await el('rate').textContent(),/^\d+,\d fps$/);
+    assert.match(await el('usbRate').textContent(),/^≈/);
+    assert.match(await el('drawRate').textContent(),/^≈/);
     await shot('usb-vs-drawn');
     await click('closeDrawer');
     const small=burst.subarray(0,24*92);
@@ -255,7 +260,9 @@ async function run(engine){
     await send(burst);
     assert(!await page.locator('body').evaluate(e=>e.hasAttribute('data-stale')));
     await tick(252);
-    assert((await el('rate').textContent()).includes('≈'));
+    assert.equal(await el('rate').textContent(),'','discarded the measurement before the pause');
+    for(let i=0;i<9;i++){await send(burst);await tick(100);}
+    assert.match(await el('rate').textContent(),/^\d+,\d fps$/);
     assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','s']);
     await send(bars(crc16,1,true));
     assert.equal(await raw(),gray);

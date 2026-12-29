@@ -505,6 +505,31 @@ class Profiles {
   }
 }
 
+// Count incoming whole pictures independently of how many times the browser
+// can repaint. The two fractional row rates describe transport and display.
+export class PictureRates {
+  constructor(now = 0) { this.reset(now); }
+  reset(now, frames = 0, received = 0, painted = 0) {
+    this.last = now;
+    this.frames = frames;
+    this.received = received;
+    this.painted = painted;
+    this.complete = this.input = this.display = null;
+  }
+  sample(pic, now) {
+    const elapsed = now - this.last;
+    if (elapsed < 1000 || !pic.height) return;
+    const hz = 1000 / elapsed;
+    this.complete = (pic.frames - this.frames) * hz;
+    this.input = (pic.totalRows - this.received) / pic.height * hz;
+    this.display = (pic.drawnRows - this.painted) / pic.height * hz;
+    this.last = now;
+    this.frames = pic.frames;
+    this.received = pic.totalRows;
+    this.painted = pic.drawnRows;
+  }
+}
+
 // Only the USB video extension responds to T with USBVIDEO. A shared VID/PID,
 // random bytes or a generic boot message are never enough to toggle streaming.
 export class Receiver {

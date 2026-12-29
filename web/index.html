@@ -230,13 +230,14 @@
         <dl>
           <dt data-en="Format">Formato</dt><dd id="videoMode">—</dd>
           <dt data-en="Resolution">Resolución</dt><dd id="dimensions">—</dd>
-          <dt id="usbLabel" hidden data-en="USB input">Entrada USB</dt><dd id="usbRate" hidden>—</dd>
-          <dt id="drawLabel" hidden data-en="Viewer">Visor</dt><dd id="drawRate" hidden>—</dd>
+          <dt id="completeLabel" hidden data-en="Full pictures">Imágenes completas</dt><dd id="completeRate" hidden>—</dd>
+          <dt id="usbLabel" hidden data-en="USB · rows">USB · filas</dt><dd id="usbRate" hidden>—</dd>
+          <dt id="drawLabel" hidden data-en="Viewer · rows">Visor · filas</dt><dd id="drawRate" hidden>—</dd>
           <dt id="freshLabel" hidden data-en="Rows in 100 ms">Filas en 100 ms</dt>
           <dd id="freshRows" hidden>—</dd>
           <dt data-en="Valid rows">Filas válidas</dt><dd id="rows">—</dd><dt data-en="CRC errors">Errores de CRC</dt><dd id="damaged">—</dd>
         </dl>
-        <p id="freshNote" class="detail" hidden data-en="Rates are row counts divided by picture height. Only the last update of each row reaches a redraw. The 100 ms count shows distinct rows received over USB. Camera delay is unknown.">Las tasas dividen las filas por la altura. En cada redibujado se ve solo la última versión de cada fila. En 100 ms se cuentan las filas distintas recibidas por USB. Se desconoce la demora de la cámara.</p>
+        <p id="freshNote" class="detail" hidden data-en="The video counter counts pictures with every brightness row received. ≈ divides incoming or drawn rows by picture height. The picture can update at 0 full fps. The 100 ms count includes each row once. Camera delay is unknown.">El contador del video suma imágenes que recibieron todas las filas de brillo. ≈ divide las filas recibidas o dibujadas por la altura. La imagen puede renovarse con 0 fps completos. En 100 ms se cuenta cada fila una vez. Se desconoce la demora de la cámara.</p>
         <p class="detail" data-en="Photos and clips stay on this device. Recording stops at 5 min or about 64 MiB.">Las fotos y los clips quedan en este equipo. Cada grabación dura hasta 5 min o unos 64 MiB.</p>
       </dialog>
       <dialog id="radioDrawer" aria-labelledby="radioTitle" aria-describedby="radioSource">

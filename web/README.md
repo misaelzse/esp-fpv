@@ -50,7 +50,8 @@ Use a second USB port for radio. To combine it with video, start live video firs
 
 ### Read the indicators
 
-- **≈** estimates the number of refreshed rows per second divided by height. In an 8 s Air65 recording on R3 the C5 received 29.3 row equivalents per second, with 94.5 of 120 rows per picture at the median. Camera-to-screen delay is unspecified.
+- **fps** on the live C5 view counts complete pictures received each second. Every brightness row must pass its checksum under the same picture number. Repeated rows and optional color packets add nothing. This counter measures reception. The browser can display fewer pictures.
+- **≈** in settings divides rows received over USB or drawn by the viewer by picture height. The display can keep refreshing at 0 full fps. In an 8 s Air65 recording on R3 with usbvideo14 the C5 received 29.3 row equivalents per second, with 94.5 of 120 rows per picture at the median. Camera-to-screen delay is unknown.
 - **Partial** means fewer than half the rows refreshed in 350 ms. It clears at 65% coverage. **Paused** means 400 ms without a brightness row. Try **Fast**, check the cable and confirm the transmitter channel.
 - **Image → Detect objects** runs locally with a confidence slider. Build the detector once for the source viewer using the commands below. The portable files include it. [Try the example](http://127.0.0.1:8785/?lang=en&demo=objects).
 
@@ -99,7 +100,8 @@ Usá otro puerto USB para la radio. Para combinarla con el video, iniciá primer
 
 ### Leer los indicadores
 
-- **≈** estima las filas actualizadas por segundo divididas por la altura. En una toma de 8 s del Air65 en R3, la C5 recibió 29,3 imágenes equivalentes por segundo, con una mediana de 94,5 filas de 120 por imagen. Demora de cámara a pantalla sin especificar.
+- **fps** en vivo con la C5 cuenta imágenes completas recibidas por segundo. Todas las filas de brillo deben llegar con el mismo número de imagen y pasar la verificación. Las filas repetidas y los paquetes de color no suman. Este contador mide recepción. El navegador puede dibujar menos imágenes.
+- **≈** en los ajustes divide las filas recibidas por USB o dibujadas por el visor por la altura de la imagen. La imagen puede renovarse aun con 0 fps completos. En una toma de 8 s del Air65 en R3 con usbvideo14, la C5 recibió 29,3 imágenes equivalentes por segundo, con una mediana de 94,5 filas de 120 por imagen. Se desconoce la demora de la cámara a la pantalla.
 - **Parcial** aparece cuando se renueva menos de la mitad de las filas en 350 ms. Se apaga al llegar al 65 %. **Pausa** indica 400 ms sin filas de brillo. Probá **Rápido**, revisá el cable y confirmá el canal del transmisor.
 - **Imagen → Detectar objetos** funciona localmente con un ajuste de confianza. Para el visor desde el código fuente prepará el detector una vez con los comandos siguientes. Los archivos portátiles lo incluyen. [Probar el ejemplo](http://127.0.0.1:8785/?lang=es&demo=objects).
 
@@ -116,6 +118,7 @@ npm --prefix web run portable
 node --test web/tests/*.test.mjs
 node web/tests/recording.mjs web/sample.stream
 node web/tests/smooth.cjs
+node web/tests/power.cjs
 node web/tests/continuous.cjs both both 3 sizes
 for test in browser camera locale favorites objects flight; do
   node "web/tests/$test.cjs"

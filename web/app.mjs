@@ -3,7 +3,7 @@ import {setupLook} from './look.mjs';
 import {caption,exampleTuner} from './tuner.mjs';
 import {setupRadio} from './channel-ui.mjs';
 import {setupLanguage, setupMonitor} from './monitor.mjs';
-import {Picture, Receiver, Stream} from './stream.mjs';
+import {Picture, PictureRates, Receiver, Stream} from './stream.mjs';
 import {open} from './usb.mjs';
 import {Capture} from './capture.mjs';
 
@@ -163,24 +163,25 @@ function render() {
   const health=showFresh ? pic.refreshState(now) : '';
   if (s) s.health=health;
   const status=health==='paused' ? tr('Pausa','Paused') : health ? tr('Parcial','Partial') : '';
-  const estimate=visible && s.fps!=null && phase!=='ended' ? (live?'≈':'')+locale.fps(s.fps) : '';
-  set($('rate'),status||estimate);
+  const complete=visible && s.rates.complete!=null && phase!=='ended' ? locale.fps(s.rates.complete) : '';
+  set($('rate'),status||complete);
   set($('refreshStatus'),status);
   document.body.toggleAttribute('data-stale',!!health);
   const rateTitle = health==='paused' ? tr('Sin filas nuevas durante 400 ms o más.','No new rows for at least 400 ms.') :
     health ? tr('Solo se renueva parte de la imagen.','Only part of the picture is updating.') :
-    live ? tr('Filas nuevas dibujadas por segundo divididas por la altura.',
-    'New rows drawn per second divided by picture height.') : '';
+    live ? tr('Imágenes completas recibidas por USB por segundo.',
+    'Complete pictures received per second over USB.') : '';
   if ($('rate').title!==rateTitle) $('rate').title=rateTitle;
   set($('standard'), pic?.width ? (pic.pal ? 'PAL' : 'NTSC') + ' · ' + (pic.four ? 4 : 8) + tr(' bits', '-bit') : 'PAL / NTSC');
   set($('videoMode'),pic?.width ? $('standard').textContent : '—');
   set($('dimensions'), pic?.width ? pic.width + ' × ' + pic.height : '—');
   if ($('freshRows').hidden===showFresh)
-    for (const id of ['freshRows','freshLabel','freshNote','usbRate','usbLabel','drawRate','drawLabel']) $(id).hidden=!showFresh;
+    for (const id of ['freshRows','freshLabel','freshNote','completeRate','completeLabel','usbRate','usbLabel','drawRate','drawLabel']) $(id).hidden=!showFresh;
   if (showFresh && $('drawer').open) {
     const n=pic.recentRows(now);
-    set($('usbRate'),s.usbFps==null?'—':'≈'+locale.fps(s.usbFps));
-    set($('drawRate'),estimate||'—');
+    set($('completeRate'),complete||'—');
+    set($('usbRate'),s.rates.input==null?'—':'≈'+locale.fps(s.rates.input));
+    set($('drawRate'),s.rates.display==null?'—':'≈'+locale.fps(s.rates.display));
     set($('freshRows'), n+' / '+pic.height);
   } else if (!showFresh) set($('freshRows'),'—');
   set($('rows'), s ? String(s.decoder.good) : '—');
@@ -279,9 +280,7 @@ function clearPicture(s) {
   s.nextDraw = -Infinity;
   s.pic = new Picture();
   s.buffer = s.image = null;
-  s.frames = s.usbFrames = 0;
-  s.fps = s.usbFps = null;
-  s.last = performance.now();
+  s.rates.reset(performance.now());
   capture.stop();
   look.draw(null);
   ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -289,7 +288,7 @@ function clearPicture(s) {
 
 function begin(kind) {
   notice = null;
-  const s = current = {kind, file: kind === 'file', pic: new Picture(), last: performance.now(), frames: 0};
+  const s = current = {kind, file: kind === 'file', pic: new Picture(), rates: new PictureRates(performance.now())};
   look.begin(kind);
   s.epoch = 0;
   if (kind === 'sample') {
@@ -302,10 +301,13 @@ function begin(kind) {
     s.rx?.row(s.receivedAt);
     if (s.rx && (s.pic.width !== row.width || s.pic.height !== row.height ||
         s.pic.pal !== row.pal || s.pic.four !== row.four)) {
-      s.last = s.receivedAt;
       s.nextDraw = -Infinity;
-      s.frames = s.usbFrames = 0;
-      s.fps = s.usbFps = null;
+      // Picture keeps its running frame count but allocates new row buffers.
+      s.rates.reset(s.receivedAt,s.pic.frames);
+    } else if (s.rx && s.receivedAt-s.pic.lastAt>=400) {
+      // Never complete a frame with rows from both sides of a signal gap.
+      s.pic.seq = -1;
+      s.rates.reset(s.receivedAt,s.pic.frames,s.pic.totalRows,s.pic.drawnRows);
     }
     s.pic.put(row,s.receivedAt);
     look.row(s.pic,row.y);
@@ -332,16 +334,7 @@ function begin(kind) {
     // The next animation callback already handles expiration. A timer here
     // must not consume new rows ahead of the raw picture and its detector.
     if (s.drawn && !s.paint && s.rx && s.pic.chroma) look.expire(s.pic,now);
-    if (s.drawn && now - s.last >= 1000) {
-      const count = s.rx ? s.pic.drawnEquivalents : s.pic.frames;
-      if (s.rx) {
-        s.usbFps=(s.pic.equivalents-s.usbFrames)*1000/(now-s.last);
-        s.usbFrames=s.pic.equivalents;
-      }
-      s.fps = (count - s.frames) * 1000 / (now - s.last);
-      s.frames = count;
-      s.last = now;
-    }
+    if (s.drawn) s.rates.sample(s.pic,now);
     render();
   }, 250);
   render();
