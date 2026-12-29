@@ -62,6 +62,26 @@ final class PacketReaderTest: XCTestCase {
         XCTAssertFalse(picture.color.isEmpty)
     }
 
+    func testEverySizeHasColorAndTwoHalves() {
+        for (width, height) in [(160, 240), (240, 240), (320, 240), (320, 288)] {
+            let row = height - 2, grey = [UInt8](repeating: 0x77, count: width / 2), color = [UInt8](repeating: 0x4A, count: 40)
+            for half in [[], Packet.Flags.lowerHalf] {
+                picture.clear()
+                let message = packet(grey, flags: half.union(.fourBits), row: row, width: width, height: height)
+                    + packet(color, flags: half.union([.fourBits, .color]), row: row, width: width, height: height)
+                XCTAssertEqual(PacketReader.read(message, into: picture), 1)
+                XCTAssertFalse(picture.color.isEmpty, "\(width) x \(height)")
+            }
+        }
+    }
+
+    func testBothHalvesBelongToOnePicture() {
+        PacketReader.read(grey(row: 8, level: 5), into: picture)
+        PacketReader.read(packet([UInt8](repeating: 0x33, count: 80), flags: [.fourBits, .lowerHalf], row: 9), into: picture)
+        XCTAssertEqual(picture.grey[8 * 160], 0x55)
+        XCTAssertEqual(picture.grey[9 * 160], 0x33)
+    }
+
     func testNothingUsefulIsNoProblem() {
         for message in [Data(), Data([0xC5]), Data([0xC5, 0x56]), Data(repeating: 0xC5, count: 3000)] {
             XCTAssertEqual(PacketReader.read(message, into: picture), 0)

@@ -47,6 +47,7 @@ Numbers are little endian.
 | Bit 0 | 4 bits per pixel | 8 bits per pixel |
 | Bit 1 | PAL | NTSC |
 | Bit 2 | Color | Brightness |
+| Bit 3 | Row of the lower half of an interlaced picture | Row of the upper half, or the half is not known |
 
 | Data | n | Content |
 | --- | --- | --- |
@@ -68,6 +69,8 @@ B = Y + 1.772 Cb
 
 **Order.** The rows of a video field arrive from top to bottom. At 160 pixels each field brings every second row, at 240 and 320 pixels every third one, and the next fields bring the rest: place a row by its number. A row that finds no room in the port is left out and comes with a later field. A row can arrive again under the same picture number, and the newer one replaces it. The picture number changes when every row has been sent, or after the number of fields in the next table. Keep the previous pixels of a row until a new packet for it arrives.
 
+**Halves.** An interlaced camera sends two fields per picture, and the lines of the second lie between those of the first. Bit 3 marks the rows of the lower half, for brightness and for color. Row number and height stay the same. For 480 lines, put row r of the upper half on line 2r and row r of the lower half on line 2r + 1. At 240 and 320 pixels every row changes its half each time it arrives, so 6 fields fill all 480 lines, 10 times per second. A decoder that shows 240 lines can ignore the bit. It stays clear for a camera without interlacing, for the test picture and for the first field after the video sync is found. Receivers from `usbvideo25` send it.
+
 ### Sizes
 
 | Size | NTSC | PAL (preview) | Fields that share the rows | Pictures per second, NTSC | Fields per picture number, up to | Packet, 4 bits | Packet, 8 bits |
@@ -85,7 +88,7 @@ Receivers up to `usbvideo21` send 160 × 120 and 240 × 180 pixels (PAL 160 × 1
 ### Reading the stream
 
 1. Search for `C5 56`. The bytes outside packets are text. A packet can stand in the middle of a text line, but never text inside a packet.
-2. Read the 10 bytes of the header. Accept flags 0 to 3 and 5, a width from 1 to 1024, a height from 1 to 625 and a row below the height.
+2. Read the 10 bytes of the header. Accept flags 0 to 3, 5, and the same with bit 3 (8 to 11 and 13), a width from 1 to 1024, a height from 1 to 625 and a row below the height.
 3. Get n from the flags and the width, and wait for n + 12 bytes.
 4. Calculate the CRC and compare it with the last two bytes, low byte first.
 5. If it matches, use the packet and continue behind it. If not, continue the search one byte after its start, because an intact packet can begin inside a damaged one. Discard text up to the next line end.
@@ -135,6 +138,7 @@ Single ASCII characters, without Enter. Uppercase and lowercase differ.
 | `USBVIDEO off depth=4bit size=auto test=0` | After `T`, video off | Settings for the next start |
 | `STATUS channel=R3 freq=5732 … video=1 … signal=64 …` | Every 2 seconds | Channel, MHz, video sync present, signal strength from 0 to 100 |
 | `HB t_s=916 stage=ready gain=33 …` | Every 5 seconds | Seconds since the start, stage, receiver gain |
+| `TEMP c=41` | After each `HB`, from `usbvideo25` | Temperature of the chip in °C. The line is missing while there is no valid reading |
 | `SCAN candidate R3 5732 MHz video=88 offset_khz=350 quality=81 NTSC` | During a scan | Channel with a video signal, sync quality, frequency offset, signal strength, standard |
 | `SCAN steady R3 5732 MHz video=88` | At the end of a scan | Second measurement of the best channels, up to six |
 | `SCAN result=found channel=R3` | At the end of a scan | Selected channel. `none_kept` keeps the previous one |
@@ -184,6 +188,7 @@ Los números van con el byte bajo primero.
 | Bit 0 | 4 bits por píxel | 8 bits por píxel |
 | Bit 1 | PAL | NTSC |
 | Bit 2 | Color | Brillo |
+| Bit 3 | Fila de la mitad inferior de una imagen entrelazada | Fila de la mitad superior, o la mitad no se conoce |
 
 | Datos | n | Contenido |
 | --- | --- | --- |
@@ -205,6 +210,8 @@ B = Y + 1.772 Cb
 
 **Orden.** Las filas de un campo de video llegan de arriba hacia abajo. Con 160 píxeles, cada campo trae una de cada dos filas, con 240 y 320 píxeles una de cada tres, y los campos siguientes traen el resto: ubicá cada fila por su número. Una fila que no encuentra lugar en el puerto se omite y llega con un campo posterior. Una fila puede llegar otra vez con el mismo número de imagen, y la más nueva la reemplaza. El número de imagen cambia cuando se mandaron todas las filas, o después de la cantidad de campos de la tabla siguiente. Conservá los píxeles anteriores de una fila hasta que llegue un paquete nuevo para ella.
 
+**Mitades.** Una cámara entrelazada manda dos campos por imagen, y las líneas del segundo quedan entre las del primero. El bit 3 marca las filas de la mitad inferior, en brillo y en color. El número de fila y el alto no cambian. Para 480 líneas, poné la fila r de la mitad superior en la línea 2r y la fila r de la mitad inferior en la línea 2r + 1. Con 240 y 320 píxeles, cada fila cambia de mitad cada vez que llega, así que 6 campos completan las 480 líneas, 10 veces por segundo. Un decodificador que muestra 240 líneas puede ignorar el bit. Queda en 0 con una cámara sin entrelazado, con la imagen de prueba y en el primer campo después de encontrar el sincronismo. Lo mandan los receptores desde `usbvideo25`.
+
 ### Tamaños
 
 | Tamaño | NTSC | PAL (vista previa) | Campos que comparten las filas | Imágenes por segundo, NTSC | Campos por número de imagen, hasta | Paquete, 4 bits | Paquete, 8 bits |
@@ -222,7 +229,7 @@ Los receptores hasta `usbvideo21` mandan 160 × 120 y 240 × 180 píxeles (PAL 1
 ### Leer los datos
 
 1. Buscá `C5 56`. Los bytes que están fuera de los paquetes son texto. Un paquete puede quedar en medio de una línea de texto, pero nunca hay texto dentro de un paquete.
-2. Leé los 10 bytes del encabezado. Aceptá los indicadores 0 a 3 y 5, un ancho de 1 a 1024, un alto de 1 a 625 y una fila menor que el alto.
+2. Leé los 10 bytes del encabezado. Aceptá los indicadores 0 a 3, 5 y los mismos con el bit 3 (8 a 11 y 13), un ancho de 1 a 1024, un alto de 1 a 625 y una fila menor que el alto.
 3. Calculá n a partir de los indicadores y del ancho, y esperá n + 12 bytes.
 4. Calculá el CRC y comparalo con los dos últimos bytes, el bajo primero.
 5. Si coincide, usá el paquete y seguí después de él. Si no, seguí la búsqueda un byte después de su comienzo, porque un paquete sano puede empezar dentro de uno dañado. Descartá el texto hasta el próximo fin de línea.
@@ -272,6 +279,7 @@ Son caracteres ASCII sueltos, sin Enter. Las mayúsculas y las minúsculas son d
 | `USBVIDEO off depth=4bit size=auto test=0` | Después de `T`, sin video | Ajustes para el próximo arranque del video |
 | `STATUS channel=R3 freq=5732 … video=1 … signal=64 …` | Cada 2 segundos | Canal, MHz, sincronismo de video presente, intensidad de la señal de 0 a 100 |
 | `HB t_s=916 stage=ready gain=33 …` | Cada 5 segundos | Segundos desde el arranque, etapa, ganancia del receptor |
+| `TEMP c=41` | Después de cada `HB`, desde `usbvideo25` | Temperatura del chip en °C. La línea falta mientras no hay una lectura válida |
 | `SCAN candidate R3 5732 MHz video=88 offset_khz=350 quality=81 NTSC` | Durante una búsqueda | Canal con señal de video, calidad del sincronismo, desvío de frecuencia, intensidad, norma |
 | `SCAN steady R3 5732 MHz video=88` | Al final de una búsqueda | Segunda medición de los mejores canales, hasta seis |
 | `SCAN result=found channel=R3` | Al final de una búsqueda | Canal elegido. `none_kept` conserva el anterior |

@@ -4,6 +4,17 @@ struct Packet {
         case fourBitGrey, eightBitGrey, color
     }
 
+    struct Flags: OptionSet {
+        let rawValue: UInt8
+
+        static let fourBits = Flags(rawValue: 1)
+        static let pal = Flags(rawValue: 2)
+        static let color = Flags(rawValue: 4)
+        /// The row lies half a row lower than its number says, as every second field of an interlaced picture does.
+        static let lowerHalf = Flags(rawValue: 8)
+        static let known: Flags = [.fourBits, .pal, .color, .lowerHalf]
+    }
+
     static let headerSize = 10
     static let checksumSize = 2
     static let colorCells = 40
@@ -28,7 +39,7 @@ struct Packet {
         width = word(start + 6)
         height = word(start + 8)
         guard 1...Self.mostWidth ~= width, 1...Self.mostHeight ~= height, row < height,
-              let kind = Self.kind(flags: message[start + 2], width: width, height: height) else { return nil }
+              let kind = Self.kind(flags: Flags(rawValue: message[start + 2]), width: width) else { return nil }
         let end = start + Self.headerSize + kind.payloadSize
         guard end + Self.checksumSize <= message.count,
               Checksum.of(.init(rebasing: message[start + 2..<end])) == UInt16(word(end)) else { return nil }
@@ -37,14 +48,11 @@ struct Packet {
         payload = .init(rebasing: message[start + Self.headerSize..<end])
     }
 
-    private static func kind(flags: UInt8, width: Int, height: Int) -> (content: Content, payloadSize: Int)? {
-        switch flags {
-        case 0, 2: return (.eightBitGrey, width)
-        case 1, 3: return width.isMultiple(of: 2) ? (.fourBitGrey, width / 2) : nil
-        case 5: return (width, height) == (160, 120) ? (.color, colorCells) : nil
-        case 7: return (width, height) == (160, 144) ? (.color, colorCells) : nil
-        default: return nil
-        }
+    private static func kind(flags: Flags, width: Int) -> (content: Content, payloadSize: Int)? {
+        guard flags.isSubset(of: .known) else { return nil }
+        guard flags.contains(.fourBits) else { return flags.contains(.color) ? nil : (.eightBitGrey, width) }
+        if flags.contains(.color) { return width.isMultiple(of: colorCells) ? (.color, colorCells) : nil }
+        return width.isMultiple(of: 2) ? (.fourBitGrey, width / 2) : nil
     }
 
     /// Whether this color packet, coming straight after `grey`, describes the same row of the same picture.

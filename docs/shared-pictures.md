@@ -67,7 +67,7 @@ One or more whole packets of the board, **at most 8,192 bytes**. All binary mess
 | Offset | Size | Field, little endian |
 | --- | --- | --- |
 | 0 | 2 | `C5 56` |
-| 2 | 1 | Flags. Bit 0: 4 bits a pixel. Bit 1: PAL. Bit 2: color. Any other bit: not a packet |
+| 2 | 1 | Flags. Bit 0: 4 bits a pixel. Bit 1: PAL. Bit 2: color. Bit 3: lower half of an interlaced picture. Any other bit: not a packet |
 | 3 | 1 | Picture number, 255 is followed by 0 |
 | 4 | 2 | Row |
 | 6 | 2 | Width of the picture, up to 1,024 |
@@ -76,10 +76,10 @@ One or more whole packets of the board, **at most 8,192 bytes**. All binary mess
 | end | 2 | CRC-16/CCITT-FALSE from offset 2 to the end of the content |
 
 - **Grey, 4 bits:** the left pixel is in the high half. Level = value x 17. **8 bits:** one byte a pixel.
-- **Color,** flags 5 (NTSC, 160x120) or 7 (PAL, 160x144): one byte for four pixels, Cb in the high half, Cr in the low one. Difference = (value - 8) / 16 of the full level.
+- **Color,** flags 5 (NTSC) or 7 (PAL), any width that 40 divides: 40 bytes, each for a fortieth of the row, Cb in the high half, Cr in the low one. Difference = (value - 8) / 16 of the full level.
   R = Y + 1.402 Cr, G = Y - 0.344136 Cb - 0.714136 Cr, B = Y + 1.772 Cb.
 - **A color packet directly follows the grey packet of the same row and picture number,** in the same message. Otherwise it does not count.
-- Rows come in any order and from different pictures. A new row replaces the old one at its place.
+- Rows come in any order and from different pictures. A new row replaces the old one at its place, also when it brings the other half.
 
 ### Status, from the source, text
 
@@ -209,7 +209,7 @@ One thing changes for people: contrast, noise filter and tint of the Android scr
 | File | Content |
 | --- | --- |
 | `fast-color.json` | 160x120 with color. The whole picture, then new rows, number 255 to 0, then other states |
-| `sizes.json` | 160x120, 240x180, 320x240 with 8 bits, PAL 160x144 with color |
+| `sizes.json` | 160x120, 240x180, 320x240 with 8 bits, PAL 160x144 with color, then 160x240, 240x240 and 320x240 with color and both halves |
 | `board-fast.stream`, `board-detail.stream` | The bytes of the board that the sessions are made from, one whole picture or more |
 | `faults.json` | A wrong checksum, unknown flags, a row outside the picture, the mark inside a row, a color packet at the wrong place, a cut packet, an unknown message |
 

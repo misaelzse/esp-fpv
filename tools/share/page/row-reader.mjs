@@ -3,13 +3,13 @@ import {COLOR_BYTES} from './packed-picture.mjs';
 import {crc16} from './row-crc.mjs';
 
 const HEADER = 10, CHECKSUM = 2;
-const FOUR_BITS = 1, PAL = 2, COLOR = 4;
+const FOUR_BITS = 1, PAL = 2, COLOR = 4, LOWER_HALF = 8;
 const WIDEST = 1024, HIGHEST = 625;
 
 // How many bytes the content of a packet has, or 0 if this is no packet.
 function contentBytes(flags, row, width, height) {
-  if (flags > 7 || !width || width > WIDEST || !height || height > HIGHEST || row >= height) return 0;
-  if (flags & COLOR) return flags & FOUR_BITS && width === 160 && height === (flags & PAL ? 144 : 120) ? COLOR_BYTES : 0;
+  if (flags > (FOUR_BITS | PAL | COLOR | LOWER_HALF) || !width || width > WIDEST || !height || height > HIGHEST || row >= height) return 0;
+  if (flags & COLOR) return flags & FOUR_BITS && width % COLOR_BYTES === 0 ? COLOR_BYTES : 0;
   if (flags & FOUR_BITS) return width & 1 ? 0 : width >> 1;
   return width;
 }

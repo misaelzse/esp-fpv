@@ -60,10 +60,12 @@ class Reader:
         flags, row, width, height = message[at + 2], word(message, at + 4), word(message, at + 6), word(message, at + 8)
         if not 0 < width <= 1024 or not 0 < height <= 625 or row >= height:
             return 0
-        if flags in (5, 7):
-            payload = 40 if (width, height) == (160, 144 if flags == 7 else 120) else 0
+        if flags & ~15:
+            payload = 0
+        elif flags & 4:
+            payload = 40 if flags & 1 and width % 40 == 0 else 0
         else:
-            payload = {0: width, 1: width // 2, 2: width, 3: width // 2}.get(flags, 0)
+            payload = width // 2 if flags & 1 else width
         size = HEADER + payload + CHECKSUM
         return size if payload and at + size <= len(message) else 0
 
@@ -90,7 +92,7 @@ class Reader:
         near = min((row for row in self.color if abs(row - y) <= REACH), key=lambda row: abs(row - y), default=None)
         if near is None:
             return grey, grey, grey
-        pair = self.color[near][x // 4]
+        pair = self.color[near][x * 40 // self.width]
         blue, red = (pair >> 4) / 16 - 0.5, (pair & 15) / 16 - 0.5
         shares = 1.402 * red, -0.344136 * blue - 0.714136 * red, 1.772 * blue
         return tuple(min(255, max(0, grey + 255 * share)) for share in shares)

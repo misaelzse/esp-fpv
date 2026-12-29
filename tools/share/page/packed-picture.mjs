@@ -1,7 +1,8 @@
-// The picture as it travels: two pixels in a byte and one Cb/Cr byte for four pixels. The shader unpacks both,
+// The picture as it travels: two pixels in a byte and one Cb/Cr byte for a fortieth of a row. The shader unpacks both,
 // so a row costs one copy of its bytes.
 export const COLOR_BYTES = 40;
-export const NO_ROW = 255;                    // a colored picture has at most 144 rows
+export const NO_ROW = 0;
+export const SAME_ROW = 128;                 // colored rows are stored as SAME_ROW + rows further down
 const COLOR_AGE = 12;                         // pictures
 const COLOR_REACH = 4;                        // rows between a row and the colored row it may borrow from
 
@@ -70,9 +71,9 @@ export class PackedPicture {
       if (colored[row]) above = row;
       if (below < row) for (below = row; below < height && !colored[below];) below++;
       const top = row - above <= COLOR_REACH, bottom = below < height && below - row <= COLOR_REACH;
-      const upper = top ? above : bottom ? below : NO_ROW, lower = bottom ? below : upper;
-      rows[4 * row + 1] = upper;
-      rows[4 * row + 2] = lower;
+      const upper = top ? above : bottom ? below : -1, lower = bottom ? below : upper;
+      rows[4 * row + 1] = upper < 0 ? NO_ROW : SAME_ROW + upper - row;
+      rows[4 * row + 2] = upper < 0 ? NO_ROW : SAME_ROW + lower - row;
       rows[4 * row + 3] = lower > upper ? Math.round(255 * (row - upper) / (lower - upper)) : 0;
     }
   }

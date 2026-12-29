@@ -12,12 +12,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MOST_BYTES = 8192
-FOUR_BITS, PAL, COLOR = 1, 2, 4
+FOUR_BITS, PAL, COLOR, LOWER_HALF = 1, 2, 4, 8
 COLOR_CELLS = 40
 CELLS_IN_BAR = 5
 # Cb in the high half and Cr in the low one, 8 is none. One pair for each of the eight grey steps of the test picture.
 COLOR_BARS = (0x88, 0x6C, 0x4A, 0x57, 0x85, 0xB5, 0xC8, 0xAB)
-BAR_CENTERS = tuple(range(10, 160, 20))
 
 
 def packet(flags, number, row, width, height, payload):
@@ -114,9 +113,9 @@ def rgb(grey, pair):
     return [max(0, min(255, round(grey + 255 * part))) for part in parts]
 
 
-def bar_points(row):
+def bar_points(row, width=160):
     """Places in the middle of a bar, where every way to smooth the color gives the same."""
-    return [(x, row, pair) for x, pair in zip(BAR_CENTERS, COLOR_BARS)]
+    return [(width * (2 * bar + 1) // 16, row, pair) for bar, pair in enumerate(COLOR_BARS)]
 
 
 def fast_color():
@@ -155,6 +154,14 @@ def sizes():
     session.status(pictures=25)
     session.rows(with_color(pal))
     session.shown(pal, bar_points(141))
+    for width in (160, 240, 320):
+        whole = [packet(FOUR_BITS | (LOWER_HALF if row % 2 else 0), 9, row, width, 240, bytes([0x77]) * (width // 2))
+                 for row in range(230, 240)]
+        other = [packet(FOUR_BITS | LOWER_HALF, 10, row, width, 240, bytes([0x66]) * (width // 2)) for row in (232, 235)]
+        session.status(pictures=20)
+        session.rows(with_color(whole))
+        session.rows(with_color(other))
+        session.shown(whole + other, bar_points(232, width) + bar_points(235, width))
     session.write("sizes.json")
 
 
@@ -167,7 +174,7 @@ def faults():
     session.status(signal=None, something_new=[1, 2])
     damaged = bytearray(good[1])
     damaged[30] ^= 0x10
-    unknown_flag = packet(FOUR_BITS | 8, 1, 2, 160, 120, bytes([0xFF]) * 80)
+    unknown_flag = packet(FOUR_BITS | 16, 1, 2, 160, 120, bytes([0xFF]) * 80)
     outside = packet(FOUR_BITS, 1, 120, 160, 120, bytes([0xFF]) * 80)
     magic_inside = packet(FOUR_BITS, 1, 6, 160, 120, b"\xc5\x56" * 40)
     session.raw(good[0] + bytes(damaged) + unknown_flag + outside + good[3] + magic_inside + good[7])
