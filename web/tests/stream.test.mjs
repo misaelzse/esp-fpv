@@ -103,6 +103,14 @@ test('a valid row after damage restores channel acknowledgements without an extr
   assert.equal(decoder.good,1);
 });
 
+test('a row of the lower half of an interlaced picture is a row like the others and says so', () => {
+  const rows = [];
+  const stream = new Stream(row=>rows.push([row.y,row.lower,row.pal,row.four]));
+  for (const flags of [0,8,10,11]) stream.push(packet(flags&1 ? {flags,pixels:[1,2]} : {flags}));
+  assert.deepEqual(rows,[[1,false,false,false],[1,true,false,false],[1,true,true,false],[1,true,true,true]]);
+  assert.equal(stream.invalid,0);
+});
+
 test('bad lengths, flags, infeasible coordinates and long chatter cannot allocate unbounded memory', () => {
   const lines = [];
   const stream = new Stream(()=>{},line=>lines.push(line));

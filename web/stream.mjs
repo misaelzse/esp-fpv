@@ -24,6 +24,7 @@ export function crc16(data, start = 0, end = data.length) {
 
 const word = (bytes, at) => bytes[at] | bytes[at + 1] << 8;
 const MAX_PACKET = 10 + 1024 + 2;
+const LOWER_HALF = 8; // the row of an interlaced picture lies half a row lower
 
 // Keep at most one partial packet between reads. A damaged length can never reserve
 // memory, and a failed CRC cannot hide a complete packet nested in the damaged one.
@@ -57,7 +58,7 @@ export class Stream {
           if (at + 2 > this.length) break;
           if (b[at + 1] === 0x56) {
             if (at + 10 > this.length) break;
-            const flags = b[at + 2], seq = b[at + 3], y = word(b, at + 4);
+            const lower = !!(b[at + 2] & LOWER_HALF), flags = b[at + 2] & ~LOWER_HALF, seq = b[at + 3], y = word(b, at + 4);
             const width = word(b, at + 6), height = word(b, at + 8);
             const four = !!(flags & 1);
             // Optional C5 chroma comes after a luma row and describes the whole
@@ -75,7 +76,7 @@ export class Stream {
                   this.text = '';
                   this.discardLine = false;
                 }
-                const row = {seq, width, height, y, four, pal: !!(flags & 2), pixels: b.subarray(at + 10, check)};
+                const row = {seq, width, height, y, four, lower, pal: !!(flags & 2), pixels: b.subarray(at + 10, check)};
                 if (chroma) {
                   this.colorRows++;
                   this.color?.(row);
