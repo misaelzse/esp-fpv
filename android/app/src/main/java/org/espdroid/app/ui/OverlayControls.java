@@ -10,6 +10,8 @@ import org.espdroid.app.R;
 final class OverlayControls {
     private static final int HIDE_MS = 5500;
     private final View controls;
+    private final View quietSource;
+    private final ActionDock dock;
     private final AccessibilityManager access;
     private boolean live;
     private boolean picking;
@@ -20,6 +22,8 @@ final class OverlayControls {
 
     OverlayControls(View screen) {
         controls = screen.findViewById(R.id.controls);
+        quietSource = screen.findViewById(R.id.quiet_source);
+        dock = screen.findViewById(R.id.action_dock);
         access = controls.getContext().getSystemService(AccessibilityManager.class);
         screen.findViewById(R.id.picture).setOnClickListener(v -> {
             if (!live || picking || driving) return;
@@ -30,6 +34,7 @@ final class OverlayControls {
     void video(boolean showing) {
         if (showing == live) return;
         live = showing;
+        dock.picture(showing);
         visible(true);
     }
 
@@ -47,6 +52,8 @@ final class OverlayControls {
 
     void reset() {
         live = false;
+        dock.picture(false);
+        quietSource.setVisibility(View.GONE);
         driving = false;
         picking = false;
         controls.removeCallbacks(hide);
@@ -71,6 +78,7 @@ final class OverlayControls {
         boolean show = wanted && !driving;
         controls.animate().cancel();
         controls.setVisibility(show ? View.VISIBLE : View.GONE);
+        quietSource.setVisibility(!show && live && !driving ? View.VISIBLE : View.GONE);
         if (show && ValueAnimator.areAnimatorsEnabled()) {
             controls.setAlpha(0);
             controls.animate().alpha(1f).setDuration(130).start();

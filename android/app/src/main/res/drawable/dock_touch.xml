@@ -1,0 +1,14 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/controlTint">
+    <item>
+        <selector>
+            <item android:state_focused="true">
+                <shape>
+                    <solid android:color="@color/scrim" />
+                    <stroke android:width="2dp" android:color="?attr/controlColor" />
+                    <corners android:radius="16dp" />
+                </shape>
+            </item>
+            <item android:drawable="@android:color/transparent"/>
+        </selector>
+    </item>
+</ripple>

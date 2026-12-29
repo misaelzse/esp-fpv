@@ -11,6 +11,7 @@
 #define PACKET 64u
 #define ROW 92u
 #define EMPTY USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY
+#define POLL USB_SERIAL_JTAG_INTR_TOKEN_REC_IN_EP1
 #define LEFT_BY_THE_LOADER (1u << 2)
 
 int __wrap_usb_serial_jtag_write_bytes(const void *text, size_t bytes, TickType_t ticks);
@@ -24,6 +25,8 @@ static struct {
     unsigned filled;
     bool closed;                        /* the packet waits for the computer */
     bool critical, driver, vfs;
+    bool stuck, busy;
+    unsigned recoveries, spurious;
 } s_usb = { .enabled = LEFT_BY_THE_LOADER, .raised = EMPTY };
 
 static int64_t s_now_us = 1000000;
@@ -35,13 +38,19 @@ static unsigned s_delays, s_by_driver;
 
 static void interrupt(void)
 {
-    while (!s_usb.critical && s_usb.handler && (s_usb.enabled & s_usb.raised)) s_usb.handler(NULL);
+    unsigned budget = 32;
+    while (!s_usb.critical && s_usb.handler && (s_usb.enabled & s_usb.raised)) {
+        if (!budget--) { CHECK(false); return; }
+        s_usb.handler(NULL);
+    }
 }
 
 /* The computer asks for a packet. */
 static void read_packet(void)
 {
-    if (!s_usb.closed && s_usb.filled < PACKET) return;
+    s_usb.raised |= POLL;
+    interrupt();
+    if (s_usb.stuck || s_usb.busy || (!s_usb.closed && s_usb.filled < PACKET)) return;
     for (unsigned k = 0; k < s_usb.filled; ++k) s_received[s_bytes++] = (uint8_t)s_usb.bytes[k].ep1.val;
     if (s_usb.filled < PACKET) {
         ++s_ends;
@@ -58,7 +67,7 @@ static void read_all(void) { for (unsigned k = 0; k < 200; ++k) read_packet(); }
 
 made_usb_t *made_usb(void)
 {
-    if (!s_usb.closed && s_usb.filled < PACKET) return &s_usb.bytes[s_usb.filled++];
+    if (!s_usb.stuck && !s_usb.busy && !s_usb.closed && s_usb.filled < PACKET) return &s_usb.bytes[s_usb.filled++];
     ++s_spoiled;
     return &s_usb.bytes[PACKET];
 }
@@ -66,8 +75,15 @@ made_usb_t *made_usb(void)
 void usb_serial_jtag_ll_ena_intr_mask(uint32_t mask) { s_usb.enabled |= mask; }
 void usb_serial_jtag_ll_disable_intr_mask(uint32_t mask) { s_usb.enabled &= ~mask; }
 void usb_serial_jtag_ll_clr_intsts_mask(uint32_t mask) { s_usb.raised &= ~mask; }
-int usb_serial_jtag_ll_txfifo_writable(void) { return !s_usb.closed && s_usb.filled < PACKET; }
-void usb_serial_jtag_ll_txfifo_flush(void) { s_usb.closed = true; }
+uint32_t usb_serial_jtag_ll_get_intsts_mask(void) { return s_usb.enabled & s_usb.raised; }
+unsigned made_in_state(void) { return s_usb.busy || s_usb.closed || s_usb.filled >= PACKET ? 2 : 1; }
+int usb_serial_jtag_ll_txfifo_writable(void) { return !s_usb.stuck && !s_usb.closed && s_usb.filled < PACKET; }
+void usb_serial_jtag_ll_txfifo_flush(void)
+{
+    if (s_usb.stuck && made_in_state() == 1) s_usb.stuck = false, ++s_usb.recoveries;
+    else if (s_usb.busy || s_usb.closed) ++s_usb.spurious;
+    s_usb.closed = true;
+}
 int usb_serial_jtag_ll_read_rxfifo(uint8_t *key, uint32_t bytes) { *key = 'V'; return (int)bytes; }
 bool usb_serial_jtag_is_driver_installed(void) { return s_usb.driver; }
 void usb_serial_jtag_vfs_use_driver(void) { s_usb.vfs = true; }
@@ -200,6 +216,74 @@ static void test_stop(bool while_sending)
     CHECK(s_bytes <= while_sending * PACKET);             /* what was in the FIFO already */
 }
 
+/* The hardware may be idle but not writable after a reset. No new EMPTY
+ * event arrives until the host polls and the old transfer is finished. */
+static void test_resume(bool frees_itself)
+{
+    usb_port_flush();
+    forget_received();
+    uint8_t row[ROW];
+    for (unsigned i = 0; i < ROW; ++i) row[i] = (uint8_t)(127u - i);
+    const unsigned before = s_usb.recoveries;
+    s_usb.stuck = true;
+    s_usb.raised |= EMPTY | POLL;       /* stale token belongs to the previous connection */
+    CHECK(usb_port_write(row, ROW));
+    usb_port_flush();
+    CHECK(s_usb.stuck && !s_usb.filled && before == s_usb.recoveries);
+    if (frees_itself) s_usb.stuck = false;
+    read_all();
+    CHECK(s_bytes == ROW && !memcmp(s_received, row, ROW));
+    CHECK(s_usb.recoveries == before + !frees_itself);
+    CHECK(!(s_usb.enabled & (EMPTY | POLL)));
+    CHECK(!s_usb.spurious && !s_spoiled);
+}
+
+/* Tokens coalesced with EMPTY, old events after reconnect, and a FIFO
+ * that is busy but not stuck. Exercise shorts and a full packet with ZLP. */
+static void test_busy_and_reconnect(void)
+{
+    static const size_t lengths[] = {1, 63, 64, 65, 92, 132, 172, 332};
+    uint8_t row[332];
+    for (unsigned n = 0; n < 2048; ++n) {
+        forget_received();
+        const size_t size = lengths[(n >> 2) % 8];
+        for (size_t j = 0; j < size; ++j) row[j] = (uint8_t)(n + j);
+        const unsigned old = s_usb.recoveries;
+        const bool busy = !(n & 1u), simultaneous = n & 2u;
+        s_usb.busy = busy;
+        s_usb.stuck = !busy;
+        s_usb.raised |= POLL | EMPTY;
+        CHECK(usb_port_write(row, size));
+        usb_port_flush();
+        CHECK(!s_usb.filled && !s_bytes && s_usb.recoveries == old);
+        if (busy) {
+            read_packet();
+            CHECK(!s_usb.filled && s_usb.recoveries == old);
+            s_usb.busy = false;
+            s_usb.raised |= EMPTY;
+        }
+        if (simultaneous) s_usb.raised |= EMPTY;
+        read_all();
+        CHECK(!s_usb.stuck && !s_usb.spurious && !s_spoiled);
+        CHECK(s_bytes == size && !memcmp(s_received, row, size));
+        CHECK(s_usb.recoveries == old + !busy);
+        CHECK(!s_usb.enabled && s_ends == 1u + !busy);
+    }
+}
+
+static void test_stop_during_recovery(void)
+{
+    forget_received();
+    s_usb.stuck = true;
+    s_usb.raised |= EMPTY;
+    CHECK(print("probe\n"));
+    CHECK(s_usb.enabled & POLL);
+    usb_port_stop();
+    CHECK(!s_usb.enabled);
+    read_all();
+    CHECK(s_usb.stuck && !s_bytes);
+}
+
 int main(void)
 {
     srand(1);
@@ -207,7 +291,17 @@ int main(void)
     test_rows_and_text();
     test_flush_sends_the_rest();
     test_nobody_reads();
+    test_resume(false);
+    test_resume(true);
+    test_busy_and_reconnect();
     CHECK(s_spoiled == 0);
+    fflush(stdout);
+    if (!fork()) {
+        test_stop_during_recovery();
+        return s_failures != 0;
+    }
+    int recovery = 1;
+    CHECK(wait(&recovery) > 0 && recovery == 0);
     fflush(stdout);
     if (!fork()) {
         test_stop(true);

@@ -23,11 +23,18 @@ public final class ViewerOverlay extends FrameLayout {
 
     void panel(boolean visible) {
         panel = visible;
+        findViewById(R.id.action_dock).setVisibility(visible ? INVISIBLE : VISIBLE);
+        View quickFit = findViewById(R.id.quick_fit);
+        if (quickFit.getVisibility() != GONE) quickFit.setVisibility(visible ? INVISIBLE : VISIBLE);
         requestLayout();
     }
 
     void setFill(boolean enabled) {
         fill = enabled;
+        ((ActionDock) findViewById(R.id.action_dock)).fill(enabled);
+        TextView quickFit = findViewById(R.id.quick_fit);
+        quickFit.setText(fill ? R.string.fit_short : R.string.fill_short);
+        quickFit.setContentDescription(getResources().getString(fill ? R.string.fit_picture : R.string.fill_picture));
         positionPicture();
     }
 
@@ -66,6 +73,11 @@ public final class ViewerOverlay extends FrameLayout {
         } else picture.setClipBounds(null);
     }
 
+    private boolean hasShortcut() {
+        return !panel && findViewById(R.id.controls).getVisibility() == VISIBLE
+                && findViewById(R.id.quick_fit).getVisibility() == VISIBLE;
+    }
+
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = MeasureSpec.getSize(widthSpec);
         int height = MeasureSpec.getSize(heightSpec);
@@ -73,6 +85,7 @@ public final class ViewerOverlay extends FrameLayout {
         int margin = Math.round((width - height * Frame.SHAPE) / 2);
         TextView warning = findViewById(R.id.caution);
         boolean putAside = margin > 126 * density && height > 325 * density;
+        if (hasShortcut() && width < 330 * density) putAside = true;
         String label = getResources().getString(putAside ? R.string.no_flight_vertical : R.string.no_flight);
         if (!label.contentEquals(warning.getText())) warning.setText(label);
         LayoutParams message = (LayoutParams) findViewById(R.id.message).getLayoutParams();
@@ -91,11 +104,17 @@ public final class ViewerOverlay extends FrameLayout {
         TextView warning = findViewById(R.id.caution);
         if (margin > 126 * density && getHeight() > 325 * density && margin >= warning.getWidth() + inset) {
             warning.offsetLeftAndRight((margin - warning.getWidth()) / 2 - warning.getLeft());
+        } else if (hasShortcut()) {
+            warning.offsetLeftAndRight(inset - warning.getLeft());
         }
         View drive = findViewById(R.id.radio_actions);
         if (getWidth() > getHeight()) {
             int reserve = warning.getBottom() > getHeight() - inset * 2 && warning.getLeft() < drive.getRight()
                     && warning.getRight() > drive.getLeft() ? warning.getHeight() + inset : 0;
+            View quickFit = findViewById(R.id.quick_fit);
+            if (hasShortcut() && drive.getRight() > quickFit.getLeft()) {
+                reserve = Math.max(reserve, quickFit.getHeight() + inset);
+            }
             drive.offsetTopAndBottom(getHeight() - inset - reserve - drive.getHeight() - drive.getTop());
         }
         View clock = findViewById(R.id.record_clock);

@@ -44,6 +44,42 @@ import org.robolectric.shadows.ShadowSystemClock;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = 35)
 public final class ViewerScreenTest extends ScreenTest {
+    private void checkViewer() {
+        android.graphics.Rect frame = new android.graphics.Rect();
+        assertTrue(view(R.id.screen).getGlobalVisibleRect(frame));
+        java.util.List<android.graphics.Rect> areas = new java.util.ArrayList<>();
+        for (int id : new int[] {R.id.disconnect, R.id.source, R.id.frequency, R.id.levels, R.id.channel,
+                R.id.scan, R.id.find, R.id.photo, R.id.record, R.id.image, R.id.caution, R.id.quick_fit}) {
+            android.graphics.Rect area = new android.graphics.Rect();
+            View key = view(id);
+            assertTrue("visible " + key, key.isShown() && key.getGlobalVisibleRect(area));
+            assertTrue("within viewport " + key, frame.contains(area));
+            assertFalse("center clear " + key, area.contains(frame.centerX(), frame.centerY()));
+            for (android.graphics.Rect other : areas) {
+                assertFalse("overlap " + area + " " + other + " " + key, android.graphics.Rect.intersects(area, other));
+            }
+            areas.add(area);
+        }
+    }
+
+    @Test @Config(qualifiers = "es-w320dp-h568dp-port-xhdpi")
+    public void smallPhoneOverlay() throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            save("small-es-welcome");
+            targets(R.id.connect, R.id.demo, R.id.colors);
+            demo(0);
+            waitFor("video", () -> text(R.id.frequency).contains("R1") && view(R.id.picture).isShown());
+            if (!view(R.id.controls).isShown()) view(R.id.picture).performClick();
+            save("small-es-video");
+            checkViewer();
+            activity.onUserInteraction();
+            view(R.id.quick_fit).performClick();
+            save("small-es-filled");
+            checkViewer();
+        }
+    }
+
     private void visit(String name) throws Exception {
         try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
             activity = controller.setup().get();
@@ -64,7 +100,27 @@ public final class ViewerScreenTest extends ScreenTest {
                     || view(R.id.frame_rate).getContentDescription().toString().endsWith("segundo"));
             save(name + "-video");
             targets(R.id.disconnect, R.id.photo, R.id.record, R.id.scan, R.id.channel, R.id.find, R.id.image,
-                    R.id.share);
+                    R.id.share, R.id.quick_fit);
+            checkViewer();
+            // The demo advances the simulated clock while PNGs are encoded.
+            // performClick alone skips the activity's real touch notification.
+            activity.onUserInteraction();
+            view(R.id.quick_fit).performClick();
+            assertTrue(((android.widget.Switch) view(R.id.fill)).isChecked());
+            assertEquals(activity.getString(R.string.fit_short), text(R.id.quick_fit));
+            save(name + "-filled");
+            checkViewer();
+            assertTrue(view(R.id.picture).getScaleX() > 1f);
+            view(R.id.picture).performClick();
+            assertFalse(view(R.id.quick_fit).isShown());
+            assertTrue(view(R.id.caution).isShown());
+            assertTrue(view(R.id.quiet_source).isShown());
+            assertEquals(activity.getString(R.string.simulation), text(R.id.quiet_source));
+            view(R.id.picture).performClick();
+            activity.onUserInteraction();
+            view(R.id.quick_fit).performClick();
+            assertEquals(1f, view(R.id.picture).getScaleX(), .001f);
+            assertFalse(((android.widget.Switch) view(R.id.fill)).isChecked());
             assertTrue(view(R.id.record).isEnabled());
             assertTrue(view(R.id.photo).isEnabled());
 
@@ -99,6 +155,8 @@ public final class ViewerScreenTest extends ScreenTest {
 
             view(R.id.channel).performClick();
             save(name + "-channels");
+            assertFalse(view(R.id.quick_fit).isShown());
+            assertFalse(view(R.id.action_dock).isShown());
             ViewGroup bands = activity.findViewById(R.id.bands);
             ViewGroup grid = activity.findViewById(R.id.channel_grid);
             assertEquals(6, bands.getChildCount());
@@ -320,6 +378,7 @@ public final class ViewerScreenTest extends ScreenTest {
             assertTrue(video.running);
             assertEquals(activity.getString(R.string.stop), text(R.id.record));
             assertTrue(view(R.id.record_clock).isShown());
+            assertFalse(view(R.id.quick_fit).isShown());
             waitFor("elapsed time", () -> !text(R.id.record_clock).equals("00:00"));
             save("landscape-es-recording");
             if (view(R.id.controls).isShown()) view(R.id.picture).performClick();
@@ -352,7 +411,7 @@ public final class ViewerScreenTest extends ScreenTest {
             activity = controller.setup().get();
             targets(R.id.colors);
             assertEquals(activity.getColor(R.color.amber), ColorScheme.color(activity, R.attr.controlColor));
-            assertEquals(activity.getColor(R.color.green), ColorScheme.color(activity, R.attr.signalColor));
+            assertEquals(activity.getColor(R.color.cyan), ColorScheme.color(activity, R.attr.signalColor));
             view(R.id.colors).performClick();
             assertTrue(ShadowDialog.getLatestDialog().isShowing());
         }
@@ -361,6 +420,12 @@ public final class ViewerScreenTest extends ScreenTest {
             try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
                 activity = controller.setup().get();
                 assertEquals(scheme, ColorScheme.saved(activity));
+                int expected = switch (scheme) {
+                    case AMBER -> R.color.amber;
+                    case AMBER_AND_CYAN -> R.color.cyan;
+                    default -> R.color.green;
+                };
+                assertEquals(activity.getColor(expected), ColorScheme.color(activity, R.attr.signalColor));
                 save("colors-" + scheme.name().toLowerCase(java.util.Locale.ROOT) + "-welcome");
                 demo(0);
                 waitFor("video", () -> text(R.id.frequency).contains("R1") && view(R.id.picture).isShown());

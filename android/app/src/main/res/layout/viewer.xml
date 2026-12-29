@@ -40,7 +40,7 @@
             <View android:layout_width="match_parent" android:layout_height="60dp"
                 android:layout_gravity="bottom" android:background="@drawable/shade_bottom" />
 
-            <org.espdroid.app.ui.ActionDock
+            <org.espdroid.app.ui.ActionDock android:id="@+id/action_dock"
                 android:layout_width="match_parent" android:layout_height="match_parent">
 
                 <Button android:id="@+id/channel" style="@style/DockButton"
@@ -82,7 +82,9 @@
                     android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" />
 
                 <TextView android:id="@+id/frequency" style="@style/HudText"
-                    android:drawableStart="@drawable/ic_radio" android:textSize="16sp" />
+                    android:drawableStart="@drawable/ic_radio" android:textSize="16sp"
+                    android:paddingHorizontal="12dp" android:paddingVertical="4dp"
+                    android:background="@drawable/hud_pill" />
 
                 <LinearLayout android:id="@+id/levels" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:orientation="horizontal"
@@ -100,6 +102,15 @@
                 </LinearLayout>
             </org.espdroid.app.ui.StatusStrip>
 
+            <Button android:id="@+id/quick_fit" style="@style/Key"
+                android:layout_width="wrap_content" android:layout_height="48dp"
+                android:layout_gravity="end|bottom" android:layout_marginEnd="10dp"
+                android:layout_marginBottom="6dp" android:visibility="gone"
+                android:background="@drawable/control_pill" android:drawableStart="@drawable/ic_fit"
+                android:paddingHorizontal="12dp" android:drawablePadding="6dp"
+                android:minHeight="48dp" android:minWidth="48dp" android:textSize="13sp"
+                android:text="@string/fill_short" android:contentDescription="@string/fill_picture" />
+
             <LinearLayout android:id="@+id/radio_actions" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:layout_gravity="top|center_horizontal"
                 android:gravity="center" android:orientation="horizontal" android:layout_marginTop="124dp">
@@ -115,6 +126,12 @@
                 android:visibility="gone" />
             </LinearLayout>
         </FrameLayout>
+
+        <TextView android:id="@+id/quiet_source" style="@style/HudText"
+            android:layout_gravity="top|start" android:layout_marginStart="12dp"
+            android:layout_marginTop="10dp" android:background="@drawable/hud_pill"
+            android:paddingHorizontal="12dp" android:paddingVertical="6dp"
+            android:textSize="12sp" android:textAllCaps="true" android:visibility="gone" />
 
         <TextView android:id="@+id/caution" style="@style/HudText"
             android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="10dp"

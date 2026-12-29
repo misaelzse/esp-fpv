@@ -50,11 +50,16 @@ public final class ImageOptions extends LinearLayout {
         steady.setChecked(settings.getBoolean("steady", Look.DEFAULT.steady()));
         fill.setChecked(false);
         screen.setFill(false);
+        screen.findViewById(R.id.quick_fit).setOnClickListener(v -> {
+            fill.toggle();
+            screen.setFill(fill.isChecked());
+        });
         apply(palette);
     }
 
     void end() {
         picture = null;
+        if (screen != null) screen.findViewById(R.id.quick_fit).setOnClickListener(null);
         screen = null;
     }
 

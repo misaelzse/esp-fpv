@@ -141,7 +141,7 @@ public final class ViewerSheet extends FrameLayout {
             Channel channel = signal.channel();
             String label = getResources().getString(R.string.channel, channel.name(), channel.mhz());
             ((TextView) row.findViewById(R.id.result_channel)).setText(label);
-            ((SignalBars) row.findViewById(R.id.result_bars)).display(signal.quality());
+            ((SignalBars) row.findViewById(R.id.result_bars)).display(signal.quality(), simulation);
             ((TextView) row.findViewById(R.id.result_quality)).setText(
                     getResources().getString(R.string.signal_known, signal.quality()));
             row.setSelected(current.channel().equals(channel.name()));
