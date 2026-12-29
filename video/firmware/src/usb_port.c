@@ -22,20 +22,45 @@ static bool s_sending;           /* the interrupt is on */
 static int64_t s_ended_us;       /* last end of a transfer that was asked for */
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 
+#define TX_EMPTY USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY
+#define HOST_POLL USB_SERIAL_JTAG_INTR_TOKEN_REC_IN_EP1
+
+/* ESP-IDF 5677b88 checks both endpoint state and data_free after a reset.
+ * The pinned C5 HAL only tests data_free. An old token must never trigger a
+ * flush; wait for the host to ask for a packet again. */
+static inline __attribute__((always_inline)) void watch_next_poll(void)
+{
+    usb_serial_jtag_ll_clr_intsts_mask(HOST_POLL);
+    usb_serial_jtag_ll_ena_intr_mask(HOST_POLL);
+}
+
 /* The computer has emptied the FIFO. Its flag stays set while there is nothing to send, so that switching the
  * interrupt on is enough to go on. */
 static IRAM_ATTR void usb_port_interrupt(void *arg)
 {
     (void)arg;
+    const uint32_t irq = usb_serial_jtag_ll_get_intsts_mask();
+    if (!(irq & (TX_EMPTY | HOST_POLL))) return;
+    if (irq & HOST_POLL) {
+        usb_serial_jtag_ll_disable_intr_mask(HOST_POLL);
+        usb_serial_jtag_ll_clr_intsts_mask(HOST_POLL);
+    }
     const int bytes = usb_ring_packet(&s_tx);
     if (bytes == USB_RING_NOTHING) {
         s_sending = false;
-        usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
+        usb_serial_jtag_ll_disable_intr_mask(TX_EMPTY | HOST_POLL);
         return;
     }
-    usb_serial_jtag_ll_clr_intsts_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
-    /* Text of the ROM may have filled the FIFO: this comes again when it is out. */
-    if (!usb_serial_jtag_ll_txfifo_writable()) return;
+    if (irq & TX_EMPTY) usb_serial_jtag_ll_clr_intsts_mask(TX_EMPTY);
+    const bool idle = REG_GET_FIELD(USB_SERIAL_JTAG_IN_EP1_ST_REG, USB_SERIAL_JTAG_IN_EP1_STATE) == 1u;
+    if (!idle || !usb_serial_jtag_ll_txfifo_writable()) {
+        if (irq & TX_EMPTY) watch_next_poll();
+        else if (idle) usb_serial_jtag_ll_txfifo_flush();
+        /* A busy FIFO is delivering a real packet. It will raise EMPTY.
+         * No bytes leave the ring until we have written them to EP1. */
+        return;
+    }
+    usb_serial_jtag_ll_disable_intr_mask(HOST_POLL);
     for (uint32_t done = 0; done < (uint32_t)bytes;) {
         uint32_t piece = (uint32_t)bytes - done;
         const uint8_t *from = usb_ring_piece(&s_tx, done, &piece), *const end = from + piece;
@@ -105,7 +130,7 @@ void usb_port_stop(void)
 {
     portENTER_CRITICAL(&s_mux);
     s_sending = true;                    /* so that start_sending() does nothing */
-    usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
+    usb_serial_jtag_ll_disable_intr_mask(TX_EMPTY | HOST_POLL);
     portEXIT_CRITICAL(&s_mux);
 }
 

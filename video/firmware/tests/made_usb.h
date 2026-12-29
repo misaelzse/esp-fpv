@@ -14,6 +14,10 @@ made_usb_t *made_usb(void);             /* every access to ep1 gives the place o
 #define USB_SERIAL_JTAG (*made_usb())
 
 #define USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY (1u << 3)
+#define USB_SERIAL_JTAG_INTR_TOKEN_REC_IN_EP1 (1u << 8)
+uint32_t usb_serial_jtag_ll_get_intsts_mask(void);
+unsigned made_in_state(void);
+#define REG_GET_FIELD(reg,field) made_in_state()
 #define USB_SERIAL_JTAG_LL_INTR_MASK 0x7FFFFu
 void usb_serial_jtag_ll_ena_intr_mask(uint32_t mask);
 void usb_serial_jtag_ll_disable_intr_mask(uint32_t mask);
