@@ -1065,14 +1065,14 @@ body[data-input="live"][data-picture] #scanButton span {
 /* USB frame size. Reserve the sides for picture controls and the radio. */
 #quality {
   position: absolute; z-index: 2; left: 50%; transform: translateX(-50%);
-  bottom: var(--safe-bottom); display: grid; justify-items: center; gap: 3px;
+  bottom: var(--safe-bottom); display: grid; justify-items: center; gap: 3px; pointer-events: none;
 }
 #quality > div {
   display: flex; padding: 3px; border-radius: 28px;
   background: #07111aeb; border: 1px solid #ffffff35;
 }
 #quality button {
-  min-width: 86px; min-height: 44px; padding-inline: 13px; border-radius: 22px;
+  pointer-events: auto; min-width: 86px; min-height: 44px; padding-inline: 13px; border-radius: 22px;
   font-size: 14px; font-weight: 660;
 }
 #quality [aria-pressed="true"] { color: var(--on-control); background: var(--control); opacity: 1; }
@@ -1104,7 +1104,20 @@ body[data-input="live"][data-picture] #scanButton span {
   [data-picture] #screen:has(#quality:not([hidden])) #flightBadge {
     left: var(--safe-left); transform: none; max-width: calc(100vw - 218px); top: calc(var(--safe-top) + 103px);
   }
-  #quality { right: var(--safe-right); top: calc(var(--safe-top) + 100px); left: auto; transform: none; }
+  #quality {
+    right: var(--safe-right); top: calc(var(--safe-top) + 100px); left: auto; transform: none;
+    width: min(278px, calc(100vw - var(--safe-left) - var(--safe-right) - 100px));
+  }
+  #quality > div { width: 100%; }
+  #quality button { min-width: 0; padding: 0 2px; flex: 1; font-size: clamp(12px, 3.55vw, 14px); }
+  [data-picture] #screen:has(#quality:not([hidden])) #flightBadge { width: 92px; padding: 0 8px; }
+}
+@media (max-height:539px) and (min-width:551px) and (max-width:660px) {
+  #quality { bottom: calc(var(--safe-bottom) + 24px); }
+}
+@media (min-height:476px) and (max-height:539px) and (max-width:550px) {
+  #quality { top: calc(var(--safe-top) + 96px); }
+  #qualityHint { justify-self: start; margin-inline-start: 3px; }
 }
 @media (max-height:475px) and (max-width:550px) {
   #quality { top: auto; bottom: calc(var(--safe-bottom) + 46px); }

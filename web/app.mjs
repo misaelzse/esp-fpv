@@ -93,6 +93,7 @@ function chooseProfile(goal) {
 }
 $('fastVideo').onclick=()=>chooseProfile('fast');
 $('detailVideo').onclick=()=>chooseProfile('normal');
+$('sharpVideo').onclick=()=>chooseProfile('sharp');
 const sizeKeys=document.querySelectorAll('#benchSizes [data-size]');
 for (const b of sizeKeys) b.onclick=()=>chooseProfile(b.dataset.size);
 $('videoSize').onchange=event=>chooseProfile(event.target.value);
@@ -137,7 +138,7 @@ function updateProfile(rx, visible) {
                   'All three sizes support NTSC color. Fast prioritizes motion and Detail helps with small text.') :
     tr('240 y 320 px se ven en gris. Con 320 px la imagen se actualiza más despacio.',
        '240 and 320 px are grayscale. At 320 px the picture updates more slowly.'));
-  for (const [id,mode] of [['fastVideo','fast'],['detailVideo','normal']]) {
+  for (const [id,mode] of [['fastVideo','fast'],['detailVideo','normal'],['sharpVideo','sharp']]) {
     const selected=p.mode===mode;
     $(id).setAttribute('aria-pressed',String(selected));
     $(id).disabled=blocked || (!p.auto && selected);

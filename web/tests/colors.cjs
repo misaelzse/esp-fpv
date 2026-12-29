@@ -53,6 +53,8 @@ async function exercise(page,base,language){
     assert.match(await page.locator('#dimensions').textContent(),new RegExp(width+' × '+height));
     assert.equal(await page.locator('#videoSize').inputValue(),profile);
     assert.ok([2,3].includes(spread));
+    assert.deepEqual(await page.locator('#quality [aria-pressed=true]').evaluateAll(buttons=>buttons.map(b=>b.id)),
+      [({fast:'fastVideo',normal:'detailVideo',sharp:'sharpVideo'})[profile]]);
     if(language==='es' && (color || pal)) await page.screenshot({path:path.join(shots,(pal?'pal-':'ntsc-')+(weave?'woven-':'')+width+'.png')});
   }
   await page.evaluate(()=>clearInterval(testPort.job));

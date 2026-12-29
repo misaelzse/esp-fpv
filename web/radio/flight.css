@@ -339,7 +339,7 @@ body:not([data-picture]) #flightDeck {
 #flightMenu #settings::after {content:attr(aria-label)}
 #flightMenu button>i {display:none}
 #flightMenu [aria-pressed="true"] {background:#3d3122;color:var(--control)}
-#flightDeck:not([data-sizes]) :is(#fastVideo,#detailVideo) {display:none}
+#flightDeck:not([data-sizes]) :is(#fastVideo,#detailVideo,#sharpVideo) {display:none}
 @media (max-width:980px), (max-height:575px) {
   #flightDeck {--floor:max(12px,var(--safe-bottom));--rim:max(17px,3vw);--size:min(20vw,34dvh)}
   #flightDeck #flightMeters {gap:12px;padding:5px 11px}

@@ -422,7 +422,7 @@ export function setupFlight(videoMeasurements) {
       move('flightStop','flightStrip');
       $('flightStop').setAttribute('aria-keyshortcuts','Escape');
       for (const id of ['photo','record']) move(id,'flightTools');
-      for (const id of ['settings','channelButton','scanButton','findButton','imageButton','fastVideo','detailVideo','fitButton'])
+      for (const id of ['settings','channelButton','scanButton','findButton','imageButton','fastVideo','detailVideo','sharpVideo','fitButton'])
         move(id,'flightMenu');
       for (const id of ['drawer','radioDrawer','imageDrawer']) {
         const header=$(id)?.querySelector('.dialogHeader');

@@ -305,19 +305,39 @@ async function run(engine){
     await click('closeDrawer');
     assert.equal(await el('detailVideo').getAttribute('aria-pressed'),'false');
     assert.equal(await el('fastVideo').getAttribute('aria-pressed'),'false');
+    assert.equal(await el('sharpVideo').getAttribute('aria-pressed'),'true');
     assert.match(await el('qualityHint').textContent(),/320 px/);
     await click('fastVideo');await tick(280);
     await send(bars(crc16,3,true));await tick(300);
     assert(await el('trueColor').isChecked());
     assert.equal(await el('fastVideo').getAttribute('aria-pressed'),'true');
-    for (const [width,height] of [[844,390],[568,320],[360,640],[320,568],[390,844]]) {
+    for (const [width,height] of [[1440,790],[844,390],[720,480],[640,360],[568,320],[551,375],[480,320],[375,667],[360,640],[320,568],[320,480],[390,844]]) {
       await page.setViewportSize({width,height});await tick(45);
-      const covered=await page.evaluate(()=>['detailVideo','fastVideo','flightBadge','scanButton','channelButton','photo','imageButton','quickFit','record','picture'].filter(name=>{
+      const covered=await page.evaluate(()=>['detailVideo','fastVideo','sharpVideo','flightBadge','scanButton','channelButton','photo','imageButton','quickFit','record','picture'].filter(name=>{
         const b=document.getElementById(name),r=b.getBoundingClientRect();
         if (b.hidden) return false;
         return !r.width||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       }));
-      await shot('size-'+width);
+      const conflicts=await page.evaluate(()=>{
+        const rect=el=>el.getBoundingClientRect(), issues=[];
+        const keys=document.querySelectorAll('#quality button');
+        for(const key of keys) {
+          const a=rect(key);
+          if(a.left<0 || a.right>innerWidth || a.width<44 || a.height<44 || key.scrollWidth>key.clientWidth+1) issues.push(key.id);
+        }
+        for(const item of [document.querySelector('#quality>div'),document.getElementById('qualityHint')]) {
+          const a=rect(item);
+          for(const id of ['flightBadge','quickFit','warning','channelButton','photo','record','imageButton','scanButton']){
+            const el=document.getElementById(id), b=rect(el);
+            if(b.width && b.height && a.right>b.left && a.left<b.right && a.top<b.bottom && a.bottom>b.top) {
+              issues.push([item.id||'quality',id,Math.round(Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)),Math.round(Math.min(a.right,b.right)-Math.max(a.left,b.left))]);
+            }
+          }
+        }
+        return issues;
+      });
+      assert.deepEqual(conflicts,[],'Quality actions or labels overlap at '+width+' × '+height+': '+JSON.stringify(conflicts));
+      await shot('size-'+width+'-'+height);
       assert.deepEqual(covered,[],'Covered targets '+width+': '+covered.join(','));
     }
     await page.setViewportSize({width:390,height:844});await tick(32);
