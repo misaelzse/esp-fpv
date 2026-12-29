@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="radio/flight.css">
   <link rel="stylesheet" href="radio/telemetry.css">
   <link rel="stylesheet" href="radio/station.css">
+  <link rel="stylesheet" href="display.css">
   <script src="app.mjs" type="module"></script>
 </head>
 <body class="c5">
@@ -65,6 +66,10 @@
         <header class="identity">
           <div class="brand"><svg aria-hidden="true"><use href="#fpv-mark"/></svg>esp-fpv</div>
           <div id="preferences">
+            <button type="button" id="displayOpen" aria-controls="displayPanel" aria-haspopup="dialog">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M6 15v-2m4 2V9m4 6v-4m4 4V7"/></svg>
+              <span data-en="C5 display">Pantalla C5</span><b aria-hidden="true">C5</b>
+            </button>
             <button id="quickLanguage" class="icon">EN</button>
             <button id="settings" aria-controls="drawer" aria-haspopup="dialog"><i><svg aria-hidden="true"><use href="#gear"/></svg></i><span data-en="Settings">Ajustes</span></button>
           </div>
@@ -194,6 +199,80 @@
       </div>
       <span class="sr" id="fitHelp" data-en="Only the view is cropped. Photos and clips keep the full frame.">El recorte solo cambia la vista. Las fotos y los clips conservan el cuadro completo.</span>
       <div class="sr" id="state" role="status"></div>
+      <dialog id="displayPanel" aria-labelledby="displayTitle">
+        <header class="lcd-heading">
+          <div>
+            <div class="lcd-kicker">WAVESHARE · C5 LCD 1.47″</div>
+            <h2 id="displayTitle" data-en="C5 display">Pantalla C5</h2>
+          </div>
+          <button type="button" id="displayConnect"></button>
+          <button type="button" id="displayClose" class="icon"><svg aria-hidden="true"><use href="#close"/></svg></button>
+        </header>
+        <p id="displayMessage" role="status"></p>
+        <div class="lcd-body">
+          <section class="lcd-card">
+            <div class="lcd-readout">
+              <div>
+                <div class="lcd-frequency"><strong id="displayChannel">—</strong><b id="displayMHz">—</b><small>MHz</small></div>
+                <div class="lcd-subline"><b id="displayStatus"></b><span id="displayDetail"></span></div>
+              </div>
+              <div id="displayStrength" role="meter" aria-valuemin="0" aria-valuemax="100">
+                <div id="displayScale" aria-hidden="true"></div><b id="displayValue">—</b>
+              </div>
+            </div>
+            <div id="displayTuning">
+              <button id="displayPrev" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+              <select id="displayPick"></select>
+              <button id="displayNext" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+            </div>
+            <div id="displayGrid" role="group" hidden></div>
+            <div id="displayLegend" class="lcd-legend" hidden>
+              <span data-en="Selected">Actual</span><span data-en="Checked">Revisado</span><span data-en="Possible video">Posible video</span>
+            </div>
+            <button type="button" id="displayScan"><svg aria-hidden="true"><use href="#scanIcon"/></svg><span></span></button>
+          </section>
+          <div class="lcd-settings">
+            <section>
+              <h3 data-en="Receiver">Receptor</h3>
+              <div id="displayToggles">
+                <div><span id="displayAspect" data-en="View">Vista</span>
+                  <div role="group" aria-labelledby="displayAspect" class="lcd-switch"><button data-wide="0" type="button">4:3</button><button data-wide="1" type="button" data-en="Wide">Ancho</button></div>
+                </div>
+                <label><span data-en="Color">Color</span><input id="displayColor" type="checkbox"></label>
+                <label><span data-en="Signal bar">Barra de señal</span><input id="displayMeter" type="checkbox"></label>
+                <label><span data-en="Automatic scan">Búsqueda automática</span><input id="displayAuto" type="checkbox"></label>
+              </div>
+              <button type="button" id="displaySave" data-en="Save for next startup">Guardar para el arranque</button>
+            </section>
+            <section class="lcd-storage">
+              <h3>microSD <small id="displayCard"></small></h3>
+              <button type="button" id="displayRecord"><i></i><span></span></button>
+              <p id="displayClip"></p>
+            </section>
+          </div>
+        </div>
+        <details class="lcd-help">
+          <summary data-en="Using BOOT without a computer">Usar BOOT sin la compu</summary>
+          <dl>
+            <dt data-en="One tap">Un toque</dt><dd data-en="Start or stop scanning. With video, start or stop recording.">Buscar o frenar. Con imagen, iniciar o parar la grabación.</dd>
+            <dt data-en="Two taps">Dos toques</dt><dd data-en="Open the menu or return to video.">Abrir el menú o volver al video.</dd>
+            <dt data-en="Hold">Mantener</dt><dd data-en="Enter manual tuning without a signal, or switch view with video. In the menu, tap to advance and hold to select.">Sin señal, entrar en Manual. Con imagen, cambiar la vista. En el menú, tocá para avanzar y mantené para elegir.</dd>
+            <dt>Manual</dt><dd data-en="With video, double tap to open the menu and hold on Channel. Tap for the next channel (B1 → B2), double tap for the next band (B2 → E2). Hold for 0.7 s to tune and exit.">Con video, tocá dos veces y mantené en Canal. Un toque cambia de canal (B1 → B2) y dos de banda (B2 → E2). Mantené 0,7 s para fijar y salir.</dd>
+          </dl>
+          <p data-en="Manual tuning pauses automatic scanning. The bar shows relative video strength after sync. Recording uses 4:3. Wait for Saved on the display before unplugging.">La selección manual pausa la búsqueda automática. La barra indica la intensidad relativa del video sincronizado. La grabación usa 4:3. Esperá a ver Guardado en la pantalla antes de desconectar.</p>
+        </details>
+        <details class="lcd-help" id="displayFormatBox">
+          <summary data-en="Format microSD">Formatear microSD</summary>
+          <p id="displayFormatInfo"></p>
+          <button id="displayPrepare" type="button" data-en="Review card">Revisar tarjeta</button>
+          <div id="displayConfirmation" hidden>
+            <label for="displayPhrase" id="displayPrompt"></label>
+            <div class="lcd-verify"><input id="displayPhrase" autocomplete="off" spellcheck="false" maxlength="6">
+              <button id="displayErase" type="button" data-en="Erase and format">Borrar y formatear</button>
+            </div>
+          </div>
+        </details>
+      </dialog>
       <dialog id="drawer" aria-labelledby="optionsTitle">
         <div class="dialogHeader"><h2 id="optionsTitle" data-en="Viewer settings">Ajustes del visor</h2>
           <button class="icon" id="closeDrawer" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>

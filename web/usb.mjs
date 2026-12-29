@@ -102,6 +102,8 @@ async function probe(port,kind,expected,signal,manual) {
         const row=bad?'':line;
         line='';bad=false;
         if (!row) continue;
+        if(/^LCD_(?:C5 (?:v=1|version=)|RX ready=|STATE v=1 |MAP seen=)/.test(row))
+          throw Error(video?'display':'wrong');
         // The board may still hold the closing line of the last session: off frames=...
         const picture=lineStatus.test(row) || /^(C5VRX5 version=\S+|USBVIDEO (?:off (?:depth=[48]bit|frames=\d+)|on (?:std=\S+ depth=[48]bit|\d+x\d+\/\d+ [48]bit)))(?: |$)/.test(row);
         if (video ? picture : checkingId && row===expected) {
@@ -162,7 +164,8 @@ export async function discover(transport,kind,{manual=false,expected,signal,onPr
     } catch(error) {
       if (port) await release(port);
       check();
-      if (port || error.message==='wrong') failed='wrong';
+      if (error.message==='display') failed='display';
+      else if (failed!=='display' && (port || error.message==='wrong')) failed='wrong';
       if (picked) throw Error(failed);
     }
   }

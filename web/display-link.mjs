@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The stand-alone C5 LCD and the USB image receiver use different protocols.
+// Wait for a complete unsolicited LCD_STATE beacon before enabling any write.
+import {serialTransport} from './usb.mjs';
+import {PortReader} from './port-reader.mjs';
+import {byName} from './tuner.mjs';
+
+const bitKeys = ['wide','gray','auto','scan','sync','test','canfmt','busy','rec','meter','mute'];
+const limits = {sd:4194304,fs:4,sec:4294967295,file:99999,frames:4294967295,page:255};
+const channel = (name,mhz) => {
+  const c=byName(name);
+  if(c && String(c.mhz)===mhz)return c;
+};
+export function displayEvent(line) {
+  if(line.length>512 || !/^[ -~]+$/.test(line))return;
+  if(line.startsWith('LCD_STATE v=1 ')){
+    const r=Object.create(null);
+    for(const token of line.slice(14).split(' ')){
+      const field=/^([a-z]+)=([A-Za-z0-9.-]+)$/.exec(token);
+      if(!field || field[1] in r)return;
+      r[field[1]]=field[2];
+    }
+    const ch=channel(r.chan,r.mhz);
+    if(!ch || !/^\d{1,3}\.\d$/.test(r.fps) || +r.fps>120 ||
+        !/^(?:-1|\d{1,2}|100)$/.test(r.signal))return;
+    const s={ch,fps:+r.fps,signal:+r.signal};
+    for(const k of bitKeys){
+      if(r[k]!=='0' && r[k]!=='1')return;
+      s[k]=r[k]==='1';
+    }
+    for(const [k,max] of Object.entries(limits)){
+      if(!/^\d{1,10}$/.test(r[k]) || +r[k]>max)return;
+      s[k]=+r[k];
+    }
+    if(!s.sync || s.scan || s.test)s.signal=-1;
+    return {kind:'state',s};
+  }
+  let m=/^LCD_STEP chan=([RABEFL][1-8]) mhz=(\d{4})$/.exec(line);
+  if(m){
+    const ch=channel(m[1],m[2]);
+    if(ch)return {kind:'step',ch};
+  }
+  m=/^LCD_MAP seen=([0-9a-f]{12}) hits=([0-9a-f]{12})$/.exec(line);
+  if(m){
+    const masks=s=>s.match(/../g).map(x=>parseInt(x,16));
+    const seen=masks(m[1]),hits=masks(m[2]);
+    if(hits.some((n,i)=>n & ~seen[i]))return;
+    return {kind:'map',seen,hits};
+  }
+  m=/^LCD_ACK cmd=([A-Z]+) result=([A-Z_]+)$/.exec(line);
+  if(m)return {kind:'ack',name:m[1],result:m[2]};
+  m=/^LCD_CONFIRM token=([A-F0-9]{8}) mib=(\d+)$/.exec(line);
+  if(m&&m[1]!=='00000000')return {kind:'confirmation',token:m[1],size:+m[2]};
+  m=/^LCD_AVI file=(\d{5}) frames=(\d+) ms=(\d+) bytes=(\d+) test=([01]) verify=([01]) skipped=(\d+) limited=(\d+)$/.exec(line);
+  if(m)return {kind:'clip',file:m[1],frames:+m[2],ms:+m[3],bytes:+m[4],test:m[5]==='1',verified:m[6]==='1'};
+  m=/^SCAN result=(held|none_kept|found) channel=([RABEFL][1-8])$/.exec(line);
+  if(m)return {kind:'end',ch:byName(m[2]),result:m[1]};
+}
+
+export function settingsCommand(s,save=false){
+  if(!s.ch || byName(s.ch.id)?.mhz!==s.ch.mhz || !['wide','gray','auto','meter'].every(k=>typeof s[k]==='boolean'))throw Error('INVALID');
+  return [save?'SAVE':'SET',s.ch.id,+s.wide,+s.gray,+s.auto,+s.meter].join(' ');
+}
+
+export function canPrepare(s){
+  return !!(s?.canfmt && s.sd>=1024 && s.sd<=32768 && !s.rec && !s.busy &&
+    !s.scan && !s.test && !s.sync && s.page===0);
+}
+
+const command=/^(?:SCAN|CANCEL [RABEFL][1-8]|START|STOP|(?:SET|SAVE) [RABEFL][1-8](?: [01]){4}|PREPARE|ERASE [A-F0-9]{8})$/;
+const bounded = (p,ms)=>new Promise(resolve=>{
+  const t=setTimeout(resolve,ms);
+  Promise.resolve(p).catch(()=>{}).finally(()=>{clearTimeout(t);resolve();});
+});
+
+export class DisplayLink {
+  constructor(onEvent,onLoss){
+    this.notify=onEvent;
+    this.lost=onLoss;
+    this.closed=false;
+  }
+  async choose(api){
+    const transport=serialTransport(api,'c5');
+    const handle=await transport.choose();
+    if(this.closed)return;
+    const port=await transport.open(handle);
+    if(this.closed){await port.close().catch(()=>{});return;}
+    this.port=port;
+    try{
+      this.reader=new PortReader(port);
+      this.writer=port.writable.getWriter();
+      this.deadline(7500);
+      this.receive();
+    }catch(e){await this.close();throw e;}
+  }
+  deadline(ms){
+    clearTimeout(this.timer);
+    this.timer=setTimeout(()=>this.fail(this.state?'lost':'wrong'),ms);
+  }
+  async receive(){
+    const reader=this.reader, decode=new TextDecoder();
+    let buffer='',skip=false,cuts=0;
+    try{
+      while(!this.closed){
+        const {value,done}=await reader.read();
+        if(this.closed)return;
+        if(done)break;
+        if(cuts!==reader.cuts){cuts=reader.cuts;skip=true;buffer='';}
+        for(const c of decode.decode(value,{stream:true})){
+          if(c==='\n'){
+            if(!skip){
+              const event=displayEvent(buffer.replace(/\r$/,''));
+              if(event)this.accept(event);
+            }
+            buffer='';skip=false;
+          }else if(buffer.length>=512)skip=true;
+          else if(!skip)buffer+=c;
+        }
+      }
+    }catch{/* Treat removal like EOF. */}
+    this.fail('lost');
+  }
+  accept(e){
+    if(this.closed)return;
+    const p=this.pending;
+    if(e.kind==='state'){
+      this.state=e.s;
+      if(!canPrepare(e.s)||this.approval?.size!==e.s.sd)this.approval=null;
+      if(p?.name!=='ERASE')this.deadline(5100);
+    }else if(e.kind==='map'){
+      this.map=e;
+      if(!this.state)return;
+    }else if(!this.state)return;
+    if(e.kind==='step'||e.kind==='end')this.approval=null;
+    if(e.kind==='confirmation'){
+      if(p?.name==='PREPARE' && this.state.sd===e.size && canPrepare(this.state))
+        p.confirmation={...e,expires:performance.now()+19000};
+      return;
+    }
+    if(e.kind==='ack'){
+      if(p?.name!==e.name)return;
+      if(p.name==='ERASE')this.deadline(5100);
+      this.pending=null;
+      clearTimeout(p.timer);
+      if(e.result!=='OK')p.reject(Error(e.result));
+      else if(p.name==='PREPARE'){
+        if(!p.confirmation||!canPrepare(this.state)||p.confirmation.size!==this.state.sd)
+          p.reject(Error('DENIED'));
+        else {
+          this.approval={...p.confirmation};
+          p.resolve(p.confirmation);
+        }
+      }else p.resolve();
+      return;
+    }
+    if(e.kind==='state'&&this.map){this.notify(this.map);this.map=null;}
+    this.notify(e);
+  }
+  send(body){
+    if(this.closed||!this.state||!this.writer)return Promise.reject(Error('lost'));
+    if(this.pending)return Promise.reject(Error('BUSY'));
+    if(body.includes('\n')||!command.test(body))return Promise.reject(Error('INVALID'));
+    const name=body.split(' ')[0];
+    // Only this connection's most recent PREPARE may authorize a single request.
+    const approval=this.approval;
+    this.approval=null;
+    if(name==='ERASE'&&(!approval||approval.size!==this.state.sd||approval.expires<=performance.now()||
+       body!=='ERASE '+approval.token))return Promise.reject(Error('DENIED'));
+    if((name==='PREPARE'||name==='ERASE')&&!canPrepare(this.state))return Promise.reject(Error('DENIED'));
+    if(name==='START'&&(!this.state.sync||this.state.test||this.state.scan||!this.state.fs||this.state.busy||this.state.rec))return Promise.reject(Error('NO_VIDEO'));
+    return new Promise((resolve,reject)=>{
+      const wait=name==='ERASE'?240000:6500;
+      const p={name,resolve,reject,timer:setTimeout(()=>this.fail('timeout'),wait)};
+      this.pending=p;
+      this.deadline(wait+1000);
+      // Never repeat a command on an ACK timeout. STOP/START/ERASE are not idempotent.
+      this.writer.write(new TextEncoder().encode(':'+body+'\n')).catch(()=>this.fail('lost'));
+    });
+  }
+  fail(reason){
+    if(this.closed)return;
+    this.close().then(()=>this.lost(reason));
+  }
+  async close(){
+    if(this.closed)return this.closing;
+    this.closed=true;
+    clearTimeout(this.timer);
+    if(this.pending){
+      clearTimeout(this.pending.timer);
+      this.pending.reject(Error('lost'));
+      this.pending=null;
+    }
+    this.state=this.approval=null;
+    this.closing=(async()=>{
+      try{if(this.reader)await bounded(this.reader.cancel(),450);}catch{}
+      try{this.reader?.releaseLock();}catch{}
+      try{this.writer?.releaseLock();}catch{}
+      try{if(this.port)await bounded(this.port.close(),850);}catch{}
+    })();
+    await this.closing;
+  }
+}

@@ -61,6 +61,20 @@ function closed(p) {
   assert.deepEqual(p.locks,[[false,false]]);
 }
 
+test('display receiver is never used as a USB picture source and yields to an available XIAO', async()=>{
+  for(const identification of ['LCD_C5 v=1','LCD_C5 version=1','LCD_STATE v=1 chan=B1','LCD_RX ready=1']){
+    const lcd=port('lcd',(_,input)=>input.enqueue(encode(identification+'\r\n')));
+    await assert.rejects(discover(serialTransport(registry([],lcd),'c5'),'c5'),/display/);
+    closed(lcd);
+    assert.deepEqual(lcd.writes,[T]);
+  }
+  const lcd=port('lcd',(_,input)=>input.enqueue(encode('LCD_MAP seen=000000000000 hits=000000000000\n')));
+  const target=port('c5');
+  const {port:found}=await discover(serialTransport(registry([lcd,target]),'c5'),'c5');
+  assert.equal(found,target);
+  closed(lcd); await found.close();
+});
+
 test('five native ports, only the confirmed C3 receives the profile query, never a control frame',async()=>{
   const [radar,video,radio,busy,target]=['radar','c5','c6','busy','c3'].map(k=>port(k));
   const api=registry([radar,video,radio,busy,target]);

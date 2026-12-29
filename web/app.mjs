@@ -1,3 +1,4 @@
+import {setupDisplay} from './display.mjs';
 import {setupObjects} from './objects.mjs';
 import {setupLook} from './look.mjs';
 import {Enlarger} from './enlarge.mjs';
@@ -573,6 +574,12 @@ async function connect(manual=false) {
     opening = null;
     pending = false;
     chooseAgain = !usbPort && (error.message==='wrong' || error.message==='busy' || error.name==='SecurityError');
+    if (error.message==='display') {
+      chooseAgain=true;
+      report(null);
+      if (!$('displayPanel').open) $('displayOpen').click();
+      return;
+    }
     const cancel = error.name === 'NotFoundError' || error.name === 'AbortError';
     report(cancel ? null : ['identity', 'noCDC', 'wrong'].includes(error.message) ? error.message : 'failed');
     return;
@@ -699,5 +706,6 @@ document.addEventListener('visibilitychange', () => {
 });
 transport.onchange = () => { chooseAgain=false;render(); };
 window.addEventListener('pagehide', () => { opening?.abort();stop(); });
+setupDisplay(locale,()=>!!pending || !!current?.port);
 render();
 if (['channels','finder','objects'].includes(preview)) playback(null, preview);

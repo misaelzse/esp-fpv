@@ -1,0 +1,153 @@
+/* The LCD control panel uses the same amber, neutral white and green as the board. */
+#preferences #displayOpen {order:-1;width:auto;border-radius:13px;white-space:nowrap;gap:7px;padding:0 13px;min-height:44px;min-width:44px;color:#ffc45a;font-size:14px;font-weight:620}
+#preferences #displayOpen span {display:inline}
+#preferences #displayOpen b {display:none}
+#displayOpen svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+@media(max-width:705px){
+  #preferences #displayOpen {padding:0 8px;gap:4px}
+  #preferences #displayOpen span {display:none}
+  #preferences #displayOpen b {display:inline}
+}
+@media(max-width:560px){
+  #preferences #displayOpen {padding:0}
+  #preferences #displayOpen svg {display:none}
+  .c5 .identity #flightTabs #flightVideo {display:none}
+}
+@media(max-width:439px){
+  .c5 .identity .brand {font-size:0;gap:0}
+  .c5 .identity .brand svg {display:block;width:26px;height:26px}
+  .c5 .identity #preferences {gap:3px}
+}
+@media(max-width:377px){
+  .c5 .identity {gap:4px}
+  .c5 .identity .brand svg {width:22px;height:22px}
+  .c5 .identity #flightTabs button {font-size:12px;padding-inline:4px}
+}
+#displayPanel {
+  --amber:#ffc445;--green:#76f68b;--fg:#f8f9f7;--sub:#b4b6b1;--line:#363839;--key:#292b2b;
+  padding:22px 24px; border-radius:23px; border:1px solid #484a48;
+  background:#161818; color:var(--fg);width:min(752px,calc(100% - 24px));
+  max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom));margin:auto;
+  font-variant-numeric:tabular-nums; box-shadow:0 20px 84px #000a;
+}
+#displayPanel::backdrop {background:#030403b8;backdrop-filter:blur(5px)}
+#displayPanel :focus-visible {outline:3px solid var(--amber);outline-offset:2px}
+#displayPanel button {transition:none;min-height:44px;padding:0 15px;background:var(--key);color:var(--fg);font-size:14px;font-weight:630;border-radius:11px}
+#displayPanel button:disabled {opacity:.55}
+#displayPanel[data-connected=true] #displaySave:disabled {color:var(--sub);background:var(--key)}
+#displayPanel button:enabled:hover {box-shadow:inset 0 0 0 1px #f6f6f6ad}
+.lcd-heading,.lcd-frequency,.lcd-legend,.lcd-readout,.lcd-storage h3,.lcd-verify {display:flex;align-items:center}
+.lcd-heading {gap:10px}
+.lcd-heading>div {margin-right:auto}
+.lcd-kicker {font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--amber);line-height:1.6}
+#displayTitle {font-size:25px}
+#displayPanel #displayClose {padding:0;width:44px;min-width:44px}
+#displayPanel[data-connected=false] #displayConnect,
+#displayPanel[data-connected=true] #displaySave {background:var(--amber);color:#1c1507}
+#displayMessage {font-size:14px;color:var(--sub);margin:12px 0 17px;line-height:1.45;min-height:1.45em}
+#displayMessage[data-kind=error] {color:#ffad82}
+.lcd-body {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(222px,1fr);gap:24px;margin-bottom:18px}
+.lcd-card {min-width:0;border-radius:20px;padding:14px;background:#050606;border:1px solid var(--line);display:flex;flex-direction:column;gap:13px}
+.lcd-readout {justify-content:space-between;padding:0 6px 0 9px;gap:4px}
+.lcd-frequency {gap:11px;white-space:nowrap}
+.lcd-frequency strong {display:flex;justify-content:center;align-items:center;min-width:2.1em;min-height:1.48em;font-size:33px;font-weight:750;line-height:1;border-radius:11px;background:var(--amber);color:#111}
+.lcd-frequency b {font-size:40px;font-weight:650;line-height:1.15;letter-spacing:-.03em}
+.lcd-frequency small {align-self:flex-end;padding-bottom:4px;color:var(--sub);font-weight:580;font-size:15px}
+.lcd-subline {margin-top:9px;display:flex;align-items:baseline;gap:12px;font-size:16px}
+#displayDetail {font-size:13px;color:var(--sub)}
+#displayStrength {width:36px;flex:none;text-align:center}
+#displayScale {display:flex;flex-direction:column-reverse;gap:3px;align-items:center}
+#displayScale i {height:5px;width:22px;background:#353935;border-radius:1px}
+#displayScale .lit {background:var(--green)}
+#displayStrength[data-level=low] .lit {background:#ff6746}
+#displayStrength[data-level=mid] .lit {background:var(--amber)}
+#displayValue {font-size:13px;color:var(--sub)}
+#displayGrid {display:grid;grid-template-columns:18px repeat(8,minmax(0,1fr));gap:5px;align-items:center}
+#displayGrid b {font-size:13px;line-height:1;color:var(--sub)}
+#displayPanel #displayGrid button {min-width:0;min-height:36px;height:100%;padding:0;font-size:14px;border-radius:6px;
+  border:1px solid #404441;background:#161a17;color:#e6eae7;font-weight:560}
+#displayPanel #displayGrid [data-status=seen] {background:#124b2e;border-color:#2a7950;color:#d2ffe2}
+#displayPanel #displayGrid [data-status=hit] {background:var(--green);color:#081608;font-weight:800}
+#displayPanel #displayGrid [aria-pressed=true] {background:var(--green);border:2px solid white;box-shadow:inset 0 0 0 2px #0b2113;font-weight:800;color:black}
+#displayPanel #displayGrid :enabled:hover {border-color:white;box-shadow:inset 0 0 0 1px #fff}
+#displayPanel #displayGrid :disabled {opacity:.68}
+#displayPanel #displayGrid [aria-pressed=true]:disabled {opacity:1}
+.lcd-legend {justify-content:center;gap:14px;font-size:12px;color:var(--sub)}
+.lcd-legend span {display:inline-flex;align-items:center;gap:5px}
+.lcd-legend span::before {content:"";display:block;width:9px;height:9px;border-radius:2px;background:var(--green)}
+.lcd-legend span:first-child::before {box-shadow:inset 0 0 0 1px white,inset 0 0 0 2px #0b2113}
+.lcd-legend span:nth-child(2)::before {background:#237246}
+#displayPanel #displayScan {margin-top:auto;background:#293029;color:#e1ffe5}
+#displayPanel #displayScan[data-scan=true] {color:#171000;background:var(--amber)}
+#displayScan svg {width:18px;height:18px}
+#displayScan[data-scan=true] svg {display:none}
+#displayScan[data-scan=true]::before {content:"";width:12px;height:12px;background:currentColor;border-radius:2px}
+.lcd-settings {display:flex;flex-direction:column;gap:21px}
+#displayPanel h3 {font-size:17px;line-height:1.4;padding:4px 0}
+#displayToggles>label,#displayToggles>div {display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:51px;font-size:14px;border-bottom:1px solid var(--line)}
+#displayToggles>label:last-child {border-bottom:none}
+#displayToggles input {appearance:none;flex:none;cursor:pointer;margin:0;border-radius:24px;width:43px;height:26px;background:#535653;padding:3px}
+#displayToggles input::after {content:"";display:block;width:20px;height:20px;border-radius:50%;background:#fff}
+#displayToggles input:checked {background:var(--amber)}
+#displayToggles input:checked::after {margin-left:17px;background:#171407}
+#displayToggles input:disabled {cursor:default; opacity:.55}
+.lcd-switch {display:flex;background:#0a0c0c;padding:3px;border-radius:11px}
+#displayPanel .lcd-switch button {min-height:32px;padding:0 11px;background:transparent;border-radius:8px}
+#displayPanel .lcd-switch button[aria-pressed=true] {color:var(--amber);background:var(--key)}
+#displayPanel .lcd-settings button:not(.lcd-switch button) {width:100%}
+#displayPanel #displaySave {margin-top:8px}
+.lcd-storage {border-top:1px solid var(--line);padding-top:13px}
+.lcd-storage h3 {justify-content:space-between;gap:5px;margin-bottom:9px}
+#displayCard {font-size:13px;color:var(--sub);font-weight:500;text-align:right}
+#displayPanel #displayRecord {border:1px solid #80504c}
+#displayRecord i {width:12px;height:12px;background:#ff5545;border-radius:50%}
+#displayPanel #displayRecord[aria-pressed=true] {background:#aa2825;color:#fff}
+#displayRecord[aria-pressed=true] i {border-radius:2px;background:white}
+#displayClip {margin-top:9px;font-size:12px;color:var(--sub)}
+.lcd-help {border-top:1px solid var(--line);font-size:14px;color:var(--sub)}
+.lcd-help>summary {cursor:pointer;font-weight:600;color:var(--fg);padding:14px 0}
+.lcd-help p,.lcd-help dl {margin-bottom:13px}
+.lcd-help dl {display:grid;grid-template-columns:max-content 1fr;gap:7px 13px}
+.lcd-help dt {color:var(--fg)}
+#displayFormatBox>summary {color:#ffaf91}
+.lcd-verify {margin-top:8px;gap:9px}
+#displayPhrase {background:#050505;border:1px solid #aaa;border-radius:10px;padding:8px;min-width:0;width:115px;min-height:44px}
+#displayPanel #displayErase {background:#ad2d1c}
+@media(max-width:710px){
+  #displayPanel {padding:18px;width:min(484px,100%);max-height:100dvh;border-radius:16px}
+  .lcd-body {grid-template-columns:minmax(0,1fr);gap:13px}
+  .lcd-card {padding:11px}
+  .lcd-frequency b {font-size:34px}
+  .lcd-frequency strong {font-size:29px}
+  #displayGrid {gap:4px}
+  .lcd-heading {gap:7px}
+  #displayTitle {font-size:21px}
+  #displayPanel #displayConnect {font-size:13px;padding:0 10px}
+  #displayMessage {margin:9px 0 12px;font-size:13px}
+  .lcd-kicker {font-size:10px;letter-spacing:.05em}
+}
+@media(max-width:390px){
+  #displayPanel {padding:12px}
+  .lcd-legend {gap:9px;font-size:11px}
+  .lcd-frequency {gap:8px}
+  .lcd-frequency b {font-size:31px}
+  #displayPanel #displayGrid button {min-height:33px}
+}
+@media(max-width:348px){
+  .lcd-kicker {font-size:9px;letter-spacing:0}
+  #displayTitle {font-size:18px}
+  #displayPanel #displayConnect {max-width:99px;line-height:1.15}
+  .lcd-legend {gap:6px}
+  .lcd-card {padding:9px}
+}
+#displayTuning {display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:7px}
+#displayTuning select {width:100%;font-size:15px;font-weight:600;text-align:center;background:var(--key);color:var(--fg);border-color:var(--line)}
+#displayPanel #displayTuning button {padding:0;color:var(--amber)}
+#displayTuning svg {width:22px;height:22px}
+@media(min-width:711px){
+  .lcd-body:has(#displayGrid[hidden]) {grid-template-rows:auto 1fr;row-gap:17px}
+  .lcd-body:has(#displayGrid[hidden]) .lcd-settings {display:contents}
+  .lcd-body:has(#displayGrid[hidden]) .lcd-settings>section:first-child {grid-column:2;grid-row:1/3}
+  .lcd-body:has(#displayGrid[hidden]) .lcd-storage {border-top:none;padding:0 3px}
+  .lcd-body:has(#displayGrid[hidden]) #displayToggles>label {min-height:61px}
+}
