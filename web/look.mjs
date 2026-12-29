@@ -325,7 +325,8 @@ export class PictureLook {
   }
 }
 
-export function setupLook(current) {
+// shown: called with the picture after every change on the screen, or with null when there is none.
+export function setupLook(current,shown=()=>{}) {
   const panel = document.getElementById('imageDrawer');
   const overlay = document.getElementById('processed');
   const context = overlay.getContext('2d',{alpha:false});
@@ -353,6 +354,11 @@ export function setupLook(current) {
   }
 
   function draw(picture,force=false) {
+    refresh(picture,force);
+    shown(picture?.width ? picture : null);
+  }
+
+  function refresh(picture,force) {
     const now=performance.now();
     const tinted=signalControls(picture,now);
     // Switching between gray and color invalidates the entire output.

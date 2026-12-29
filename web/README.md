@@ -146,6 +146,7 @@ node web/tests/modes.cjs chromium
 node web/tests/continuity.cjs
 node web/tests/recovery.cjs
 node web/tests/smooth.cjs
+node web/tests/enlarge.cjs
 node web/tests/power.cjs
 node web/tests/continuous.cjs both both 3 sizes
 for test in browser camera locale favorites objects flight; do

@@ -1,5 +1,6 @@
 import {setupObjects} from './objects.mjs';
 import {setupLook} from './look.mjs';
+import {Enlarger} from './enlarge.mjs';
 import {caption,exampleTuner} from './tuner.mjs';
 import {setupRadio} from './channel-ui.mjs';
 import {setupLanguage, setupMonitor} from './monitor.mjs';
@@ -28,7 +29,9 @@ const updateMonitor = setupMonitor(now=>current?.linkStats?.read(current,now));
 $('settings').addEventListener('click',render); // refresh arrival counts immediately on open
 const objects = setupObjects();
 const panels = setupRadio(render);
-const look = setupLook(() => current?.pic);
+const processed = $('processed'), enlarger = new Enlarger($('enlarged'));
+const look = setupLook(() => current?.pic,
+  picture => { if (picture) enlarger.draw(processed.hidden ? canvas : processed); else enlarger.hide(); });
 const preview = new URLSearchParams(location.search).get('demo');
 const capture = new Capture(canvas, render, () => report('capture'));
 
