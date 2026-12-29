@@ -36,6 +36,7 @@ async function run(browser,base,reply,language) {
     await click('flightStart');
     await mode('ANGL*');
     assert.equal(await page.isVisible('#flightAir'),extended);
+    assert.equal(await page.isVisible('#flightShoulders'),extended);
     await page.keyboard.down('w');
     await page.keyboard.down('ArrowRight');
     await page.waitForFunction(()=>+document.getElementById('bench-throttle').textContent>1050);
@@ -52,6 +53,11 @@ async function run(browser,base,reply,language) {
       await mode('ANGL*');
       assert.ok(!await page.evaluate(()=>fixture.drive.commands.some(c=>c.arm)));
     } else {
+      const chosen=await demand();
+      await page.locator('#flightShoulders').click({force:true});
+      await page.waitForTimeout(120);
+      assert.deepEqual(await demand(),chosen);
+      assert.equal(await page.getAttribute('#flightHorizon','aria-pressed'),'true');
       await page.keyboard.press('m');
       await mode('AIR*');
       assert.match(await page.textContent('#benchAux'),/AUX2  2000/);
@@ -65,7 +71,7 @@ async function run(browser,base,reply,language) {
         const issues=await page.evaluate(()=>{
           const check=[];
           const center=document.getElementById('flightCenter').getBoundingClientRect();
-          for(const id of ['armLever','flightNeutral','flightAngle','flightHorizon','flightAir','flightConfirm']){
+          for(const id of ['armLever','flightNeutral','flightAngle','flightHorizon','flightAir','flightShoulders','flightConfirm']){
             const el=document.getElementById(id),r=el.getBoundingClientRect();
             if(!r.width || r.x<center.left-1 || r.right>center.right+1 || r.bottom>center.bottom+1 ||
                el.scrollWidth>el.clientWidth+1 || (id!=='flightConfirm' &&

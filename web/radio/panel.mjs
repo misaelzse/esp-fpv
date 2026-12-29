@@ -118,6 +118,10 @@ export function setupFlight(videoMeasurements) {
       b.title=b.ariaLabel=tr('Modo '+labels[item]+' ('+names[item]+')',names[item]+' mode');
       b.setAttribute('aria-pressed',String(index===i));
     }
+    // The fourth place has no function: neither a mode nor a command belongs to it.
+    const spare=$('flightShoulders');
+    spare.hidden=!consoleOn || choices()<3;
+    spare.title=spare.ariaLabel=tr('L&R · Sin función','L&R · No function');
   }
   function enableModes(enabled) {
     const blocked=!enabled || ['asking','disarming'].includes(tx.bench?.arm);
