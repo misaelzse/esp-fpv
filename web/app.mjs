@@ -93,22 +93,44 @@ function chooseProfile(goal) {
 }
 $('fastVideo').onclick=()=>chooseProfile('fast');
 $('detailVideo').onclick=()=>chooseProfile('normal');
+const sizeKeys=document.querySelectorAll('#benchSizes [data-size]');
+for (const b of sizeKeys) b.onclick=()=>chooseProfile(b.dataset.size);
 $('videoSize').onchange=event=>chooseProfile(event.target.value);
 
 function updateProfile(rx, visible) {
   const p=rx?.profiles;
   const available=!!(p?.supported && rx.confirmed && visible && !p.test);
-  $('quality').hidden=$('moreSizes').hidden=!available;
+  $('benchSizes').hidden=$('quality').hidden=$('moreSizes').hidden=!available;
   if (!available) return;
   const blocked=!!(capture.recording || p.pending || p.failed || rx.tuner.busy || rx.tuner.trial);
   const size=$('videoSize'),selectedSize=p.pending?.goal ?? (p.auto?'auto':p.mode);
   if (size.value!==selectedSize) size.value=selectedSize;
   size.disabled=blocked;
+  const reduced=current.sizes.reduced && !p.auto && !p.pending && !p.failed;
+  const changing=tr('Cambiando tamaño…','Changing size…');
+  const reason=tr('Tamaño reducido por la carga del USB','Size reduced due to USB load');
+  $('benchSizes').setAttribute('aria-label',tr('Ancho del video en píxeles','Video width in pixels'));
+  $('benchSizes').setAttribute('aria-busy',String(!!p.pending));
+  for (const b of sizeKeys) {
+    const mode=b.dataset.size, active=p.mode===mode;
+    const name={fast:tr('Rápido','Fast'),normal:tr('Detalle','Detail'),sharp:tr('Nítido','Sharp')}[mode];
+    const label=name+' '+b.querySelector('b').textContent+' px';
+    b.setAttribute('aria-pressed',String(active));
+    b.setAttribute('aria-label',label+(active && p.auto?' · Auto':''));
+    b.title=p.pending?changing:active && reduced?reason:label;
+    b.disabled=blocked || (active && !p.auto);
+    b.toggleAttribute('data-goal',p.pending?.goal===mode);
+  }
+  const hint=$('benchReduced');
+  hint.hidden=!reduced && !p.failed;
+  hint.title=p.failed?tr(...messages.profile):reason;
+  set(hint,p.failed?tr('Sin confirmar','Unconfirmed'):tr('Ajustado','Reduced'));
   const picture=current?.pic;
   const selectedWidth={fast:160,normal:240,sharp:320}[p.mode];
   const chroma=picture?.width===selectedWidth && picture.chroma?.fresh(performance.now());
   const allColor=p.version>=23;
   set($('sizeNote'),p.failed ? tr(...messages.profile) :
+    reduced ? reason :
     p.pending ? tr('Esperando la confirmación de la C5…','Waiting for the C5 to confirm…') :
     capture.recording ? tr('Terminá de grabar para cambiar el tamaño.','Stop recording to change size.') :
     allColor ? tr('Los tres tamaños admiten color NTSC. Rápido prioriza el movimiento y Detalle mejora la lectura del texto.',
@@ -349,7 +371,7 @@ function begin(kind) {
   }, text => {
     s.rx?.line(text, s.receivedAt);
     s.linkStats?.report(text,s.tuner,s.receivedAt);
-    s.sizes?.sync(s.receivedAt,capture.recording);
+    s.sizes?.sync(s.receivedAt,capture.recording,text);
     // A device-side channel change can follow an old row in the same read.
     if (s.tuner && s.epoch !== s.tuner.epoch) render();
   }, color => {
@@ -464,7 +486,7 @@ async function connect(manual=false) {
   s.tuner = s.rx.tuner;
   let store;
   try { store = window.localStorage; } catch {}
-  s.sizes = new VideoSize(s.rx,store);
+  s.sizes = new VideoSize(s.rx,store,onAndroid || navigator.userAgentData?.mobile || /iPhone|iPad|iPod/i.test(navigator.userAgent));
   keepScreenOn(!document.hidden);
   render();
   try {

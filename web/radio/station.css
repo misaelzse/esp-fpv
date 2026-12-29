@@ -691,15 +691,15 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
 #benchHeader #benchEnd {display:flex;flex:0 0 130px;min-width:0;height:var(--button-h)}
 #benchHeader #benchEnd #flightStop {width:100%;min-width:0}
 #benchHeader #benchCapture {
-  display:grid;grid-template-columns:var(--tuner) var(--scan) var(--snap) var(--record) auto auto;
+  display:grid;grid-template-columns:var(--tuner) var(--sizes,0px) var(--scan) var(--snap) var(--record) auto auto;
   --tuner:133px;--scan:84px;--snap:34px;--record:112px
 }
 #benchHeader #benchCapture #benchTune {grid-column:1}
-#benchHeader #benchCapture #benchScan {grid-column:2}
-#benchHeader #benchCapture #benchSnap {grid-column:3}
-#benchHeader #benchCapture #benchRecord {grid-column:4}
-#benchHeader #benchCapture #benchSettings {grid-column:5}
-#benchHeader #benchCapture #benchLanguage {grid-column:6}
+#benchHeader #benchCapture #benchScan {grid-column:3}
+#benchHeader #benchCapture #benchSnap {grid-column:4}
+#benchHeader #benchCapture #benchRecord {grid-column:5}
+#benchHeader #benchCapture #benchSettings {grid-column:6}
+#benchHeader #benchCapture #benchLanguage {grid-column:7}
 #benchHeader #benchCapture #benchTune {width:133px;overflow:hidden}
 #benchHeader #benchCapture #benchRecord {width:112px}
 #benchHeader #benchCapture #benchScan {width:84px}
@@ -910,4 +910,48 @@ body #flightDeck[data-console] #flightButtons #flightModes button:is(#flightAngl
   #flightDeck[data-console] #armSlot :is(#armNote,#armWarning,#armLimit) {font-size:10.5px;line-height:1.12}
   #flightDeck[data-console] #flightCenter {gap:4px}
   #flightDeck[data-console] #flightButtons #flightNeutral {width:53px;min-width:53px}
+}
+
+/* One width per button. Only a confirmed receiver can expose these controls. */
+#benchHeader #benchCapture:has(#benchSizes:not([hidden])) {--sizes:177px}
+#benchHeader #benchSizes:not([hidden]) {
+  grid-column:2;display:grid;grid-template-columns:repeat(3,1fr);position:relative;
+  background:#0e1013;border-radius:4px;color:#fff;
+}
+#benchHeader #benchCapture #benchSizes button {
+  flex-direction:column;gap:1px;min-width:0;min-height:var(--button-h);
+  padding:0 2px;line-height:1.02;color:#b9c1cc;border-color:#454c54
+}
+#benchHeader #benchSizes button span {font-size:10px}
+#benchHeader #benchSizes button b {font:650 12px/1.1 var(--meter)}
+#benchHeader #benchCapture #benchSizes button[aria-pressed=true] {
+  opacity:1;color:#ffbf61;background:#312619;border-color:#b68039
+}
+#benchHeader #benchCapture #benchSizes button[data-goal] {opacity:1;border-color:#d2d9e1}
+#benchReduced {
+  position:absolute;top:100%;right:0;text-align:center;font-size:11px;line-height:18px;
+  padding:1px 6px;color:#ffc466;background:#251d12;border-radius:0 0 3px 3px;pointer-events:none
+}
+@media(max-width:1699px) {
+  #benchHeader:has(#benchSizes:not([hidden])) #benchTime {display:none}
+}
+@media(min-width:1230px) and (max-width:1650px) {
+  #benchHeader:has(#benchSizes:not([hidden])) #benchLinks :is(#benchVideoLink,#benchPilot,#benchDrone) {width:63px;min-width:0;justify-content:center}
+  #benchHeader:has(#benchSizes:not([hidden])) #benchLinks :is(button,#benchDrone)>small {display:none}
+}
+@media(max-width:1229px) {
+  #benchHeader #benchCapture:has(#benchSizes:not([hidden])) {--sizes:119px}
+  #benchHeader #benchCapture #benchSizes button span {display:none}
+  #benchHeader:has(#benchSizes:not([hidden])) #benchClock {display:none}
+}
+@media(max-width:1099px) {
+  #benchHeader #benchCapture:has(#benchSizes:not([hidden])) {--sizes:0px}
+  #benchHeader #benchCapture #benchSizes:not([hidden]) {
+    position:fixed;top:calc(var(--head) + 4px);right:max(7px,var(--safe-right));
+    width:138px;box-shadow:0 1px 4px #0006
+  }
+  #benchHeader #benchCapture #benchSizes button {min-height:40px}
+}
+@media(max-width:720px) {
+  #benchHeader #benchCapture #benchSizes button {min-height:44px}
 }

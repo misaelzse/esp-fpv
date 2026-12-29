@@ -12,9 +12,9 @@ The C5 generated its own **NTSC test card** on December 29, 2026. The first two 
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Fast · 160 × 240 · 4 bits | 7,189 | 661 | 209 / 211 | 209 / 209 | 0 |
 | Detail · 240 × 240 · 4 bits | 4,794 | 633 | 139 / 141 | 139 / 139 | 0 |
-| Max · 320 × 240 · 4 bits | 4,796 | 825 | 138 / 140 | 138 / 138 | 0 |
+| Sharp · 320 × 240 · 4 bits | 4,796 | 825 | 138 / 140 | 138 / 138 | 0 |
 | Automatic · 160 then 240 wide · 4 bits | — | — | 153 / 156 | 152 / 152 | 0 |
-| Max · 320 × 240 · 8 bits | 3,081 | 1,023 | 19 / 127 | 19 / 125 | 0 |
+| Sharp · 320 × 240 · 8 bits | 3,081 | 1,023 | 19 / 127 | 19 / 125 | 0 |
 
 - At 4 bits, the three fixed sizes delivered **30.0, 20.0 and 20.0 row-equivalent pictures/s** to the nearest tenth. NTSC sends 60 fields/s. Fast interleaves two fields per picture, Detail and Max interleave three. Screen updates depend on USB timing and browser workload.
 - At 8 bits the port refused 1,794 rows in that run. CRC only covers packets that arrive. The 4-bit fixed runs had zero refused rows.
@@ -80,9 +80,9 @@ La C5 generó su propia **carta NTSC** el 29 de diciembre de 2026. Las primeras 
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Rápido · 160 × 240 · 4 bits | 7 189 | 661 | 209 / 211 | 209 / 209 | 0 |
 | Detalle · 240 × 240 · 4 bits | 4 794 | 633 | 139 / 141 | 139 / 139 | 0 |
-| Máximo · 320 × 240 · 4 bits | 4 796 | 825 | 138 / 140 | 138 / 138 | 0 |
+| Nítido · 320 × 240 · 4 bits | 4 796 | 825 | 138 / 140 | 138 / 138 | 0 |
 | Automático · ancho de 160 a 240 · 4 bits | — | — | 153 / 156 | 152 / 152 | 0 |
-| Máximo · 320 × 240 · 8 bits | 3 081 | 1 023 | 19 / 127 | 19 / 125 | 0 |
+| Nítido · 320 × 240 · 8 bits | 3 081 | 1 023 | 19 / 127 | 19 / 125 | 0 |
 
 - A 4 bits, los tres tamaños fijos entregaron **30,0, 20,0 y 20,0 imágenes equivalentes por segundo**, redondeadas a una décima. En NTSC llegan 60 campos por segundo. Rápido intercala dos campos por imagen y los otros dos tamaños intercalan tres. El refresco de pantalla también depende del USB y del navegador.
 - A 8 bits, el puerto rechazó 1 794 filas en esta prueba. El CRC solo comprueba los paquetes recibidos. En los tres tamaños fijos a 4 bits hubo cero filas rechazadas.

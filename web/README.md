@@ -27,9 +27,9 @@ Choose **Try without a board** for a [test card with channels](http://127.0.0.1:
 | --- | --- | --- | --- |
 | **Fast** | 160 × 240 | 160 × 288 | Motion, two fields per picture |
 | **Detail** | 240 × 240 | 240 × 288 | Finer text, three fields |
-| **Settings → More sizes → Max** | 320 × 240 | 320 × 288 | Widest image, three fields |
+| **Sharp** | 320 × 240 | 320 × 288 | Widest image, three fields |
 
-The viewer starts with **Fast** on usbvideo14 or later unless the browser remembers a confirmed choice. **Automatic** returns the choice to the board. Earlier receivers can send 160 × 120 or 240 × 180 NTSC, and 160 × 144 or 240 × 216 PAL.
+In **Controls**, use the three buttons by the channel. On usbvideo23 and later, computers start at **Sharp** and phones at **Automatic**. Versions 14–22 start at **Fast**. A confirmed choice takes priority. If USB drops rows for two seconds, the viewer temporarily steps down one size and shows **Reduced**. It keeps your saved preference and locks size while recording. **Automatic** returns the choice to the board. Earlier receivers can send 160 × 120 or 240 × 180 NTSC, and 160 × 144 or 240 × 216 PAL.
 
 **Image → Signal color** uses NTSC 4-bit video with a stable color burst. On usbvideo23, all three widths accept color. A fresh color packet changes the size hint to **Color signal**. Without fresh color the viewer shows **Luma only**. Earlier receivers may provide color only in Fast. Use **Smooth** to reduce noise. Tap the picture to hide controls and press Escape to restore them.
 
@@ -89,9 +89,9 @@ Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127
 | --- | --- | --- | --- |
 | **Rápido** | 160 × 240 | 160 × 288 | Movimiento, dos campos por imagen |
 | **Detalle** | 240 × 240 | 240 × 288 | Texto fino, tres campos |
-| **Ajustes → Más tamaños → Máximo** | 320 × 240 | 320 × 288 | Mayor ancho, tres campos |
+| **Nítido** | 320 × 240 | 320 × 288 | Mayor ancho, tres campos |
 
-El visor arranca en **Rápido** con usbvideo14 o posterior salvo que el navegador recuerde una elección confirmada. **Automático** deja que la placa elija. Los receptores anteriores pueden entregar 160 × 120 o 240 × 180 en NTSC y 160 × 144 o 240 × 216 en PAL.
+En **Controles** elegí el ancho junto al canal. Desde usbvideo23 las computadoras arrancan en **Nítido** y los teléfonos en **Automático**. Las versiones 14 a 22 arrancan en **Rápido**. Una elección confirmada tiene prioridad. Si el USB pierde filas durante dos segundos, el visor baja un tamaño y muestra **Ajustado**. Conserva tu preferencia y mantiene el tamaño fijo mientras grabás. **Automático** deja que la placa elija. Los receptores anteriores pueden entregar 160 × 120 o 240 × 180 en NTSC y 160 × 144 o 240 × 216 en PAL.
 
 **Imagen → Color de la señal** usa NTSC a 4 bits con una referencia estable de color. En usbvideo23 los tres anchos admiten color. El indicador cambia a **Color recibido** cuando llega información reciente de color y a **Solo brillo** cuando vence. Algunos receptores anteriores solo dan color en Rápido. Usá **Suavizar** para reducir el ruido. Tocá la imagen para ocultar los controles y presioná Escape para mostrarlos.
 

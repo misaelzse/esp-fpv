@@ -80,7 +80,7 @@ For video and radio together on a computer, connect **two boards** with separate
 
 ![Channel selector with the test card](docs/media/channels-en.png)
 
-With usbvideo23, choose **Fast** for motion at 160 × 240, **Detail** for text at 240 × 240, or **Max** at 320 × 240 in Settings. All three accept NTSC color. Check **Image → Signal color** to see if the receiver has a color signal. Photos and clips stay on the computer. For local object detection, run `npm ci --prefix web --ignore-scripts` and `npm --prefix web run model` once, then reload the page. [Viewer guide](web/README.md#english)
+With usbvideo23, choose **Fast** for motion at 160 × 240, **Detail** for text at 240 × 240, or **Sharp** at 320 × 240 next to the channel in Controls. All three accept NTSC color. Check **Image → Signal color** to see if the receiver has a color signal. Photos and clips stay on the computer. For local object detection, run `npm ci --prefix web --ignore-scripts` and `npm --prefix web run model` once, then reload the page. [Viewer guide](web/README.md#english)
 
 ### Set up control
 
@@ -113,7 +113,7 @@ The control panel sends stick positions to the C3 over USB. The C3 encodes them 
 
 ### Video performance
 
-The [usbvideo23 test card](docs/video-measurements.md#usbvideo23) delivered 30.0, 20.0 and 20.0 row-equivalent pictures per second in Fast, Detail and Max at 4 bits. A field updates part of the image every 1/60 s on NTSC. Each picture spans two or three fields. The figures below come from earlier builds.
+The [usbvideo23 test card](docs/video-measurements.md#usbvideo23) delivered 30.0, 20.0 and 20.0 row-equivalent pictures per second in Fast, Detail and Sharp at 4 bits. A field updates part of the image every 1/60 s on NTSC. Each picture spans two or three fields. The figures below come from earlier builds.
 
 Air65 on R3, NTSC, 160 × 120. Each rate is the number of brightness rows per second divided by 120.
 
@@ -257,7 +257,7 @@ Para usar video y radio juntos en una computadora, conectá **dos placas** con c
 
 ![Selector de canales con la carta de ajuste](docs/media/channels-es.png)
 
-Con usbvideo23, elegí **Rápido** para movimiento a 160 × 240, **Detalle** para leer texto a 240 × 240 o **Máximo** a 320 × 240 en Ajustes. Los tres admiten color NTSC. En **Imagen → Color de la señal** podés ver si la C5 está recibiendo color. Las fotos y los clips quedan en la computadora. Para detectar objetos localmente, ejecutá `npm ci --prefix web --ignore-scripts` y `npm --prefix web run model` una vez y recargá la página. [Guía del visor](web/README.md#español)
+Con usbvideo23, elegí **Rápido** para movimiento a 160 × 240, **Detalle** para leer texto a 240 × 240 o **Nítido** a 320 × 240 junto al canal en Controles. Los tres admiten color NTSC. En **Imagen → Color de la señal** podés ver si la C5 está recibiendo color. Las fotos y los clips quedan en la computadora. Para detectar objetos localmente, ejecutá `npm ci --prefix web --ignore-scripts` y `npm --prefix web run model` una vez y recargá la página. [Guía del visor](web/README.md#español)
 
 ### Configurar el control
 
@@ -290,7 +290,7 @@ El panel manda la posición de los sticks a la C3 por USB. La C3 la codifica en 
 
 ### Rendimiento del video
 
-La [carta de ajuste de usbvideo23](docs/video-measurements.md#carta-de-ajuste-de-usbvideo23) entregó 30,0, 20,0 y 20,0 imágenes equivalentes por segundo en Rápido, Detalle y Máximo a 4 bits. En NTSC cada campo actualiza parte de la imagen cada 1/60 s. Una imagen ocupa dos o tres campos. Las medidas siguientes corresponden a versiones anteriores.
+La [carta de ajuste de usbvideo23](docs/video-measurements.md#carta-de-ajuste-de-usbvideo23) entregó 30,0, 20,0 y 20,0 imágenes equivalentes por segundo en Rápido, Detalle y Nítido a 4 bits. En NTSC cada campo actualiza parte de la imagen cada 1/60 s. Una imagen ocupa dos o tres campos. Las medidas siguientes corresponden a versiones anteriores.
 
 Air65 en R3, NTSC, 160 × 120. Cada frecuencia se calcula dividiendo por 120 las filas de brillo recibidas por segundo.
 

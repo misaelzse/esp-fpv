@@ -231,3 +231,62 @@ test('USB size commands require their own capability gate and never permit test 
   for(const k of ['B','t','Pp','cP','@R3','p\n'])await assert.rejects(api.send(k,false,true),/command/);
   assert.deepEqual(commands,['p','P']);await api.close();
 });
+
+const revised='5.0.0-usbvideo23';
+test('full-height color picks Sharp on desktop, Automatic on mobile and respects storage',()=>{
+  for (const [mobile,stored,goal] of [[false,null,'sharp'],[true,null,'auto'],[false,'fast','fast'],
+    [false,'normal','normal'],[true,'sharp','sharp'],[false,'invalid','sharp']]) {
+    const {rx,p,commands}=session(revised,fast);
+    const sizes=new VideoSize(rx,{getItem:()=>stored},mobile);
+    sizes.sync(20);
+    assert.equal(p.pending?.goal??p.mode,goal);
+    if (goal==='sharp'||goal==='normal') rx.line(detail,30);
+    if (goal==='sharp') rx.line(sharp,40);
+    if (goal==='auto') rx.line(auto,30);
+    sizes.sync(50);
+    assert.equal(p.auto?'auto':p.mode,goal);
+    assert.deepEqual(commands,['T',...({fast:[],normal:['P'],sharp:['P','P'],auto:['p']})[goal]]);
+  }
+});
+function pressure(format=sharp,rev=revised) {
+  const s=session(rev,format),saved=[];
+  const vs=new VideoSize(s.rx,{getItem:()=>format===auto?'auto':'sharp',setItem:(_,x)=>saved.push(x)});
+  vs.sync(5);
+  const report=(t,n,recording=false,duplicate=false)=>{
+    const text='USBVIDEO_RATE mode='+s.p.mode+' auto='+Number(s.p.auto)+' test=0 rows=4766 pictures=19.8 kBps=798 full='+n+' stale=4';
+    s.rx.row(t);s.rx.line(text,t);
+    vs.sync(t,recording,duplicate?'':text);
+  };
+  return {...s,saved,report,vs};
+}
+test('only sustained USB drops can step down, one acknowledged width at a time',()=>{
+  const {rx,p,commands,vs,report,saved}=pressure();
+  for(const t of [50,1050,2050]) report(t,2);
+  assert.equal(p.pending.goal,'normal');
+  assert.equal(vs.reduced,true);
+  assert.deepEqual(commands,['T','p']);
+  rx.line(auto,2070);rx.line(fast,2080);rx.line(detail,2090);
+  assert.equal(p.mode,'normal');
+  for(const t of [3000,4000,5000])report(t,1);
+  assert.equal(p.pending.goal,'fast');
+  rx.line(auto,5070);rx.line(fast,5080);
+  for(const t of [6000,7000,8000])report(t,8);
+  assert.equal(p.pending,null);
+  assert.deepEqual(saved,[]);
+  assert(vs.choose('normal',8100));
+  rx.line(detail,8200);vs.sync(8200,false);
+  assert(!vs.reduced);
+  assert.deepEqual(saved,['normal']);
+});
+test('pressure excludes interrupted samples, idle ticks, bursts, recording, automatic and older receivers',()=>{
+  for(const [source,variant] of [[sharp,'clear'],[sharp,'busy'],[sharp,'tick'],[sharp,'gap'],
+    [sharp,'dupe'],[sharp,'text'],[auto,'auto'],[sharp,'legacy']]){
+    const {p,commands,vs,report}=pressure(source,variant==='legacy'?'5.0.0-usbvideo22':revised);
+    report(10,1);
+    if(variant==='dupe') {report(11,2);report(12,3);}
+    else report(variant==='gap'?1900:1010, variant==='clear'?0:variant==='text'?'NaN':1,variant==='busy',variant==='tick');
+    report(2010,2);
+    assert.deepEqual(commands,['T'],variant);
+    assert(!p.pending && !vs.reduced,variant);
+  }
+});

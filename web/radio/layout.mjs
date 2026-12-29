@@ -183,6 +183,12 @@ export function layout() {
       </div>
       <div id="benchCapture">
         <button id="benchTune" hidden><svg aria-hidden="true"><use href="#radio"/></svg><span></span><small></small></button>
+        <div id="benchSizes" role="group" hidden>
+          <button type="button" data-size="fast"><span data-alt="Fast">Rápido</span><b>160</b></button>
+          <button type="button" data-size="normal"><span data-alt="Detail">Detalle</span><b>240</b></button>
+          <button type="button" data-size="sharp"><span data-alt="Sharp">Nítido</span><b>320</b></button>
+          <small id="benchReduced" role="status" hidden></small>
+        </div>
         <button id="benchScan" hidden><svg aria-hidden="true"><use href="#scanIcon"/></svg><span data-alt="Scan">Buscar</span></button>
         <button id="benchSnap" hidden><svg aria-hidden="true"><use href="#camera"/></svg></button>
         <button id="benchRecord" hidden><i></i><span></span></button>

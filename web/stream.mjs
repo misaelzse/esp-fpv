@@ -294,11 +294,14 @@ class Profiles {
 // The relative size keys are safe only after the same confirmation used by
 // the buttons. Apply one preference per connection, even if STATUS repeats.
 export class VideoSize {
-  constructor(rx, store) {
+  constructor(rx, store, mobile=false) {
     this.rx = rx;
+    this.mobile = mobile;
+    this.pressure = null;
+    this.reduced = false;
     this.key = 'esp-fpv.video.size';
     this.store = store;
-    this.initial = 'fast';
+    this.initial = 'default';
     try {
       const saved = store?.getItem(this.key);
       if (steps.includes(saved)) this.initial = saved;
@@ -308,16 +311,20 @@ export class VideoSize {
     if (!this.rx.chooseProfile(goal,now)) return false;
     this.initial = null;
     this.remember = goal;
+    this.pressure = null;
+    this.reduced = false;
     return true;
   }
-  sync(now, recording) {
-    if (!this.initial && !this.remember) return;
+  sync(now, recording, text='') {
     const rx = this.rx, p = rx.profiles;
     if (rx.closed || rx.phase === 'refused' || p.failed || p.test || recording) {
-      this.initial = this.remember = null;
+      this.initial = this.remember = this.pressure = null;
       return;
     }
-    if (!p.supported || !rx.confirmed || p.pending || rx.tuner.busy || rx.tuner.trial) return;
+    if (!p.supported || !rx.confirmed || p.pending || rx.tuner.busy || rx.tuner.trial) {
+      this.pressure = null;
+      return;
+    }
     if (this.remember) {
       // Only save a choice the board actually reached. Multi-step commands
       // announce intermediate sizes too.
@@ -327,10 +334,34 @@ export class VideoSize {
       this.remember = null;
     }
     if (this.initial) {
-      const goal = this.initial;
+      const goal = this.initial !== 'default' ? this.initial :
+        p.version < 23 ? 'fast' : this.mobile ? 'auto' : 'sharp';
       this.initial = null;
       // Earlier revisions can stay on their current monochrome format.
       if (p.version >= 14) rx.chooseProfile(goal,now);
+      return;
+    }
+
+    // 'full' counts rows rejected by USB in the past second, not a running
+    // total. Never count render ticks, stale reports, or radio losses here.
+    if (p.version < 23 || p.auto || p.mode==='fast' || rx.phase!=='video') {
+      this.pressure = null;
+      return;
+    }
+    if (!text.startsWith('USBVIDEO_RATE ')) return;
+    const rate=text.match(/^USBVIDEO_RATE mode=(sharp|normal) auto=0 test=0 rows=\d+\b.*\bfull=(\d+)(?: |$)/);
+    const run=this.pressure;
+    if (!rate || rate[1]!==p.mode || !(Number(rate[2])>0)) {
+      this.pressure = null;
+    } else if (!run || run.mode!==p.mode || now-run.last>1700 || now<run.last) {
+      this.pressure = {mode:p.mode, since:now, last:now, reports:1};
+    } else if (now-run.last>=500) {
+      run.last=now;
+      if (++run.reports>=3 && now-run.since>=2000) {
+        this.pressure = null;
+        // A temporary downshift never replaces the preference on disk.
+        if (rx.chooseProfile(p.mode==='sharp'?'normal':'fast',now)) this.reduced = true;
+      }
     }
   }
 }
