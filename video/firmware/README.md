@@ -2,7 +2,7 @@
 
 Receives analog 5.8 GHz FPV video with the radio of an ESP32-C5 and sends the picture over USB, row by row.
 
-**Work in progress · En desarrollo** · Version `usbvideo21` · [English](#english) · [Español](#español)
+**Work in progress · En desarrollo** · Version `usbvideo27` · [English](#english) · [Español](#español)
 
 ## English
 
@@ -20,13 +20,15 @@ The program demodulates the video on the chip, follows its lines and sends each 
 
 | Function | State | Verified with |
 | --- | --- | --- |
-| NTSC video in color, 160 × 120 | Working | XIAO ESP32-C5 and BETAFPV Air65 |
-| NTSC video in grayscale, 240 × 180 | Working | XIAO ESP32-C5 and BETAFPV Air65 |
-| NTSC video in grayscale, 320 × 240 | Experimental | XIAO ESP32-C5 and its test picture |
+| NTSC video in color, 160 pixels wide | Working | XIAO ESP32-C5 and BETAFPV Air65 |
+| NTSC video in color, 240 and 320 pixels wide | Experimental | XIAO ESP32-C5 and its test picture, color with a simulated transmitter |
+| Both halves of an interlaced picture | Experimental | Simulated transmitter |
 | Automatic size | Experimental | XIAO ESP32-C5 and its test picture |
 | Scan of the channels | Experimental | XIAO ESP32-C5 and BETAFPV Air65 |
 | PAL video | Preview | Simulated transmitter |
 | Board without PSRAM | Preview | Build |
+
+The source in this folder is `usbvideo27`. The image in [`image/`](image) is `usbvideo21`, with 160 × 120, 240 × 180 and 320 × 240 pixels and color only at 160.
 
 ### Write it to the board
 
@@ -82,28 +84,32 @@ While a picture is shown, the flight log of C5VRX waits in memory. That part of 
 
 | Size | NTSC | PAL (preview) |
 | --- | --- | --- |
-| Fast | 160 × 120 | 160 × 144 |
-| Normal | 240 × 180 | 240 × 216 |
+| Fast | 160 × 240 | 160 × 288 |
+| Normal | 240 × 240 | 240 × 288 |
 | Sharp | 320 × 240 | 320 × 288 |
 
-The program starts with the automatic size and 4 bits per pixel. **The automatic size moves to 240 × 180, which is grayscale. The fast size gives color.** Color needs NTSC and 4 bits per pixel, and comes with every fourth row.
+The program starts with the automatic size and 4 bits per pixel. The automatic size starts at fast and moves to normal when the port has room for it. Sharp is chosen by key. **Every size has color.** Color needs NTSC and 4 bits per pixel, and comes with every fourth row.
 
-A picture of the normal size takes its rows from two video fields, one of the sharp size from three. Fast movement can show a comb of neighboring rows.
+A picture of the fast size takes its rows from two video fields, one of the normal or sharp size from three. All sizes change 60 times per second. An interlaced camera sends 480 lines in two halves, and each row tells its half, so that a viewer can show 480 lines.
+
+Every 5 seconds the board reports its temperature in a line `TEMP`, in °C.
 
 ### Measured values
 
-Refresh rate = rows received per second ÷ rows of the picture. A row that arrives twice counts twice. A picture is complete when all its rows arrived. The first and the last picture of a recording are cut and do not count.
+Refresh rate = rows received per second ÷ rows of the picture. A row that arrives twice counts twice.
 
-Test picture of the board, NTSC, grayscale, on a XIAO ESP32-C5 connected to a Mac, 7 seconds per size:
+`usbvideo27`, test picture of the board, NTSC, grayscale, on a XIAO ESP32-C5 connected to a Mac, 7 seconds per size:
 
-| Picture | Bits per pixel | Refresh rate | Complete pictures | Data |
-| --- | ---: | ---: | ---: | ---: |
-| 160 × 120 | 4 | 59.9 Hz | 416 of 416 | 662 kB/s |
-| 240 × 180 | 4 | 30.0 Hz | 207 of 207 | 712 kB/s |
-| 320 × 240 | 4 | 20.0 Hz | 139 of 139 | 825 kB/s |
-| 320 × 240 | 8 | 12.8 Hz | 19 of 124 | 1021 kB/s |
+| Picture | Bits per pixel | Rows per second | Refresh rate | Data | Damaged rows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 160 × 240 | 4 | 7193 | 30.0 Hz | 662 kB/s | 0 |
+| 240 × 240 | 4 | 4797 | 20.0 Hz | 633 kB/s | 0 |
+| 320 × 240 | 4 | 4794 | 20.0 Hz | 825 kB/s | 0 |
+| 320 × 240 | 8 | 2990 | 12.5 Hz | 993 kB/s | 0 |
 
-Air65 on channel R3, NTSC, color, 160 × 120, 4 bits per pixel, antenna attached, 12 seconds:
+With 8 bits per pixel the port is full and rows are left out.
+
+`usbvideo21`, Air65 on channel R3, NTSC, color, 160 × 120, 4 bits per pixel, antenna attached, 12 seconds. A picture is complete when all its rows arrived. The first and the last picture of a recording are cut and do not count.
 
 | Value | Result |
 | --- | ---: |
@@ -116,13 +122,13 @@ Air65 on channel R3, NTSC, color, 160 × 120, 4 bits per pixel, antenna attached
 | Longest pause between rows | 7.5 ms |
 | Delay from antenna to screen | Not specified |
 
-At 240 × 180 in grayscale, on the same channel, 148 of 148 pictures were complete in 5.3 seconds with a signal.
+At 240 × 180 in grayscale, with the same version and channel, 148 of 148 pictures were complete in 5.3 seconds with a signal.
 
 ### Build and test
 
 | File | Content |
 | --- | --- |
-| `src/` | Video over USB: position in the sample ring, line tracking, rows, color, sizes, packets, port |
+| `src/` | Video over USB: position in the sample ring, line tracking, rows, color, sizes, packets, port, temperature |
 | `upstream-commit.txt`, `c5vrx.patch` | Commit of C5VRX and the changes to its files |
 | `version.txt` | Version that the program reports and the viewer reads |
 | `build.sh` | Builds into `build/`. Opens no port |
@@ -165,13 +171,15 @@ El programa demodula el video en el chip, sigue sus líneas y manda cada fila de
 
 | Función | Estado | Verificado con |
 | --- | --- | --- |
-| Video NTSC en color, 160 × 120 | Funciona | XIAO ESP32-C5 y BETAFPV Air65 |
-| Video NTSC en escala de grises, 240 × 180 | Funciona | XIAO ESP32-C5 y BETAFPV Air65 |
-| Video NTSC en escala de grises, 320 × 240 | Experimental | XIAO ESP32-C5 y su imagen de prueba |
+| Video NTSC en color, 160 píxeles de ancho | Funciona | XIAO ESP32-C5 y BETAFPV Air65 |
+| Video NTSC en color, 240 y 320 píxeles de ancho | Experimental | XIAO ESP32-C5 y su imagen de prueba, color con un transmisor simulado |
+| Las dos mitades de una imagen entrelazada | Experimental | Transmisor simulado |
 | Tamaño automático | Experimental | XIAO ESP32-C5 y su imagen de prueba |
 | Búsqueda de canales | Experimental | XIAO ESP32-C5 y BETAFPV Air65 |
 | Video PAL | Vista previa | Transmisor simulado |
 | Placa sin PSRAM | Vista previa | Compilación |
+
+El código de esta carpeta es `usbvideo27`. La imagen de [`image/`](image) es `usbvideo21`, con 160 × 120, 240 × 180 y 320 × 240 píxeles y color solo en 160.
 
 ### Grabarlo en la placa
 
@@ -227,28 +235,32 @@ Mientras hay imagen, el registro de vuelo de C5VRX espera en la memoria. Esa par
 
 | Tamaño | NTSC | PAL (vista previa) |
 | --- | --- | --- |
-| Rápido | 160 × 120 | 160 × 144 |
-| Normal | 240 × 180 | 240 × 216 |
+| Rápido | 160 × 240 | 160 × 288 |
+| Normal | 240 × 240 | 240 × 288 |
 | Nítido | 320 × 240 | 320 × 288 |
 
-El programa arranca con el tamaño automático y 4 bits por píxel. **El tamaño automático pasa a 240 × 180, que es en escala de grises. El tamaño rápido da color.** El color necesita NTSC y 4 bits por píxel, y llega con una de cada cuatro filas.
+El programa arranca con el tamaño automático y 4 bits por píxel. El tamaño automático empieza en rápido y pasa a normal cuando el puerto tiene lugar. El nítido se elige con la tecla. **Todos los tamaños tienen color.** El color necesita NTSC y 4 bits por píxel, y llega con una de cada cuatro filas.
 
-Una imagen del tamaño normal toma sus filas de dos campos de video, y una del tamaño nítido, de tres. En los movimientos rápidos, las filas vecinas pueden verse como un peine.
+Una imagen del tamaño rápido toma sus filas de dos campos de video, y una del normal o del nítido, de tres. Todos los tamaños cambian 60 veces por segundo. Una cámara entrelazada manda 480 líneas en dos mitades, y cada fila indica su mitad, para que un visor pueda mostrar 480 líneas.
+
+Cada 5 segundos la placa informa su temperatura en una línea `TEMP`, en °C.
 
 ### Valores medidos
 
-Frecuencia de refresco = filas recibidas por segundo ÷ filas de la imagen. Una fila que llega dos veces cuenta dos veces. Una imagen está completa cuando llegaron todas sus filas. La primera y la última de una grabación están cortadas y no cuentan.
+Frecuencia de refresco = filas recibidas por segundo ÷ filas de la imagen. Una fila que llega dos veces cuenta dos veces.
 
-Imagen de prueba de la placa, NTSC, en escala de grises, en una XIAO ESP32-C5 conectada a una Mac, 7 segundos por tamaño:
+`usbvideo27`, imagen de prueba de la placa, NTSC, en escala de grises, en una XIAO ESP32-C5 conectada a una Mac, 7 segundos por tamaño:
 
-| Imagen | Bits por píxel | Refresco | Imágenes completas | Datos |
-| --- | ---: | ---: | ---: | ---: |
-| 160 × 120 | 4 | 59,9 Hz | 416 de 416 | 662 kB/s |
-| 240 × 180 | 4 | 30,0 Hz | 207 de 207 | 712 kB/s |
-| 320 × 240 | 4 | 20,0 Hz | 139 de 139 | 825 kB/s |
-| 320 × 240 | 8 | 12,8 Hz | 19 de 124 | 1021 kB/s |
+| Imagen | Bits por píxel | Filas por segundo | Refresco | Datos | Filas dañadas |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 160 × 240 | 4 | 7193 | 30,0 Hz | 662 kB/s | 0 |
+| 240 × 240 | 4 | 4797 | 20,0 Hz | 633 kB/s | 0 |
+| 320 × 240 | 4 | 4794 | 20,0 Hz | 825 kB/s | 0 |
+| 320 × 240 | 8 | 2990 | 12,5 Hz | 993 kB/s | 0 |
 
-Air65 en el canal R3, NTSC, color, 160 × 120, 4 bits por píxel, antena puesta, 12 segundos:
+Con 8 bits por píxel el puerto está lleno y quedan filas sin mandar.
+
+`usbvideo21`, Air65 en el canal R3, NTSC, color, 160 × 120, 4 bits por píxel, antena puesta, 12 segundos. Una imagen está completa cuando llegaron todas sus filas. La primera y la última de una grabación están cortadas y no cuentan.
 
 | Valor | Resultado |
 | --- | ---: |
@@ -261,13 +273,13 @@ Air65 en el canal R3, NTSC, color, 160 × 120, 4 bits por píxel, antena puesta,
 | Pausa más larga entre filas | 7,5 ms |
 | Retardo de la antena a la pantalla | Sin especificar |
 
-Con 240 × 180 en escala de grises, en el mismo canal, llegaron completas 148 de 148 imágenes en 5,3 segundos con señal.
+Con 240 × 180 en escala de grises, con la misma versión y en el mismo canal, llegaron completas 148 de 148 imágenes en 5,3 segundos con señal.
 
 ### Compilar y probar
 
 | Archivo | Contenido |
 | --- | --- |
-| `src/` | Video por USB: posición en el anillo de muestras, seguimiento de líneas, filas, color, tamaños, paquetes, puerto |
+| `src/` | Video por USB: posición en el anillo de muestras, seguimiento de líneas, filas, color, tamaños, paquetes, puerto, temperatura |
 | `upstream-commit.txt`, `c5vrx.patch` | Commit de C5VRX y los cambios en sus archivos |
 | `version.txt` | Versión que informa el programa y lee el visor |
 | `build.sh` | Compila en `build/`. No abre ningún puerto |

@@ -1,6 +1,6 @@
 # USB video protocol
 
-Format of the video that the ESP32-C5 sends over USB, version `usbvideo21`.
+Format of the video that the ESP32-C5 sends over USB, version `usbvideo27`.
 
 [English](#english) · [Español](#español)
 
