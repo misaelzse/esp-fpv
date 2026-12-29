@@ -143,9 +143,64 @@ static int run(const char *desc,int first,int length,bool wide,int tc,int noColo
     return wrong+(wide?0:errC+errY+abs((int)avicount-168));
 }
 
+static unsigned rounded(unsigned x){return (x+(x<128?8:7))/16;}
+
+static void check_color_filter(void)
+{
+    for(unsigned b=0;b<=240;b++)for(unsigned r=0;r<=240;r++)
+        assert(tint_pack((b<<8)|r)==(rounded(b)<<4|rounded(r)));
+
+    // Check the packed column and row operations against scalar channels.
+    uint8_t samples[3][40],out[2][40];
+    for(unsigned t=0;t<256;t++){
+        for(unsigned y=0;y<3;y++)for(unsigned x=0;x<40;x++)
+            samples[y][x]=t+x*43+y*79;
+        smooth_tint(out[0],40,samples[0],samples[1],samples[2]);
+        for(int x=0;x<40;x++){
+            unsigned cb=0,cr=0;
+            for(int dy=0;dy<3;dy++)for(int dx=-1;dx<=1;dx++){
+                int col=x+dx<0||x+dx>=40?x:x+dx;
+                unsigned v=samples[dy][col],weight=(dy==1?2:1)*(dx?1:2);
+                cb+=(v>>4)*weight;
+                cr+=(v&15)*weight;
+            }
+            assert(out[0][x]==(rounded(cb)<<4|rounded(cr)));
+        }
+    }
+    // An unpainted neighbor must not color this strip, even at the same y.
+    strip_t *here=&strips[0],*after=&strips[1];
+    *here=(strip_t){.h=8,.view=1,.frame=7,.colored=3,.valid=255};
+    *after=(strip_t){.h=8,.view=1,.frame=7,.colored=3,.valid=255,.y=8};
+    memset(here->tint,0x88,sizeof here->tint);
+    memset(after->tint,0x0c,sizeof after->tint);
+    memset(edge_uv,0x48,sizeof edge_uv);
+    edge_has_uv=true;next=0;queue[0]=after;drain=0;nq=1;
+    for(int k=0;k<7;k++){
+        after->frame=k==1?8:7;
+        after->view=k==2?2:1;
+        after->y=k==3?16:8;
+        after->valid=k==4?240:255;
+        after->colored=k==5?2:3;
+        can_peek=k!=6;
+        panel_colors(here,out);
+        assert(!drain);
+        for(int x=0;x<40;x++){
+            assert(out[0][x]==0x88);
+            assert(out[1][x]==(k?0x88:0x69));
+        }
+    }
+    here->y=next=168;here->h=4;here->colored=1;
+    can_peek=true;
+    panel_colors(here,out);
+    for(int x=0;x<40;x++)assert(out[0][x]==0x78);
+    assert(!drain);
+    puts("ok   LCD color filter, 58081 packed sums, 10240 samples, missing and stale neighbors");
+}
+
 int main(void)
 {
     color_setup();
+    check_color_filter();
     // The next field has a deliberately different tint. Its first rows must
     // never be borrowed for the previous field. Check the panel and JPEG input.
     for(int wide=0;wide<2;wide++){

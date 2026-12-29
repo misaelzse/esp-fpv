@@ -263,6 +263,22 @@ static void repair_strip(strip_t *s,const lcd_layout_t *p)
     }
 }
 
+// Read adjacent colors only if already available in this field. Never
+// wait for a future strip or use the next field to color the bottom row.
+static void panel_colors(const strip_t *s,uint8_t out[2][COLOR_GROUPS])
+{
+    const uint8_t *above=next&&next==s->y&&edge_has_uv?edge_uv:NULL,*below=NULL;
+    const uint8_t *top=uv_at(s,0),*bottom=s->h>4?uv_at(s,4):NULL;
+    if(top)smooth_tint(out[0],COLOR_GROUPS,above,top,bottom);
+    if(bottom){
+        strip_t *look;
+        if(s->y+s->h<LCD_HEIGHT&&xQueuePeek(pending,&look,0)==pdTRUE&&
+           look->view==s->view&&look->frame==s->frame&&look->y==s->y+s->h&&
+           (look->valid&15u))below=uv_at(look,0);
+        smooth_tint(out[1],COLOR_GROUPS,top,bottom,below);
+    }
+}
+
 void stream_paint(void)
 {
     strip_t *s;
@@ -279,13 +295,17 @@ void stream_paint(void)
             gap(s->y,s->gray+first*p->source,uv_at(s,first),first,elapsed);
         }
         if(s->valid!=((1u<<s->h)-1))repair_strip(s,p);
+        uint8_t filtered[2][COLOR_GROUPS];
+        const bool smooth=s->colored&&!(version&(STREAM_TEST|STREAM_GRAY|STREAM_WIDE|STREAM_USB|STREAM_RECORD));
+        if(smooth)panel_colors(s,filtered);
         memcpy(edge,s->gray+(s->h-1)*p->source,p->source);
         const uint8_t *last_uv=uv_at(s,s->h-1);
         edge_has_uv=last_uv!=NULL;
         if(last_uv)memcpy(edge_uv,last_uv,COLOR_GROUPS);
         uint16_t *buf=tile[which];
         for(unsigned i=0;i<s->h;i++){
-            const uint8_t *tint=s->colored&(1<<(i/4))?s->tint[i/4]:NULL;
+            const uint8_t *tint=uv_at(s,i);
+            if(tint&&smooth)tint=filtered[i/4];
             video_row(buf+i*s->w,p,s->gray+i*p->source,tint);
         }
         submit(s->y,s->h,elapsed);

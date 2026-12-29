@@ -3,6 +3,44 @@
 #include <stdint.h>
 #include <string.h>
 
+// The LCD uses 40 color samples for every four rows. Filter the color
+// lattice without moving the luma samples that carry the OSD strokes.
+// Separate the nibbles into byte lanes. The [1 2 1] x [1 2 1] kernel sums
+// to 16, so even the largest component (15 * 16 + 8) fits in one lane.
+static inline unsigned tint_lanes(unsigned pair)
+{
+    return ((pair<<4)|pair)&0x0f0fu;
+}
+
+static inline unsigned tint_column(const uint8_t *above,const uint8_t *row,
+                                    const uint8_t *below,unsigned x)
+{
+    return tint_lanes(above[x])+2*tint_lanes(row[x])+tint_lanes(below[x]);
+}
+
+static inline uint8_t tint_pack(unsigned sum)
+{
+    // Round to the closest code. At a tie favor neutral (8) in each lane.
+    sum+=0x0808u-((sum>>7)&0x0101u);
+    return ((sum>>4)&15u)|((sum>>8)&240u);
+}
+
+static inline void smooth_tint(uint8_t *dst,unsigned width,const uint8_t *above,
+                               const uint8_t *row,const uint8_t *below)
+{
+    if(!width)return;
+    if(!above)above=row;
+    if(!below)below=row;
+    unsigned mid=tint_column(above,row,below,0),left=mid;
+    for(unsigned x=0;x+1<width;x++){
+        unsigned right=tint_column(above,row,below,x+1);
+        dst[x]=tint_pack(left+2*mid+right);
+        left=mid;
+        mid=right;
+    }
+    dst[width-1]=tint_pack(left+3*mid);
+}
+
 // The anchors must belong to this field. Compute a weight once per row,
 // so the inner loop does not divide on a noisy reception.
 static inline void mix_rows(uint8_t *dst,unsigned width,const uint8_t *a,
