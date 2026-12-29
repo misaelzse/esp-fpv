@@ -39,13 +39,13 @@ class BundleChecks(unittest.TestCase):
 
     def test_source_selection_excludes_signing_material_and_working_files(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(package,'ROOT',Path(folder).resolve()):
-            for name in ('README.md','android/.android-cache/debug.keystore','android/local.properties',
+            for name in ('README.md','LICENSE','NOTICE','android/.android-cache/debug.keystore','android/local.properties',
                          'android/app/build/local.json','radio/c6/private/profile.bin','web/tests/real.stream',
                          'web/user.stream','build/pre-integration/original.tar','radio/esp8266/build/key.h'):
                 p=Path(folder)/name
                 p.parent.mkdir(parents=True,exist_ok=True)
                 p.write_text('test')
-            self.assertEqual(package.sources(),{'README.md':b'test'})
+            self.assertEqual(package.sources(),{name:b'test' for name in ('README.md','LICENSE','NOTICE')})
 
     def test_archive_readback_and_modes(self):
         with tempfile.TemporaryDirectory() as folder:

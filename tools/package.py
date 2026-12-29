@@ -14,6 +14,7 @@ C3 = 'radio/firmware/build/'
 C6 = 'radio/c6/build/'
 TX = 'radio/esp8266/build/esp-fpv-esp8266-tx.bin'
 PORTABLE = ('index.html', 'capturadora.html', 'README.md', 'LICENSE-groundstation.txt', 'NOTICE-model.txt')
+LEGAL = ('LICENSE', 'NOTICE')
 APPS = {
     'esp32c3': (5, 2, 0x10000, 0x100000,
                 (C3+'bootloader.bin', C3+'partition-table.bin', C3+'esp_sdr.bin'),
@@ -89,7 +90,7 @@ def sources():
     # Only build inputs and checked-in examples. Do not traverse arbitrary build,
     # reference, project history, signing, cache or captured-data directories.
     include = [
-        'README.md','.gitignore','docs/*.md','tools/fetch_references.sh','tools/references.txt',
+        *LEGAL,'README.md','.gitignore','docs/*.md','tools/fetch_references.sh','tools/references.txt',
         'tools/package.py','tools/test_package.py','android/.gitignore','android/build.sh',
         'android/gradlew','android/gradlew.bat','android/gradle.properties','android/*.gradle',
         'android/gradle/wrapper/gradle-wrapper.jar','android/gradle/wrapper/gradle-wrapper.properties',
@@ -146,10 +147,13 @@ def main():
     apk = read('build/esp-fpv-debug.apk')
     with ZipFile(BytesIO(apk)) as archive:
         require(archive.testzip() is None and {'classes.dex','AndroidManifest.xml'} <= set(archive.namelist()), 'APK')
+    legal = {name:read(name) for name in LEGAL}
+    portable.update(legal)
     source = sources()
     radio = firmware()
     common = {name:data for name,data in source.items() if name.startswith(('web/','radio/','docs/'))}
     common.update(radio)
+    common.update(legal)
     common['LEEME.md'] = (
         '# esp-fpv · Radio\n\n'
         'Abrí la [guía de instalación y enlace](docs/usb-radio.md) antes de elegir una imagen. '

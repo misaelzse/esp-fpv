@@ -1,0 +1,83 @@
+esp-fpv
+Copyright (C) 2026 misaelzse <https://github.com/misaelzse>
+
+esp-fpv is free software under the GNU General Public License, version 3. LICENSE holds the full text. It comes without
+any warranty, see sections 15 and 16 of the license.
+
+Two folders have their own license files: video/firmware is GPL-3.0-only, radio is GPL-3.0-or-later. The parts below are
+by others and keep their licenses.
+
+
+Parts in this repository
+------------------------
+
+C5VRX by Twotoz and the C5VRX contributors, GPL-3.0-only
+  https://github.com/Twotoz/C5VRX
+  The receiver in video/firmware: c5vrx.patch and image/. The channel table in web/tuner.mjs.
+
+c5vrx-groundstation by Adam Mikulášek, MIT
+  https://github.com/Ad4mk0/c5vrx-groundstation
+  Base of the USB video in video/firmware/src, packet format for brightness, web/sample.stream.
+  Text: web/LICENSE-groundstation.txt
+
+ESP-IDF by Espressif Systems, Apache-2.0
+  https://github.com/espressif/esp-idf
+  In the compiled files of video/firmware/image, with radio libraries that Espressif supplies compiled under Apache-2.0
+  and components under other licenses:
+  https://docs.espressif.com/projects/esp-idf/en/latest/esp32c5/COPYRIGHT.html
+
+ESP-SDR by ESPARGOS, GPL-3.0-or-later
+  https://github.com/ESPARGOS/esp-sdr
+  Radio samples on the ESP32-C3 and ESP32-C6: radio/firmware/esp-sdr.patch, radio/c6/main/c6_capture.h.
+
+ExpressLRS by the ExpressLRS contributors, GPL-3.0
+  https://github.com/ExpressLRS/ExpressLRS
+  Packet layout, hop sequence and checksum of the radio link in radio.
+
+esp32-s3-elrs-receiver by villimikko, GPL-3.0-or-later
+  https://github.com/villimikko/esp32-s3-elrs-receiver
+  Decoder, sampling and chirps in radio/esp8266. Changes: radio/esp8266/NOTICE.receiver, NOTICE.villimikko
+
+ESP-AnalogRadio by kaboom748, GPL-3.0, and ESP8266_2.4GHz_SSB_TRX by SP8ESA, MIT
+  https://github.com/kaboom748/ESP-AnalogRadio
+  https://github.com/SP8ESA/ESP8266_2.4GHz_SSB_TRX
+  Radio registers in radio/esp8266. MIT text: radio/esp8266/NOTICE.receiver
+
+usb-serial-for-android by Google Inc., Mike Wakerly and contributors, MIT
+  https://github.com/mik3y/usb-serial-for-android
+  Register values of the CH340 in android/app/src/main/java/org/espdroid/app/usb/Ch340.java.
+
+Gradle by the Gradle authors, Apache-2.0
+  https://github.com/gradle/gradle
+  android/gradlew, android/gradlew.bat, android/gradle/wrapper/gradle-wrapper.jar.
+
+Chelsea the cat, photo by Stefan van der Walt, CC0 1.0
+  https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.chelsea
+  web/objects.stream.
+
+
+Parts that the build of the viewer downloads and packs into build/
+------------------------------------------------------------------
+
+TensorFlow.js 4.22.0, COCO-SSD 2.2.3 and the SSDLite MobileNet V2 model by Google LLC, Apache-2.0
+  https://github.com/tensorflow/tfjs, https://github.com/tensorflow/tfjs-models
+  Texts, with those of the libraries inside: web/NOTICE-model.txt
+
+
+Files that are not under the GPL
+--------------------------------
+
+web/radio/literadio-3.jpg, android/app/src/main/res/drawable-nodpi/literadio_3.jpg
+  Product photo of the LiteRadio 3, rights of BETAFPV: https://betafpv.com/products/literadio-3-radio-transmitter
+
+radio/firmware/src/lora_playback.h
+  Follows ESP32-DATV, https://github.com/SP8ESA/ESP32-DATV, PolyForm Noncommercial 1.0.0:
+  https://polyformproject.org/licenses/noncommercial/1.0.0
+  Required Notice: Copyright (c) 2026 SP8ESA (https://github.com/SP8ESA)
+
+
+Names
+-----
+
+BETAFPV, LiteRadio, Air65, Betaflight, ExpressLRS, XIAO and Espressif belong to their owners. They name compatible
+products. esp-fpv is not connected with them.
