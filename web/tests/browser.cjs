@@ -233,7 +233,8 @@ async function run(which, url) {
     const [photo] = await Promise.all([page.waitForEvent('download'),click('photo')]);
     const pic = await fs.readFile(await photo.path());
     assert.equal(pic.subarray(1,4).toString(),'PNG');
-    assert.equal(pic.readUInt32BE(16),320);
+    // The PAL fixture arrives at 320 × 288 with non-square pixels. Save it at 4:3.
+    assert.equal(pic.readUInt32BE(16),384);
     assert.equal(pic.readUInt32BE(20),288);
     if (which === 'chromium') {
       await click('record');
@@ -298,11 +299,19 @@ async function run(which, url) {
       const raw = document.querySelector('#picture');
       frame.width=image.naturalWidth;
       frame.height=image.naturalHeight;
-      if (frame.width !== raw.width || frame.height !== raw.height) throw Error('Export changed the dimensions');
+      if (raw.width!==320 || raw.height!==288 || frame.width!==384 || frame.height!==288)
+        throw Error('Expected the full PAL height and square pixels in the export');
       const ctx=frame.getContext('2d');
       ctx.drawImage(image,0,0);
       const data=ctx.getImageData(0,0,frame.width,frame.height).data;
-      const input=raw.getContext('2d').getImageData(0,0,frame.width,frame.height).data;
+      // Compare the decoded PNG with an independently resized copy of the
+      // original canvas, never the enhanced preview or its CSS effects.
+      const reference=document.createElement('canvas');
+      reference.width=384;
+      reference.height=288;
+      const original=reference.getContext('2d',{alpha:false});
+      original.drawImage(raw,0,0,384,288);
+      const input=original.getImageData(0,0,384,288).data;
       return data.reduce((count,v,i)=>count+Number(v!==input[i]),0);
     },'data:image/png;base64,'+saved.toString('base64'));
     assert.equal(different,0,'Displayed effects changed the pixel values in the PNG');
