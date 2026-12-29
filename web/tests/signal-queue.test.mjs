@@ -80,3 +80,14 @@ test('terminal errors drop references, late results and scheduled work',t=>{
     assert.deepEqual(n(),{closed:1,errors:1});
   }
 });
+
+test('new data shortens an idle flush without delaying existing batches',t=>{
+  const {queue:q}=rig(t);
+  q.delay(2000);
+  const idle=q.timer;
+  q.push(packet,performance.now());
+  assert.notEqual(q.timer,idle);
+  const work=q.timer;
+  q.push(packet,performance.now());
+  assert.equal(q.timer,work);
+});

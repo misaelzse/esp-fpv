@@ -40,7 +40,8 @@ function instrument(skipGL) {
             const now=performance.now();
             m.returned.push(now-first);
             m.batch.push(now-sent);
-            paint=first;
+            // Keep the first arrival even if two batches share a paint.
+            paint=paint===null?first:Math.min(paint,first);
           }
           first=null;
         });

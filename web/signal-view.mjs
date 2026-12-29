@@ -1,6 +1,6 @@
 import {Picture} from './stream.mjs';
 
-const CAPACITY=96*1024, MAX_WAIT=80, BATCH=14, SILENCE=24, STALL=2400;
+const CAPACITY=96*1024, MAX_WAIT=80, BATCH=8, SILENCE=24, STALL=2400;
 
 function openWorker() {
   const packed=document.getElementById('packedLines');
@@ -47,9 +47,14 @@ export class LineQueue {
     this.bytes.set(wire,this.used+8);
     this.used+=wire.byteLength+8;
     this.queued++;
-    if (!this.busy && !this.timer) this.delay(BATCH);
+    // A pending quiet-time flush must not hold the first new line.
+    if (!this.busy && this.queued===1 && (!this.timer || this.due>at+BATCH)) {
+      clearTimeout(this.timer);
+      this.delay(BATCH);
+    }
   }
   delay(ms) {
+    this.due=performance.now()+ms;
     this.timer=setTimeout(()=>this.dispatch(!this.used),ms);
   }
   dispatch(flush) {
