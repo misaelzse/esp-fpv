@@ -301,6 +301,7 @@ export function telemetryView(deck,{tr,offline,center}) {
   store.onclick=()=>{if (book?.rows.length && !running && offline()) save(book);};
   return {
     get reviewing(){return review.open;},
+    throttle(now){return running ? book.value('throttle_us',Math.max(0,now-origin)) : null;},
     refresh,
     start(now,board) {
       origin=now;source=board;error=false;running=true;

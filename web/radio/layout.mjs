@@ -175,9 +175,11 @@ export function layout() {
       <div id="benchLinks">
         <button id="benchVideoLink"><span></span><small></small></button>
         <div id="benchPilot"><span></span><small id="benchSource"></small></div>
+        <div id="benchDrone"><span data-alt="Drone">Dron</span><small></small></div>
+        <div id="benchArm">ARM</div>
       </div>
       <div id="benchCapture">
-        <button id="benchTune" hidden><svg aria-hidden="true"><use href="#radio"/></svg><span></span></button>
+        <button id="benchTune" hidden><svg aria-hidden="true"><use href="#radio"/></svg><span></span><small></small></button>
         <button id="benchScan" hidden><svg aria-hidden="true"><use href="#scanIcon"/></svg><span data-alt="Scan">Buscar</span></button>
         <button id="benchSnap" hidden><svg aria-hidden="true"><use href="#camera"/></svg></button>
         <button id="benchRecord" hidden><i></i><span></span></button>
@@ -185,7 +187,7 @@ export function layout() {
         <button id="benchLanguage"></button>
       </div>
       <time id="benchClock">00:00</time>
-      <div id="benchEnd"></div>
+      <time id="benchTime"></time><div id="benchEnd"></div>
     </header>
     <section id="benchVideo">
       <div id="benchBlank">
@@ -204,17 +206,48 @@ export function layout() {
     </section>
     <section id="benchDock">
       <div id="benchSummary">
-        <div id="benchSensors" hidden>
-          <section><h3 data-alt="Power">Batería</h3><b id="benchPower"></b><small id="benchCharge"></small><canvas id="benchVolts" width="156" height="52" aria-hidden="true"></canvas></section>
-          <section><h3 data-alt="Link">Enlace</h3><b id="benchQuality"></b><small id="benchRssi"></small><canvas id="benchLink" width="156" height="52" aria-hidden="true"></canvas></section>
-          <section><h3 data-alt="Mode">Modo</h3><b id="benchMode"></b><small id="benchStatus" role="status"></small></section>
-          <section><h3 data-alt="Attitude">Postura</h3><b id="benchAttitude"></b><small data-alt="Roll · pitch · yaw">Alabeo · cabeceo · giro</small></section>
+        <div id="benchSensors">
+          <section>
+            <h3 data-alt="Link">Enlace</h3>
+            <b id="benchQuality"><span>—</span><em></em></b><small id="benchSnr">—</small>
+            <canvas id="benchLink" width="576" height="52" aria-hidden="true"></canvas>
+          </section>
+          <section>
+            <h3 data-alt="Signal">Señal</h3>
+            <b id="benchRssi"><span>—</span><em></em></b><small id="benchAerial">—</small>
+            <canvas id="benchDbm" width="576" height="52" aria-hidden="true"></canvas>
+          </section>
+          <section>
+            <h3 data-alt="Battery">Batería</h3>
+            <b id="benchVoltage"><span>—</span><em></em></b><small id="benchCharge">—</small>
+            <canvas id="benchVolts" width="576" height="52" aria-hidden="true"></canvas>
+          </section>
+          <section>
+            <h3 data-alt="Mode">Modo</h3>
+            <b id="benchMode"><span>—</span><em></em></b><small id="benchStatus" role="status">—</small>
+            <canvas id="benchStates" width="576" height="52" aria-hidden="true"></canvas>
+          </section>
+          <section id="benchPower">
+            <h3 data-alt="Current">Corriente</h3>
+            <b id="benchAmps"><span>—</span><em></em></b><small id="benchWatts">—</small>
+            <canvas id="benchCurrent" width="576" height="52" aria-hidden="true"></canvas>
+          </section>
+          <section>
+            <h3 data-alt="Throttle">Gas</h3>
+            <b id="benchThrottle"><span>—</span><em></em></b><small id="benchAck">—</small>
+            <canvas id="benchGas" width="576" height="52" aria-hidden="true"></canvas>
+          </section>
         </div>
-        <div id="benchOffline"><span id="benchGuard"></span><span id="benchAux"></span></div>
-        <button id="benchLog" aria-controls="benchHistory" aria-expanded="false">
-          <svg aria-hidden="true"><use href="#pulse"/></svg><span data-alt="Telemetry">Telemetría</span>
-        </button>
+        <div id="benchFooter">
+          <small data-alt="Roll · pitch · yaw">Alabeo · cabeceo · giro</small>
+          <b id="benchAttitude">—</b>
+          <small id="benchWindow">60 s</small>
+          <button id="benchLog" aria-controls="benchHistory" aria-expanded="false">
+            <svg aria-hidden="true"><use href="#pulse"/></svg><span data-alt="Telemetry">Telemetría</span>
+          </button>
+        </div>
       </div>
+      <div id="benchOffline"><span id="benchEvent"></span><span id="benchGuard"></span><span id="benchAux"></span></div>
       <div id="benchReadout"><section id="benchBoard"></section></div>
     </section>`);
   const drive=deck.querySelector('#flightDrive'), center=deck.querySelector('#flightCenter');
@@ -234,12 +267,12 @@ export function layout() {
       axes.append(meter);
     }
     const button=pad.querySelector('button');
-    const ticks=Array.from({length:21},(_,i)=>{
-      const p=12+i*3.8,d=i%5?.9:2;
+    const ticks=Array.from({length:9},(_,i)=>{
+      const p=12+i*9.5,d=i%2?1.25:2.4;
       return 'M'+p+' '+(50-d)+'v'+d*2+'M'+(50-d)+' '+p+'h'+d*2;
     }).join('');
     button.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="38"/><circle cx="50" cy="50" r="19"/>
+      <path d="M12 19V12H19M81 12H88V19M88 81V88H81M19 88H12V81"/>
       <path d="M12 50h76M50 12v76"/><path d="`+ticks+`"/>
     </svg>`);
     pad.append(axes);

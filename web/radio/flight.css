@@ -445,7 +445,7 @@ body:not([data-picture]) #flightDeck {
   padding:0 16px;color:#d6dee9}
 #flightTabs button[aria-pressed=true] {background:#253445;color:var(--control);opacity:1;cursor:default}
 #flightTabs button:enabled:hover {background:#192430}
-#flightDeck:not([data-console]) :is(#benchHeader,#benchBoard,#benchVideo,#benchSummary,#benchHint,.benchAxes,.flightStick svg) {display:none}
+#flightDeck:not([data-console]) :is(#benchHeader,#benchBoard,#benchVideo,#benchSummary,#benchOffline,#benchHint,.benchAxes,.flightStick svg) {display:none}
 @media(max-width:550px) {.identity #flightTabs button {padding:0 10px;font-size:13px}}
 @media(max-width:440px) {
   .identity #flightTabs button {padding:0 9px}

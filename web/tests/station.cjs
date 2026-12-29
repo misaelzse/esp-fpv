@@ -24,11 +24,33 @@ async function run(browser,base) {
         const box=id=>document.getElementById(id).getBoundingClientRect();
         const header=box('benchHeader'),footer=box('benchDock'),picture=box('picture');
         const issues=[];
+        const summary=box('benchSummary'),controls=box('benchReadout'),left=box('flightLeft'),right=box('flightRight');
+        const sidebar=summary.top<footer.top-1;
+        if (sidebar) {
+          if (summary.width<299 || summary.top<header.bottom-.5 || summary.bottom>footer.top+.5 ||
+              picture.width && picture.right>summary.left+.5) issues.push('sidebar bounds');
+          if (summary.height<innerHeight-header.height-footer.height-1) issues.push('sidebar too short');
+        } else if (summary.top<footer.top-.5 || summary.bottom>innerHeight+.5) issues.push('telemetry outside panel');
+        if (innerWidth>=1280 && innerHeight===790 && !document.body.hasAttribute('data-history') && !sidebar)
+          issues.push('no sidebar');
+        if (right.left<=left.right || Math.abs(left.y-right.y)>1 || right.right>controls.right+.5) issues.push('stick positions');
+        const sensors=document.querySelectorAll('#benchSensors section');
+        if (sensors.length!==6) issues.push('missing sensors');
+        for (const element of sensors) {
+          const b=element.getBoundingClientRect(), value=element.querySelector('b').getBoundingClientRect();
+          if (value.bottom>b.bottom+.5 || value.top<b.top-.5 || b.right>innerWidth+.5 ||
+              !value.height || b.bottom>summary.bottom+.5) issues.push(element.querySelector('b').id+' clips');
+          if (sidebar && element.querySelector('canvas').getBoundingClientRect().height<6) issues.push('charts too short');
+        }
         for(const el of document.querySelectorAll('#flightDeck button,#benchDock input,#benchDock [role=status]')) {
           const b=el.getBoundingClientRect();
           if (!b.width || !b.height || el.closest('#benchHistory')) continue;
           if (b.x<-.5 || b.y<-.5 || b.right>innerWidth+.5 || b.bottom>innerHeight+.5 ||
-              (el.closest('#benchDock') && b.y<footer.y-.5)) issues.push(el.id+' bounds');
+              (el.closest('#benchDock') && b.y<(el.closest('#benchSummary')?summary:footer).y-.5)) issues.push(el.id+' bounds');
+          if(el.closest('#flightCenter')) {
+            const c=box('flightCenter');
+            if(b.bottom>c.bottom+.5 || b.right>c.right+.5) issues.push((el.id||el.textContent)+' clipped');
+          }
           if(el.matches('button,input') && !el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))
             issues.push((el.id||el.textContent)+' covered');
         }
@@ -49,6 +71,7 @@ async function run(browser,base) {
     await page.goto(base+'?mode=controls&lang=es');
     await page.locator('#benchConnect').waitFor();
     await check('idle');
+    assert.deepEqual(await page.locator('#benchSensors b').allTextContents(),Array(6).fill('—'));
     await page.setViewportSize({width:1440,height:790});
     await click('benchConnect');
     await page.waitForFunction(()=>document.body.hasAttribute('data-picture'));
@@ -67,7 +90,12 @@ async function run(browser,base) {
     await page.waitForFunction(()=>document.getElementById('armNote').textContent.includes('Listo'));
     await click('armLever');
     await page.waitForFunction(()=>document.getElementById('armSlot').dataset.arm==='armed');
+    await page.waitForFunction(()=>document.getElementById('benchArm').dataset.state==='armed');
     await check('switch');
+    assert.equal(await page.locator('#benchMode').textContent(),'ANGL');
+    assert.equal(await page.locator('#benchVoltage').textContent(),'3,81 V');
+    assert.equal(await page.locator('#benchAmps').textContent(),'2,40 A');
+    assert.equal(await page.locator('#benchThrottle').textContent(),'1000 µs');
     await click('armLever');
     await page.waitForFunction(()=>document.getElementById('armSlot').dataset.arm==='disarmed');
     await page.setViewportSize({width:1440,height:790});
@@ -77,6 +105,8 @@ async function run(browser,base) {
     await page.keyboard.press('Escape');
     await page.locator('#flightConnect').waitFor();
     assert.equal(await page.evaluate(()=>testPort.closed),0);
+    await page.waitForFunction(()=>document.getElementById('benchArm').dataset.state==='idle');
+    assert.deepEqual(await page.locator('#benchSensors b').allTextContents(),Array(6).fill('—'));
     await click('benchVideoLink');
     await page.waitForFunction(()=>testPort.closed===1);
     assert.deepEqual(errors,[]);

@@ -168,7 +168,9 @@ async function exercise(engine,base) {
     await ui('Connect').waitFor();
     assert.equal(await ui('State').textContent(),'USB disconnected');
     assert.equal(await $('benchSource').textContent(),'Local simulation');
-    assert.ok(await $('benchSensors').isHidden());
+    assert.ok(await $('benchSensors').isVisible());
+    for (const name of ['Quality','Rssi','Voltage','Mode','Amps','Throttle'])
+      assert.equal(await $('bench'+name).textContent(),'—',name+' after disconnect');
     await set({grants:['c3']});
     await ui('Connect').click();
     await ui('Safe').waitFor();

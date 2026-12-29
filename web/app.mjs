@@ -159,6 +159,8 @@ function render() {
   $('lockTag').hidden = !found;
   set($('tuned'), live ? (tuner?.current?.id || (tuner?.ready ? tr('Más','More') : ''))
     : caption(tuner?.current) || (tuner?.ready ? tr('Canales','Channels') : ''));
+  const mhz=tuner?.current?.mhz?.toString()||'';
+  if($('tuned').dataset.mhz!==mhz) $('tuned').dataset.mhz=mhz;
   const showFresh=live && visible && !!pic?.height;
   const now=performance.now();
   const health=showFresh ? pic.refreshState(now) : '';

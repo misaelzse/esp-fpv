@@ -3,7 +3,7 @@ import {Monitor} from './link.mjs';
 import {accept, freshState, live} from './protocol.mjs';
 import {Transmitter, transmitters} from './transmitter.mjs';
 import {layout, receiverView} from './layout.mjs';
-import {neutral,flightStatus} from './bench.mjs';
+import {neutral} from './bench.mjs';
 import {telemetryView} from './telemetry-view.mjs';
 import {bindInputs} from './sticks.mjs';
 import {driveSession} from './drive.mjs';
@@ -309,27 +309,14 @@ export function setupFlight() {
   }
   $('flightTab').onclick=enterConsole;
   $('flightVideo').onclick=leaveConsole;
-  function paintSensors(v) {
-    const n=(x,unit,decimals=0) => x==null ? '—' : x.toFixed(decimals).replace('.',tr(',','.'))+unit;
-    const group=(...parts)=>parts.filter(x=>x!=='—').join(' · ') || '—';
-    put($('benchPower'),group(n(v.volts,' V',2),n(v.amps,' A',2),n(v.watts,' W',2)));
-    put($('benchCharge'),group(n(v.mah,' mAh'),n(v.percent,' %'),v.cells ? n(v.cells,'S') : '—'));
-    put($('benchQuality'),group(n(v.quality,' % LQ'),n(v.snr,' dB SNR')));
-    const signals=[v.rssi1,v.rssi2].map((x,i)=> x==null ? '—' : 'RSSI '+(i+1)+'  '+n(x,' dBm'));
-    put($('benchRssi'),group(...signals));
-    put($('benchMode'),v.mode || '—');
-    put($('benchStatus'),flightStatus(v,tr));
-    put($('benchAttitude'),v.attitude?.map(x=>n(x,'°')).join(' · ') || '—');
-  }
   function paintConsole(v) {
     const local=simulate();
     $('benchGuard').hidden=isRx();
     put($('benchGuard'),phase==='search' && v ?
       tr('Conectá la batería · ','Connect battery · ')+v.searchSeconds+' s' :
       armGuard(v,lang));
-    $('benchSensors').hidden=!tx.active || !v;
-    if (!$('benchSensors').hidden) paintSensors(v);
-    desk.paint({rx:isRx(),live:phase==='live',now:painted,started:tx.bench?.began,local,v});
+    const bench=tx.active ? tx.bench : null;
+    desk.paint({rx:isRx(),now:painted,bench,local,v:bench?v:null,throttle:historyView.throttle(painted)});
     if (isRx()) return;
     if (canArm()) paintArm(v,tx.session?.older,lang);
     put($('flightNeutral').firstElementChild,armTexts[lang].rest[v?.arm==='armed' ? 'armed' : 'key']);
