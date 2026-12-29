@@ -24,13 +24,17 @@ The projects that esp-fpv builds on, the parts it uses from each one, and relate
 | [ChiplessLRS](https://github.com/HoarderSam/ChiplessLRS) by HoarderSam | First port to the ESP32-C3 and the way to send LoRa | `radio/firmware/src/lora_send.h` | GPL-3.0 |
 | [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx) by whstudio123 | Frequency register of the tone generator | `radio/firmware/src/lora_send.h` | GPL-3.0-or-later |
 | [Gradle](https://github.com/gradle/gradle) | Build of the Android app | `android` | Apache-2.0 |
+| [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android) | Register values of the CH340 | `android` | MIT |
+| [Betaflight](https://github.com/betaflight/betaflight) | Arm switch, flight modes and status messages | `radio` | GPL-3.0 |
+| [esp-dsp](https://github.com/espressif/esp-dsp) | Added to the ESP32-C3 and ESP32-C6 images by the build | `radio` | Apache-2.0 |
+| [Arduino core](https://github.com/esp8266/Arduino) | Added to the ESP8266 image by the build | `radio/esp8266` | LGPL-2.1-or-later |
 
 ### License texts
 
 | Part | License | Notices |
 | --- | --- | --- |
 | `video/firmware` | [GPL-3.0-only](../video/firmware/LICENSE) | [NOTICE](../video/firmware/NOTICE) |
-| `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Radio](../radio/NOTICE), [receiver](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
+| `radio` | [GPL-3.0](../radio/LICENSE), some files or later | [Radio](../radio/NOTICE), [receiver](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
 | Third-party parts of `web` | [MIT, c5vrx-groundstation](../web/LICENSE-groundstation.txt) | [Apache-2.0, model and photo](../web/NOTICE-model.txt) |
 
 ### Related projects
@@ -82,13 +86,17 @@ Los proyectos en los que se basa esp-fpv, las partes que usa de cada uno y proye
 | [ChiplessLRS](https://github.com/HoarderSam/ChiplessLRS), de HoarderSam | Primera versión para la ESP32-C3 y forma de transmitir LoRa | `radio/firmware/src/lora_send.h` | GPL-3.0 |
 | [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx), de whstudio123 | Registro de frecuencia del generador de tono | `radio/firmware/src/lora_send.h` | GPL-3.0-or-later |
 | [Gradle](https://github.com/gradle/gradle) | Compilación de la app de Android | `android` | Apache-2.0 |
+| [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android) | Valores de registro del CH340 | `android` | MIT |
+| [Betaflight](https://github.com/betaflight/betaflight) | Llave de armado, modos de vuelo y mensajes de estado | `radio` | GPL-3.0 |
+| [esp-dsp](https://github.com/espressif/esp-dsp) | La compilación la agrega a las imágenes de la ESP32-C3 y la ESP32-C6 | `radio` | Apache-2.0 |
+| [Arduino core](https://github.com/esp8266/Arduino) | La compilación lo agrega a la imagen de la ESP8266 | `radio/esp8266` | LGPL-2.1-or-later |
 
 ### Textos de las licencias
 
 | Parte | Licencia | Avisos |
 | --- | --- | --- |
 | `video/firmware` | [GPL-3.0-only](../video/firmware/LICENSE) | [NOTICE](../video/firmware/NOTICE) |
-| `radio` | [GPL-3.0-or-later](../radio/LICENSE) | [Radio](../radio/NOTICE), [receptor](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
+| `radio` | [GPL-3.0](../radio/LICENSE), algunos archivos o posterior | [Radio](../radio/NOTICE), [receptor](../radio/esp8266/NOTICE.receiver), [villimikko](../radio/esp8266/NOTICE.villimikko) |
 | Partes de terceros en `web` | [MIT, c5vrx-groundstation](../web/LICENSE-groundstation.txt) | [Apache-2.0, modelo y foto](../web/NOTICE-model.txt) |
 
 ### Proyectos relacionados

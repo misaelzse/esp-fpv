@@ -8,8 +8,7 @@ if [[ -z "${JAVA_HOME:-}" && -x /usr/libexec/java_home ]]; then
 fi
 ANDROID_HOME=${ANDROID_HOME:-"$HOME/Library/Android/sdk"}
 if [[ ! -d "$ANDROID_HOME" && -d "$HOME/Android/Sdk" ]]; then ANDROID_HOME="$HOME/Android/Sdk"; fi
-# Reuse the original local Android build home for in-place debug updates.
-# This directory stays on the build machine and outside distribution files.
+# The debug key stays in this folder, so a new build installs over the last one.
 export ANDROID_HOME ANDROID_USER_HOME="${ESP_FPV_ANDROID_USER_HOME:-$PWD/.android-cache}"
 mkdir -p ../build
 if [[ -n "${ESP_FPV_ANDROID_USER_HOME:-}" ]]; then

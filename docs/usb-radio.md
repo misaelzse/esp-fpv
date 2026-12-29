@@ -16,7 +16,7 @@ ExpressLRS 3.x at 2.4 GHz with the built-in radio of an ESP32-C6, ESP32-C3 or ES
 | Board | Function | Arming |
 | --- | --- | --- |
 | [ESP32-C6](../radio/c6/README.md), native USB, 4 MiB | Monitor. Shows the sticks and switches of a remote control and the telemetry of the drone. Receives only | Never |
-| ESP32-C3, native USB, 2 MiB layout | Bench control in place of the remote control | Off in the browser. On Android, [2 seconds per press](control.md). The firmware also has a [session with an arm switch](control.md#the-arm-switch-of-drive65) |
+| ESP32-C3, native USB, 2 MiB layout | Bench control in place of the remote control | In the browser, an [arm switch](control.md#the-arm-switch-of-drive65) without a time limit, with throttle up to 20 %. On Android, [2 seconds per press](control.md) |
 | [ESP8266EX](../radio/esp8266/README.md), 160 MHz, 4 MiB, CH340 | Second bench control | Blocked in the firmware |
 
 ```text
@@ -108,7 +108,7 @@ The apps keep an existing profile and do not store the phrase. The board stores 
 1. Remove the propellers, secure the drone and turn its own remote control off. Set up the failsafe of the drone and follow the [Betaflight safety guide](https://betaflight.com/docs/wiki/guides/current/Safety).
 2. Select one transmitter and confirm the bench conditions.
 3. Press **Start disarmed** in the browser or **Look for the drone** on Android. Nothing is transmitted before.
-4. The sticks unlock when the drone replies. On release they return to the center and the throttle drops.
+4. The sticks unlock when the drone replies. On release they return to the center and the throttle drops. **While the drone is armed in `DRIVE65`, the throttle stays where you leave it.** Space lowers it, and **Stop** ends the session.
 5. Press **Stop**. Closing the panel, hiding the tab or opening another window also ends the session.
 
 ### Limits
@@ -118,7 +118,7 @@ The apps keep an existing profile and do not store the phrase. The board stores 
 | Radio link | ExpressLRS 3.x, LoRa, 250 Hz, 2.4 GHz |
 | Profiles | One per board |
 | Listening session | 10 minutes |
-| Control session in the browser or with the ESP8266 | 10 minutes |
+| `BENCH65` session in the browser, and every session with the ESP8266 | 10 minutes |
 | `DRIVE65` session of the ESP32-C3 | No time limit in the firmware. It ends after 0.28 seconds without a command |
 | Boards on Android | One of each type |
 | Sticks, throttle and arming | [Bench control](control.md#safety-limits) |
@@ -174,7 +174,7 @@ License: [GPL](../radio/LICENSE).
 | Placa | Función | Armado |
 | --- | --- | --- |
 | [ESP32-C6](../radio/c6/README.md#español), USB nativo, 4 MiB | Monitor. Muestra los sticks y las llaves de un control remoto y la telemetría del dron. Solo recibe | Nunca |
-| ESP32-C3, USB nativo, mapa de 2 MiB | Mando de banco en lugar del control remoto | Apagado en el navegador. En Android, [2 segundos por pulsación](control.md#español). El firmware también tiene una [sesión con llave de armado](control.md#la-llave-de-armado-de-drive65) |
+| ESP32-C3, USB nativo, mapa de 2 MiB | Mando de banco en lugar del control remoto | En el navegador, una [llave de armado](control.md#la-llave-de-armado-de-drive65) sin límite de tiempo, con gas hasta 20 %. En Android, [2 segundos por pulsación](control.md#español) |
 | [ESP8266EX](../radio/esp8266/README.md#español), 160 MHz, 4 MiB, CH340 | Segundo mando de banco | Bloqueado en el firmware |
 
 ```text
@@ -266,7 +266,7 @@ Las apps conservan un perfil existente y no guardan la frase. La placa guarda cu
 1. Sacá las hélices, sujetá el dron y apagá su propio control remoto. Configurá el failsafe del dron y seguí la [guía de seguridad de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
 2. Elegí un solo transmisor y confirmá las condiciones del banco.
 3. Tocá **Iniciar desarmado** en el navegador o **Buscar el dron** en Android. Antes no se transmite nada.
-4. Los sticks se habilitan cuando el dron responde. Al soltarlos vuelven al centro y el gas baja.
+4. Los sticks se habilitan cuando el dron responde. Al soltarlos vuelven al centro y el gas baja. **Con el dron armado en `DRIVE65`, el gas queda donde lo dejás.** La barra espaciadora lo baja y **Detener** termina la sesión.
 5. Tocá **Detener** en el navegador o **Parar** en Android. Cerrar el panel, ocultar la pestaña o abrir otra ventana también termina la sesión.
 
 ### Límites
@@ -276,7 +276,7 @@ Las apps conservan un perfil existente y no guardan la frase. La placa guarda cu
 | Enlace de radio | ExpressLRS 3.x, LoRa, 250 Hz, 2,4 GHz |
 | Perfiles | Uno por placa |
 | Sesión de escucha | 10 minutos |
-| Sesión de mando en el navegador o con la ESP8266 | 10 minutos |
+| Sesión `BENCH65` en el navegador, y toda sesión con la ESP8266 | 10 minutos |
 | Sesión `DRIVE65` de la ESP32-C3 | Sin límite de tiempo en el firmware. Termina tras 0,28 segundos sin comandos |
 | Placas en Android | Una de cada tipo |
 | Sticks, gas y armado | [Mando de banco](control.md#límites-de-seguridad) |

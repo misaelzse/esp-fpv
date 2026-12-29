@@ -18,7 +18,7 @@
 
 static constexpr unsigned SAMPLE_COUNT = 4096;
 static constexpr unsigned SLOT_CYCLES = 640000;
-static constexpr uint8_t PROFILE_TAG = 0xe3; // Compatible with the earlier ELRS 3.x listening test.
+static constexpr uint8_t PROFILE_TAG = 0xe3; // Marks a stored link profile of ExpressLRS 3.x.
 static uint8_t model[4];
 static bool paired, session, running;
 static uint32_t launch, epoch;

@@ -104,7 +104,7 @@ def sources():
         'web/objects.stream','web/sample.stream','web/radio/*.mjs','web/radio/*.css',
         'web/tests/*.mjs','web/tests/*.cjs','web/tests/*.py',
         'radio/LICENSE','radio/NOTICE','radio/test.sh','radio/tests/*.c','radio/tests/*.mjs',
-        'radio/tests/firmware/*.c','radio/tests/firmware/*.h','radio/tests/firmware/esp_idf/*.h',
+        'radio/tests/firmware/*.c','radio/tests/firmware/*.h','radio/tests/firmware/esp_idf/**/*.h',
         'radio/firmware/src/*.h','radio/firmware/src/*.c',
         'radio/firmware/upstream-commit.txt','radio/firmware/build.sh','radio/firmware/esp-sdr.patch',
         'radio/c6/.gitignore','radio/c6/build.sh','radio/c6/CMakeLists.txt','radio/c6/README*.md',
@@ -113,6 +113,12 @@ def sources():
         'radio/esp8266/build.sh','radio/esp8266/README.md','radio/esp8266/NOTICE.*',
         'radio/esp8266/esp_fpv_tx/*.ino','radio/esp8266/esp_fpv_tx/*.c','radio/esp8266/esp_fpv_tx/*.h',
         'radio/esp8266/tests/*.c','radio/esp8266/tests/*.cpp','radio/esp8266/tests/board/*.h',
+        'android/LICENSE-usb-serial.txt','docs/media/*','tools/draw-mark.mjs',
+        'video/firmware/*','video/firmware/image/*','video/firmware/src/*','video/firmware/tests/*',
+        *('ios/'+folder+'/**/*'+kind for folder in ('App','Tests','TestSupport','Config','EspFpv.xcodeproj/xcshareddata','Fixtures','ScreenTests')
+          for kind in ('.swift','.strings','.json','.png','.plist','.xcconfig','.xcscheme','.py','.stream')),
+        'ios/.gitignore','ios/*.md','ios/*.swift','ios/*.sh','ios/EspFpv.xcodeproj/project.pbxproj',
+        'tools/share/*','tools/share/*/*',
     ]
     names = {p.relative_to(ROOT).as_posix() for pattern in include for p in ROOT.glob(pattern) if p.is_file()}
     return {name:read(name) for name in names}
@@ -152,7 +158,7 @@ def main():
     portable.update(legal)
     source = sources()
     radio = firmware()
-    common = {name:data for name,data in source.items() if name.startswith(('web/','radio/','docs/'))}
+    common = {name:data for name,data in source.items() if name.startswith(('web/','radio/','docs/','video/')) or name=='README.md'}
     common.update(radio)
     common.update(legal)
     common['LEEME.md'] = (

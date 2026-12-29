@@ -75,7 +75,7 @@ The program follows [Shared pictures](../../docs/shared-pictures.md): the packet
 | `languages/` | Every text that a person reads |
 | `tests/` | `python3 test.py` runs all of them, without a board and on this computer alone. The browser part needs Node and Playwright; `PLAYWRIGHT` names a folder that has it |
 
-The firmware of the board is [C5VRX](https://github.com/Ad4mk0/c5vrx-groundstation) with its own license. No code of it is here.
+The program of the board is in [video/firmware](../../video/firmware/README.md). It is based on [C5VRX](https://github.com/Twotoz/C5VRX).
 
 ## Español
 
@@ -130,7 +130,7 @@ Una computadora sin tiempo libre de procesador pierde imágenes: en una Mac con 
 
 ### Cómo funciona
 
-El programa sigue [Shared pictures](../../docs/shared-pictures.md): los paquetes de la placa van sin cambios a los teléfonos, solo el más nuevo de cada fila, a cuatro teléfonos como máximo.
+El programa sigue [Shared pictures](../../docs/shared-pictures.md#español): los paquetes de la placa van sin cambios a los teléfonos, solo el más nuevo de cada fila, a cuatro teléfonos como máximo.
 
 - **La placa queda como está.** En Mac y Linux el programa no toca las líneas DTR y RTS, en Windows mantiene las dos en bajo. No envía ninguna tecla antes de que la placa muestre que es un receptor de video.
 - **La dirección tiene una clave** nueva en cada inicio. Se muestra solo en la página del código, que le responde únicamente a esta computadora. El video no va cifrado.
@@ -147,4 +147,4 @@ El programa sigue [Shared pictures](../../docs/shared-pictures.md): los paquetes
 | `languages/` | Todos los textos que lee una persona |
 | `tests/` | `python3 test.py` corre todas las pruebas, sin placa y solo en esta computadora. La parte del navegador necesita Node y Playwright; `PLAYWRIGHT` indica una carpeta que lo tenga |
 
-El firmware de la placa es [C5VRX](https://github.com/Ad4mk0/c5vrx-groundstation), con su propia licencia. Acá no hay código suyo.
+El programa de la placa está en [video/firmware](../../video/firmware/README.md#español). Se basa en [C5VRX](https://github.com/Twotoz/C5VRX).

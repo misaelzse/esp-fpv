@@ -1,6 +1,8 @@
 """No USB or built APK needed. Run with python3 -B tools/test_package.py."""
 import hashlib
+import os
 from pathlib import Path
+import re
 import struct
 import tempfile
 import unittest
@@ -46,6 +48,20 @@ class BundleChecks(unittest.TestCase):
                 p.parent.mkdir(parents=True,exist_ok=True)
                 p.write_text('test')
             self.assertEqual(package.sources(),{name:b'test' for name in ('README.md','LICENSE','NOTICE')})
+
+    def test_guides_in_the_package_link_only_to_files_in_the_package(self):
+        names=set(package.sources())
+        missing=set()
+        for name in names:
+            if not name.endswith('.md'):
+                continue
+            for target in re.findall(r'\]\(([^)#\s]+)',package.read(name).decode()):
+                if re.match(r'[a-z]+:',target):
+                    continue
+                path=os.path.normpath(os.path.join(os.path.dirname(name),target))
+                if path not in names and not any(other.startswith(path+'/') for other in names):
+                    missing.add((name,target))
+        self.assertEqual(missing,set())
 
     def test_archive_readback_and_modes(self):
         with tempfile.TemporaryDirectory() as folder:

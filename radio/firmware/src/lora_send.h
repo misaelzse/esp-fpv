@@ -4,7 +4,7 @@
  * changes its frequency, so the core writes a new one twice in a microsecond. The synthesizer stays where reception needs
  * it, 4 MHz below the channel. A weak carrier goes out there, and a weaker mirror image of the packet another 4 MHz below.
  *
- * The method follows lora_tx.h of ChiplessLRS by HoarderSam, and esp32-iq-tx by whstudio123, both GPL-3.0. The functions
+ * The method follows lora_tx.h of ChiplessLRS by HoarderSam, and esp32-iq-tx by whstudio123, GPL-3.0 and GPL-3.0-or-later. The functions
  * declared here are part of the PHY library. */
 #pragma once
 #include "esp_attr.h"

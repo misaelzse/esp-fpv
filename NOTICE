@@ -51,6 +51,7 @@ ESP-AnalogRadio by kaboom748, GPL-3.0, and ESP8266_2.4GHz_SSB_TRX by SP8ESA, MIT
 usb-serial-for-android by Google Inc., Mike Wakerly and contributors, MIT
   https://github.com/mik3y/usb-serial-for-android
   Register values of the CH340 in android/app/src/main/java/org/espdroid/app/usb/Ch340.java.
+  Text: android/LICENSE-usb-serial.txt
 
 Gradle by the Gradle authors, Apache-2.0
   https://github.com/gradle/gradle

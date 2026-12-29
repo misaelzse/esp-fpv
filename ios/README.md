@@ -43,7 +43,7 @@ The screen stays on while there is a picture. The connection closes when the app
 | Value | |
 | --- | --- |
 | System | iOS 16 or later |
-| Picture sizes | 160x120 and 160x144 with color, up to 1024x625 in gray |
+| Picture sizes | Every size of the receiver, with color. Up to 1024x625 |
 | Processor time for one picture | 43 µs to read the rows, 21 µs for the color, 20 µs to hand over a drawing |
 | Processor time with a connection, 34.7 pictures/s | 48 to 63 ms a second |
 | Delay from antenna to screen | Not specified |
@@ -98,7 +98,7 @@ A free Apple account is enough. iOS opens an app signed with one for 7 days; aft
 
 ## Español
 
-Muestra el video de la ESP32-C5 en un iPhone. iOS no les da a las apps acceso a la placa por cable. Por eso una computadora lee la placa y comparte la imagen en la red local con [`tools/share`](../tools/share/README.md), como define [Shared pictures](../docs/shared-pictures.md). La app solo mira: no tiene sticks ni envía órdenes.
+Muestra el video de la ESP32-C5 en un iPhone. iOS no les da a las apps acceso a la placa por cable. Por eso una computadora lee la placa y comparte la imagen en la red local con [`tools/share`](../tools/share/README.md), como define [Shared pictures](../docs/shared-pictures.md#español). La app solo mira: no tiene sticks ni envía órdenes.
 
 ### Uso
 
@@ -134,7 +134,7 @@ La pantalla queda encendida mientras hay imagen. La conexión se cierra cuando l
 | Valor | |
 | --- | --- |
 | Sistema | iOS 16 o posterior |
-| Tamaños de imagen | 160x120 y 160x144 con color, hasta 1024x625 en gris |
+| Tamaños de imagen | Todos los tamaños del receptor, con color. Hasta 1024x625 |
 | Tiempo de procesador por imagen | 43 µs para leer las filas, 21 µs para el color, 20 µs para entregar un dibujo |
 | Tiempo de procesador con una conexión, 34,7 imágenes/s | 48 a 63 ms por segundo |
 | Retardo de la antena a la pantalla | Sin especificar |

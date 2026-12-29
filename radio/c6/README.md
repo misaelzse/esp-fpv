@@ -6,7 +6,7 @@ Shows the ExpressLRS link between a remote control and a drone: sticks, switches
 
 ## English
 
-The ESP32-C6 listens on 2.4 GHz to a radio and the replies of an Air75, and sends the readings over USB. It does not control the drone and has no cable to it.
+The ESP32-C6 listens on 2.4 GHz to a radio and, in preview, to the replies of the drone, and sends the readings over USB. It does not control the drone and has no cable to it.
 
 ### Board
 
@@ -120,7 +120,7 @@ The capture is based on [ESP-SDR](https://github.com/ESPARGOS/esp-sdr/blob/3ab3b
 
 ## Español
 
-La ESP32-C6 escucha en 2,4 GHz a una radio y las respuestas de un Air75, y manda las lecturas por USB. No controla el dron y no se conecta a él por cable.
+La ESP32-C6 escucha en 2,4 GHz a una radio y, en vista previa, las respuestas del dron, y manda las lecturas por USB. No controla el dron y no se conecta a él por cable.
 
 ### Placa
 
