@@ -403,7 +403,7 @@ body[data-console] #flightDeck[data-console] {
   #flightDeck[data-console] :is(#benchSummary,#benchSensors) {gap:2px}
   #flightDeck[data-console] #benchSensors :is(small,b) {font-size:10.5px}
   #flightDeck[data-console] .flightStick .benchAxes>div {display:flex;flex-direction:row;gap:3px}
-  #flightDeck[data-console] .benchAxes>div>:is(span,output) {font-size:10px}
+  #flightDeck[data-console] .flightStick .benchAxes>div>:is(span,output) {display:block;font-size:10px}
   #flightDeck[data-console] .flightStick .benchAxes {gap:6px}
   #flightDeck[data-console] #flightCenter {gap:3px}
   #flightDeck[data-console] #benchBoard #flightPanel {gap:3px}
@@ -456,6 +456,10 @@ body[data-console] #flightDeck[data-console] {
   #flightDeck[data-console] #benchHeader #flightStop {padding:0 5px}
   #flightDeck[data-console] #flightCenter #flightMethods button {padding:0 4px}
   #flightDeck[data-console] #flightButtons {gap:4px}
+  #flightDeck[data-console] #flightButtons #flightHorizon {min-width:76px}
+  #flightDeck[data-console] #flightButtons #flightNeutral {max-width:112px}
+  #flightDeck[data-console][data-phase="live"] #flightConfirm {max-width:78px}
+  #flightDeck[data-console] #benchBoard #flightActions #flightChoose {max-width:45%;white-space:normal}
 }
 @media(max-width:720px) and (max-height:540px) {
   #flightDeck[data-console] #benchHeader #flightTabs button {min-height:44px}

@@ -64,6 +64,13 @@ async function run(browser,base) {
     await page.waitForFunction(()=>document.getElementById('flightDeck').dataset.phase==='live');
     await check('live');
     await page.setViewportSize({width:1440,height:790});
+    await page.waitForFunction(()=>document.getElementById('armNote').textContent.includes('Listo'));
+    await click('armLever');
+    await page.waitForFunction(()=>document.getElementById('armSlot').dataset.arm==='armed');
+    await check('switch');
+    await click('armLever');
+    await page.waitForFunction(()=>document.getElementById('armSlot').dataset.arm==='disarmed');
+    await page.setViewportSize({width:1440,height:790});
     await click('benchLog');
     await check('charts',[[1440,790],[390,844]]);
     await click('benchLog');
