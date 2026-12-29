@@ -83,8 +83,11 @@
     <string name="browse_all">All channels</string>
     <string name="previous_results">Last scan</string>
     <string name="gray">Grayscale</string>
-    <string name="heat">Color</string>
+    <string name="heat">Tint</string>
     <string name="night">Night</string>
+    <string name="true_color">Color from the drone</string>
+    <string name="size_fast">Fast</string>
+    <string name="size_detail">Detail</string>
     <string name="contrast">Auto contrast</string>
     <string name="steady">Noise reduction</string>
     <string name="colors_amber_and_cyan">Amber and cyan</string>
@@ -93,7 +96,7 @@
     <string name="fit_picture">Show the complete frame</string>
     <string name="fill_picture">Fill the screen by cropping the edges</string>
     <string name="full_screen">Fill screen</string>
-    <string name="color_help">False color represents brightness. It cannot measure heat.</string>
+    <string name="color_help">The tint represents brightness. It cannot measure heat.</string>
     <string name="fill_help">Crops the view. Files keep the full frame.</string>
     <string name="simulation_channel">Simulation · %1$s</string>
     <string name="language">en</string>

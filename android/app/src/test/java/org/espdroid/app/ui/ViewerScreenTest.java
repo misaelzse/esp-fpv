@@ -566,6 +566,33 @@ public final class ViewerScreenTest extends ScreenTest {
 
     @Test @Config(qualifiers = "es-w360dp-h640dp-port-xhdpi", shadows = {TestCapture.class, TestTone.class},
             instrumentedPackages = {"org.espdroid.app.capture", "org.espdroid.app.finder"})
+    public void offersSizesOnlyIfTheFirmwareHasThem() throws Exception {
+        try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
+            activity = controller.setup().get();
+            for (String size : new String[] {"", " 160x144/120 4bit mode=fast auto=1 test=0"}) {
+                FakeLink link = new FakeLink("STATUS channel=A3 freq=5825\r\nUSBVIDEO on" + size + "\r\n");
+                link.rows = true;
+                activity.opened(new Boards(link, null));
+                waitFor("video", () -> view(R.id.picture).isShown());
+                view(R.id.image).performClick();
+                assertTrue(((android.widget.Switch) view(R.id.true_color)).isChecked());
+                assertEquals(!size.isEmpty(), view(R.id.size_fast).isShown());
+                if (!size.isEmpty()) {
+                    save("sizes-es");
+                    targets(R.id.size_fast, R.id.size_detail, R.id.true_color);
+                    assertTrue(view(R.id.size_fast).isSelected());
+                    assertFalse(view(R.id.size_detail).isSelected());
+                    view(R.id.size_detail).performClick();
+                    waitFor("key for the next size", () -> link.keys.contains("P"));
+                }
+                view(R.id.close_picker).performClick();
+                view(R.id.disconnect).performClick();
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "es-w360dp-h640dp-port-xhdpi", shadows = {TestCapture.class, TestTone.class},
+            instrumentedPackages = {"org.espdroid.app.capture", "org.espdroid.app.finder"})
     public void finderIsOptInAndSettingsSurviveReconnection() throws Exception {
         try (ActivityController<ViewerActivity> controller = Robolectric.buildActivity(ViewerActivity.class)) {
             activity = controller.setup().get();
@@ -617,6 +644,7 @@ public final class ViewerScreenTest extends ScreenTest {
         volatile boolean rows;
         volatile boolean lost;
         volatile int attempts;
+        volatile String keys = "";
 
         FakeLink(String text) {
             message = text.getBytes(StandardCharsets.US_ASCII);
@@ -639,6 +667,7 @@ public final class ViewerScreenTest extends ScreenTest {
 
         @Override public void write(byte[] data) {
             if (data[0] == 'V') attempts++;
+            keys += (char) data[0];
         }
         @Override public void close() {}
     }

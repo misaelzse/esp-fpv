@@ -36,6 +36,7 @@ public final class Frame {
             colors = new int[width * height];
         }
         toner.paint(snapshot.gray(), snapshot.look(), colors);
+        if (snapshot.tint() != null) snapshot.tint().apply(snapshot.gray(), colors);
         bitmap.setPixels(colors, 0, width, 0, 0, width, height);
         return true;
     }

@@ -4,10 +4,11 @@ import java.util.List;
 
 /**
  * What the screen shows about the receiver. The target is the channel it is going to, or null. The signal goes from 0
- * to 100, or is negative while unknown. The drones are those of the last scan, the strongest first.
+ * to 100, or is negative while unknown. The drones are those of the last scan, the strongest first. The size is fast,
+ * normal or sharp, or an empty text if the firmware offers no choice.
  */
 public record ReceiverState(Phase phase, String channel, int mhz, Channel target, int signal, List<FoundDrone> found,
-        float picturesPerSecond) {
+        float picturesPerSecond, String size) {
     public enum Phase {
         /** Waiting for a line that identifies the firmware. */
         IDENTIFYING,

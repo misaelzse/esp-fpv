@@ -64,4 +64,15 @@ public final class ReceiverTextTest {
         text.scanStarted();
         assertEquals(List.of(), text.found());
     }
+
+    @Test public void readsTheSizeOfThePicture() {
+        text.line("USBVIDEO on 160x144/120 4bit");
+        assertEquals("", text.size());
+        text.line("USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0");
+        assertEquals("fast", text.size());
+        assertEquals("auto", text.sizeStep());
+        text.line("USBVIDEO_RATE mode=normal auto=0 test=0 rows=3000 pictures=16.6");
+        assertEquals("normal", text.size());
+        assertEquals("normal", text.sizeStep());
+    }
 }

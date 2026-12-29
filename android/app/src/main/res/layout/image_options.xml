@@ -1,5 +1,11 @@
 <org.espdroid.app.ui.ImageOptions xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:id="@+id/image_page">
+    <LinearLayout android:id="@+id/sizes" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:orientation="horizontal">
+        <Button android:id="@+id/size_fast" style="@style/PaletteKey" android:text="@string/size_fast" />
+        <Button android:id="@+id/size_detail" style="@style/PaletteKey" android:text="@string/size_detail" />
+    </LinearLayout>
+    <Switch android:id="@+id/true_color" style="@style/Option" android:text="@string/true_color"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="10dp" android:orientation="horizontal">
         <Button android:id="@+id/gray" style="@style/PaletteKey"

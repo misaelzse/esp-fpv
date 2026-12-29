@@ -83,8 +83,11 @@
     <string name="browse_all">Todos los canales</string>
     <string name="previous_results">Última búsqueda</string>
     <string name="gray">Grises</string>
-    <string name="heat">Color</string>
+    <string name="heat">Tinte</string>
     <string name="night">Noche</string>
+    <string name="true_color">Color del dron</string>
+    <string name="size_fast">Rápido</string>
+    <string name="size_detail">Detalle</string>
     <string name="contrast">Contraste automático</string>
     <string name="steady">Reducir ruido</string>
     <string name="colors_amber_and_cyan">Ámbar y cian</string>
@@ -93,7 +96,7 @@
     <string name="fit_picture">Mostrar el cuadro completo</string>
     <string name="fill_picture">Llenar pantalla recortando los bordes</string>
     <string name="full_screen">Llenar pantalla</string>
-    <string name="color_help">El color representa el brillo. No mide temperatura.</string>
+    <string name="color_help">El tinte representa el brillo. No mide temperatura.</string>
     <string name="fill_help">Recorta la vista. Los archivos guardan el cuadro completo.</string>
     <string name="simulation_channel">Simulación · %1$s</string>
     <string name="language">es</string>

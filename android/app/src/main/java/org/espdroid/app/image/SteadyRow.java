@@ -8,6 +8,16 @@ public final class SteadyRow {
     private static final int FRACTION = 4;
     private static final int MOVED = 48 << FRACTION;
     private static final int LEAST_NEW = 77;   /* of 256: the part of the new value in a pixel that did not move */
+    /** What to add to a level, by the change of the pixel plus MOVED. */
+    private static final short[] STEP = new short[2 * MOVED];
+
+    static {
+        for (int change = 1 - MOVED; change < MOVED; change++) {
+            int size = Math.abs(change);
+            int part = LEAST_NEW + (256 - LEAST_NEW) * size / MOVED * size / MOVED;
+            STEP[change + MOVED] = (short) (change * part / 256);
+        }
+    }
 
     private SteadyRow() {}
 
@@ -16,12 +26,9 @@ public final class SteadyRow {
         for (int x = 0; x < gray.length; x++) {
             int now = (gray[x] & 0xff) << FRACTION;
             if (average) {
-                int change = now - levels[at + x];
-                int size = Math.abs(change);
-                if (size < MOVED) {
-                    int part = LEAST_NEW + (256 - LEAST_NEW) * size / MOVED * size / MOVED;
-                    now = levels[at + x] + change * part / 256;
-                }
+                int before = levels[at + x];
+                int change = now - before;
+                if (change > -MOVED && change < MOVED) now = before + STEP[change + MOVED];
             }
             levels[at + x] = (short) now;
         }
