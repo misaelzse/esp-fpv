@@ -231,9 +231,20 @@ $('stopSearch').onclick = () => {
   render();
 };
 
-function draw(s) {
+function schedule(s) {
+  s.paint = requestAnimationFrame(time => draw(s, time));
+}
+
+function draw(s, time) {
   s.paint = 0;
   if (current !== s) return;
+  if (onAndroid && s.rx) {
+    // Carry the fractional remainder. Waiting two ticks every time on a 90 Hz
+    // screen would cap even the fastest receiver at 45 drawings per second.
+    const period = 1000 / (s.pic.width > 160 ? 30 : 60);
+    if (time + 1 < s.nextDraw) return schedule(s);
+    s.nextDraw = (time - s.nextDraw < period ? s.nextDraw : time) + period;
+  }
   if (!s.pic.changed) {
     // A chroma packet may arrive in a later USB transfer than its Y row.
     if (s.pic.chroma) look.draw(s.pic);
@@ -265,6 +276,7 @@ function clearPicture(s) {
   s.paint = 0;
   s.epoch = s.tuner?.epoch || 0;
   s.drawn = false;
+  s.nextDraw = -Infinity;
   s.pic = new Picture();
   s.buffer = s.image = null;
   s.frames = s.usbFrames = 0;
@@ -291,6 +303,7 @@ function begin(kind) {
     if (s.rx && (s.pic.width !== row.width || s.pic.height !== row.height ||
         s.pic.pal !== row.pal || s.pic.four !== row.four)) {
       s.last = s.receivedAt;
+      s.nextDraw = -Infinity;
       s.frames = s.usbFrames = 0;
       s.fps = s.usbFps = null;
     }
@@ -298,7 +311,7 @@ function begin(kind) {
     look.row(s.pic,row.y);
     if (!s.paint) {
       s.firstY = s.lastY = row.y;
-      s.paint = requestAnimationFrame(() => draw(s));
+      schedule(s);
     } else {
       s.firstY = Math.min(s.firstY,row.y);
       s.lastY = Math.max(s.lastY,row.y);
@@ -309,8 +322,7 @@ function begin(kind) {
     if (s.tuner && s.epoch !== s.tuner.epoch) render();
   }, color => {
     if (current !== s || s.tuner?.busy || (s.tuner && s.tuner.epoch !== s.epoch)) return;
-    if (s.pic.putColor(color,s.receivedAt ?? performance.now()) && !s.paint)
-      s.paint = requestAnimationFrame(() => draw(s));
+    if (s.pic.putColor(color,s.receivedAt ?? performance.now()) && !s.paint) schedule(s);
   });
   s.tick = setInterval(() => {
     const now = performance.now();
@@ -336,10 +348,34 @@ function begin(kind) {
   return s;
 }
 
+// The system takes the lock back when the page is hidden and may refuse it at low battery.
+let screenLock = null;
+function keepScreenOn(on) {
+  if (on === !!screenLock || !navigator.wakeLock?.request) return;
+  if (on) {
+    const attempt = navigator.wakeLock.request('screen').catch(() => null);
+    screenLock = attempt;
+    attempt.then(lock => {
+      const forget = () => { if (screenLock === attempt) screenLock = null; };
+      if (!lock || lock.released) forget();
+      else lock.addEventListener?.('release', forget, {once:true});
+    });
+  }
+  else {
+    screenLock.then(lock => lock?.release()).catch(() => {});
+    screenLock = null;
+  }
+}
+
+// Reading goes on while an answer of the board is due, or a hidden page would report it as lost.
+const restful = ({rx, tuner}) => rx.phase === 'video' && !tuner.busy && !tuner.trial && !rx.profiles.pending && !capture.recording;
+
 async function stop(reason = null) {
   const s = current;
   if (!s) return;
   current = null;
+  keepScreenOn(false);
+  s.resume?.();
   clearInterval(s.tick);
   clearTimeout(s.play);
   if (s.paint) cancelAnimationFrame(s.paint);
@@ -374,6 +410,7 @@ async function connect() {
   notice = null;
   render();
   let port;
+  const usbPort = transport.value === 'usb';
   try {
     // Keep the picker in this click, including when switching from the sample.
     port = await open(transport.value);
@@ -393,9 +430,19 @@ async function connect() {
     });
   }, performance.now());
   s.tuner = s.rx.tuner;
+  keepScreenOn(!document.hidden);
   render();
   try {
     while (current === s) {
+      // Wait between transfers. Always finish the previous read and any
+      // commands. Web Serial must keep draining its system buffer.
+      if (document.hidden && usbPort && restful(s)) {
+        await new Promise(resolve => { s.resume = resolve; });
+        s.resume = null;
+        if (current !== s) break;
+        s.decoder.boundary();
+        clearPicture(s);
+      }
       const bytes = await port.read();
       if (current !== s) break;
       if (bytes?.length) {
@@ -478,6 +525,10 @@ $('fullscreen').onclick = async () => {
   } catch { report('fullscreen'); }
 };
 document.addEventListener('fullscreenchange', render);
+document.addEventListener('visibilitychange', () => {
+  keepScreenOn(!!current?.port && !document.hidden);
+  if (!document.hidden) current?.resume?.();
+});
 transport.onchange = render;
 window.addEventListener('pagehide', () => stop());
 render();
