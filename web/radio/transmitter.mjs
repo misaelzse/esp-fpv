@@ -253,7 +253,7 @@ export class Transmitter {
     if (this.session!==s || !this.hasAux || !this.active || s.phase!=='live' ||
         !s.bench?.moving || s.bench.reason) return;
     if (changed) s.auxDue=true;
-    if (s.auxBusy || (!s.auxDue && now-s.auxAt<500)) return;
+    if (s.auxBusy || (!s.auxDue && now<s.auxAt+500)) return;
     // Do not touch the B2 deadline, sequence number, input or ACK tracker.
     // While one write is outstanding keep just the most recent positions.
     s.auxBusy=true;s.auxDue=false;s.auxAt=now;

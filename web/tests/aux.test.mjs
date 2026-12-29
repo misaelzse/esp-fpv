@@ -44,7 +44,9 @@ test('auxiliary traffic cannot confirm the link or change the stick heartbeat',a
   const {tx,s,sent,live}=rig();
   await tx.handle(s,'AUXES 6'); live();
   assert.equal(tx.setAux(1,1),true);await settled();
-  const at=s.auxAt;
+  // Floating-point subtraction at this timestamp makes 500 ms appear
+  // shorter than the requested period. Use the exact scheduled deadline.
+  const at=s.auxAt=30.002;
   tx.refreshAux(s,at+499);
   assert.deepEqual(sent,['BX 0 1 0 0 0 0\n']);
   tx.refreshAux(s,at+500);
