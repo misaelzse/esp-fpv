@@ -15,7 +15,7 @@ done
 "${CC:-cc}" "${common[@]}" tests/usb_compat.c esp8266/esp_fpv_tx/bench8266.c "${src[@]}" -lm -o "$tmp/compat"
 node tests/compat.mjs "$tmp/compat"
 radio=(-Itests/firmware -Itests/firmware/esp_idf "${src[@]}" firmware/src/{lora_track.c,channel_filter.c} -lm)
-for name in lora_send control_command bench_session drive_session; do
+for name in lora_send control_command bench_session drive_session drive_random; do
     "${CC:-cc}" "${common[@]}" "tests/firmware/$name.c" "${radio[@]}" -o "$tmp/$name"
     "$tmp/$name"
 done
