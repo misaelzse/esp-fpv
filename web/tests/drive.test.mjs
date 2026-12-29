@@ -203,7 +203,7 @@ test('the page calls the drone armed or disarmed only while a report of the dron
 test('without a session the page does not call the drone disarmed', () => {
   assert.equal(armGuard(undefined, 'en'), 'No session · Bench only');
   assert.match(armLook(undefined, false, 'en').note, /Connect the board/);
-  assert.match(armLook(undefined, false, 'en', true).note, /Hold it until the motors stop/);
+  assert.match(armLook(undefined, false, 'en', true).note, /Wait until the motors stop/);
 });
 test('the last command and STOP are written before the page is painted, also when that fails', async () => {
   const desk = new Desk().armed(), order = [];

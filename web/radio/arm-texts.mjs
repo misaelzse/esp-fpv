@@ -8,7 +8,7 @@ export const armTexts = {
     notes: {
       closed: 'Conectá la placa e iniciá la sesión.',
       older: 'La placa necesita el programa nuevo para armar. Podés usar la sesión desarmada.',
-      ended: 'La sesión terminó sin que el dron confirme que se desarmó. Sostenelo hasta que paren los motores.',
+      ended: 'Desarmado sin confirmar. Esperá a que paren los motores.',
       search: 'Ahora conectá la batería del dron.',
       ready: 'Listo para armar.',
       asking: 'Dejá los sticks en reposo.',
@@ -53,7 +53,7 @@ export const armTexts = {
     notes: {
       closed: 'Connect the board and start the session.',
       older: 'The board needs the new program to arm. You can use the disarmed session.',
-      ended: 'The session ended before the drone confirmed that it disarmed. Hold it until the motors stop.',
+      ended: 'Disarm not confirmed. Wait until the motors stop.',
       search: 'Now connect the drone’s battery.',
       ready: 'Ready to arm.',
       asking: 'Leave the sticks at rest.',

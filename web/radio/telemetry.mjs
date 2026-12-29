@@ -164,3 +164,41 @@ export function parseTelemetry(text) {
   }
   return series;
 }
+
+// Last five control session ends. Rebuild the schema on both read and write.
+// No USB handle, hardware identifier, text from the serial port or input values.
+const stopKey='esp-fpv.ends.v1';
+const causes=new Set(['paused','blur','hidden','video','removed','lost','timeout','notFound',
+  'padLost','mismatch','invalid','refused','unsafe','wrong','stopped','ended','idle','other']);
+const sources=new Set(['picture','connected','camera','idle','lost']);
+const bounded=value=>Number.isFinite(value) && value>=0 ? Math.round(Math.min(value,86400000)) : null;
+export function stopRecord(row) {
+  return {
+    at:Number.isSafeInteger(row.at) && row.at>0 && row.at<8640000000000000?row.at:0,
+    reason:causes.has(row.reason)?row.reason:'other',
+    durationMs:bounded(row.durationMs),
+    maxGapMs:bounded(row.maxGapMs),
+    lastAck:Number.isInteger(row.lastAck) && row.lastAck>0 && row.lastAck<=99999?row.lastAck:null,
+    ackAgeMs:bounded(row.ackAgeMs),
+    mode:typeof row.mode==='string' && types.mode.test(row.mode)?row.mode:null,
+    telemetryAgeMs:bounded(row.telemetryAgeMs),
+    video:sources.has(row.video)?row.video:'idle'
+  };
+}
+export function lastStops(getStore=()=>localStorage) {
+  let rows=[];
+  try {
+    const old=JSON.parse(getStore().getItem(stopKey)||'[]');
+    if(Array.isArray(old)) rows=old.slice(0,5).filter(x=>x?.at).map(stopRecord).filter(x=>x.at);
+  } catch {}
+  return {
+    record(data) {
+      const row=stopRecord(data);
+      rows=[row,...rows.slice(0,4)];
+      try { getStore().setItem(stopKey,JSON.stringify(rows)); } catch {}
+      return row;
+    },
+    text:()=>JSON.stringify(rows,null,2),
+    get latest(){return rows[0];}
+  };
+}

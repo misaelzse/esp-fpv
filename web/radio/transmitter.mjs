@@ -25,10 +25,18 @@ export class Transmitter {
   }
   get bench() { return this.session?.bench; }
   get active() { return Boolean(this.session?.asked && !this.session?.closing); }
-  async open(serial, kind, {manual=false}={}) {
+  async open(serial, kind, {manual=false,previous=null}={}) {
     const board = transmitters[kind];
     if (this.session || !board) return;
     const transport = serial.requestPort ? serialTransport(serial,kind) : serial;
+    if (previous) {
+      // An interrupted session may prepare the very same granted C3. No
+      // scanning other handles, picker, fallback, or command to start it.
+      if (kind!=='c3' || !serial.getPorts) return;
+      const list=transport.list;
+      transport.list=async()=> (await list()).filter(candidate=>candidate===previous);
+      transport.choose=()=>{throw new DOMException('Not available','NotFoundError');};
+    }
     const s = this.session = {kind, board, phase:'select', cancel:new AbortController()};
     this.notify('select');
     try {
@@ -107,7 +115,11 @@ export class Transmitter {
       case 'live':
         s.bench.line(line,performance.now());
         if (s.bench.reason) return this.close(s.bench.reason);
-        if (line.startsWith('BA2 ') && s.axes) this.observe('channels',performance.now(),s.axes);
+        if (line.startsWith('BA2 ') && s.axes) {
+          s.lastAck=s.bench.sequence;
+          s.ackAt=performance.now();
+          this.observe('channels',s.ackAt,s.axes);
+        }
         else if (!line.startsWith('BA2 ')) this.observe('record',performance.now(),line);
         if (s.bench.moving && s.phase === 'search') {
           s.phase='live';
@@ -141,6 +153,7 @@ export class Transmitter {
       if (this.session !== s || s.closing) return;
       if (!lock) return this.close('busy');
       s.asked=true;
+      s.started=performance.now();s.maxGap=0;s.ackAt=s.lastAck=undefined;
       s.phase='start';
       this.notify('start');
       this.timeout(s,'timeout');
@@ -154,7 +167,9 @@ export class Transmitter {
   tick(s) {
     if (this.session !== s || s.closing) return;
     try {
-      const line=s.bench.step(performance.now());
+      const now=performance.now();
+      s.maxGap=Math.max(s.maxGap,now-s.bench.lastStep);
+      const line=s.bench.step(now);
       if (s.bench.reason) this.close(s.bench.reason);
       else if (line) {
         // Store only acknowledged channel requests, never a command or binding data.
@@ -164,7 +179,7 @@ export class Transmitter {
       }
     } catch { this.close('invalid'); }
   }
-  async close(reason='idle') {
+  async close(reason='idle',cause=reason) {
     const s=this.session;
     if (!s || s.closing) return;
     s.closing=true;
@@ -175,6 +190,14 @@ export class Transmitter {
     s.bench?.stop(reason);
     // Written before the page is painted, which takes time and can fail.
     const farewell=s.asked && s.send((s.bench?.lastLine?.() ?? '')+'STOP\n').catch(() => {});
+    if (s.asked && this.onEnd) {
+      const now=performance.now(),b=s.bench;
+      try {
+        this.onEnd({at:Date.now(),reason:cause,durationMs:now-s.started,
+          maxGapMs:Math.max(s.maxGap,b?now-b.lastStep:0),lastAck:s.lastAck,ackAgeMs:now-s.ackAt,
+          mode:b?.mode,telemetryAgeMs:now-b?.replyAt},s);
+      } catch {} // Closing the device must not depend on storage or rendering.
+    }
     if (s.bench) this.observe('stop');
     this.notify('closing');
     await farewell;

@@ -219,7 +219,7 @@ async function endsTakeArmBack(browser,base) {
     await page.waitForFunction(()=>fixture.writes.at(-1).endsWith('STOP\n'));
     if (name!=='tab') {
       await page.waitForFunction(()=>document.querySelector('#armState').textContent==='No session');
-      assert.match(await text(page,'armNote'),/Hold it until the motors stop/,name);
+      assert.match(await text(page,'armNote'),/Wait until the motors stop/,name);
     }
     const farewell=await page.evaluate(()=>fixture.writes.at(-1));
     assert.match(farewell,/^B2 \d{5} 1500 1500 1500 1000 0 0\nSTOP\n$/,name);

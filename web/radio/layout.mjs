@@ -255,7 +255,14 @@ export function layout() {
         </div>
       </div>
       <div id="benchOffline"><span id="benchEvent"></span><span id="benchGuard"></span><span id="benchInstructions"><strong></strong><span></span><span></span></span><span id="benchAux"></span></div>
-      <div id="benchReadout"><section id="benchBoard"></section></div>
+      <div id="benchReadout"><section id="benchBoard">
+        <section id="benchRecovery" hidden>
+          <strong id="benchWhy" role="status"></strong>
+          <div id="benchRetry"></div>
+          <button id="benchCopy"></button>
+          <p id="benchNext"></p>
+        </section>
+      </section></div>
     </section>`);
   const drive=deck.querySelector('#flightDrive'), center=deck.querySelector('#flightCenter');
   deck.querySelector('#benchReadout').prepend(drive);

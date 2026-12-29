@@ -806,3 +806,47 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
   #benchBlank {--choice-height:39px}
   #benchBlank #benchAdvice {display:none}
 }
+
+/* A closed control session keeps the live image clear for diagnosis. */
+#benchRecovery {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+  gap:4px 6px;margin-bottom:5px;text-align:left
+}
+#benchWhy {font:580 12px/1.32 system-ui,sans-serif;color:var(--hot)}
+#benchNext {grid-column:1/-1;font-size:12px;color:var(--dim);line-height:1.3;margin:0}
+#flightDeck[data-console] #benchRecovery button {font-size:11px;min-height:28px;padding:0 7px}
+#benchRetry {display:flex;gap:3px}
+#benchRetry :is(strong,small) {display:none}
+#flightDeck[data-console][data-recovery]:not([data-session]) :is(#flightFeedback,#flightMethods,#flightButtons),
+#flightDeck[data-console][data-recovery] #benchAux,
+#flightDeck[data-console][data-recovery][data-phase=ready] #benchBoard #flightState,
+#flightDeck[data-console][data-recovery][data-phase=ready]:not([data-older]) #benchBoard #flightFeedback,
+#flightDeck[data-console][data-recovery]:not([data-session]) #benchBoard #flightFeedback,
+#flightDeck[data-console]:not([data-recovery]) #benchWhy {display:none}
+#flightDeck[data-console]:not([data-recovery]):not([data-monitor]) #benchBoard:has(#benchRecovery:not([hidden])) {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center
+}
+#flightDeck[data-console]:not([data-recovery]) #benchRecovery {order:1;display:flex;gap:0;margin:0}
+#flightDeck[data-console]:not([data-recovery]) #benchRecovery button {min-height:var(--button-h)}
+#flightDeck[data-console] #benchBoard #benchRecovery[hidden] {display:none}
+#flightDeck[data-console][data-recovery] #benchBoard #benchNext {font-size:11px;line-height:1.22}
+#flightDeck[data-console][data-recovery] #benchRecovery[data-warning] #benchNext {color:#ffd6ad}
+#flightDeck[data-console][data-recovery]:has(#benchRecovery[data-warning]:not([hidden]) #benchNext:not([hidden])) #armSlot[data-unconfirmed] {display:none}
+#flightDeck[data-console][data-recovery] #benchGuard {white-space:normal;margin-left:0}
+#flightDeck[data-console][data-recovery] #benchEvent {flex:0 0 205px;min-width:0;white-space:normal}
+#flightDeck[data-console][data-recovery] #benchOffline {justify-content:flex-start}
+#flightDeck[data-console] #benchText {
+  pointer-events:auto;position:fixed;inset:20% 12%;width:76%;height:60%;
+  color:#e9eef5;background:#17191c;z-index:4;padding:14px;font:14px var(--meter)
+}
+@media(max-width:1240px) {
+  #flightDeck[data-console][data-recovery] #benchOffline #benchGuard {font-size:10px}
+  #benchRecovery {grid-template-columns:1fr auto}
+  #benchWhy {grid-column:1/-1}
+  #benchRecovery:has(#flightConnect[hidden]) #benchWhy,#benchRecovery:has(#benchRetry:empty) #benchWhy {grid-column:1}
+  #benchRetry:empty,#benchRetry:has(#flightConnect[hidden]) {display:none}
+}
+@media(max-height:480px) {
+  #benchRecovery {gap:2px}
+  #benchWhy,#benchNext {font-size:10px}
+}

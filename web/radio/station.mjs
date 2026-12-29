@@ -2,6 +2,7 @@
 // The buttons here forward a gesture to the viewer so a picker keeps user activation.
 import {armTexts} from './arm-texts.mjs';
 import {flightStatus} from './bench.mjs';
+import {lastStops} from './telemetry.mjs';
 
 const $=id=>document.getElementById(id);
 const put=(element,value)=>{ if (element.textContent!==value) element.textContent=value; };
@@ -108,6 +109,89 @@ export function station(deck,tr,center,stop,videoMeasurements) {
   const log=$('benchLog'), primary=$('benchConnect'), other=$('benchChoose');
   const numbers=instruments(tr),dials=gauges(tr),answers=replyRate();
   const videoTrend=trend($('benchStates'),0,100);
+  const reports=lastStops();
+  const recovery=$('benchRecovery');
+  const clipboard=$('benchCopy'), copyFromLog=document.createElement('button');
+  const copyCaption=()=>tr('Copiar diagnóstico','Copy diagnostics');
+  let lastEnd,copiedUntil=0,copied;
+  copyFromLog.type='button';
+  copyFromLog.hidden=!reports.latest;
+  $('telemetryLog').querySelector('.telButtons').append(copyFromLog);
+  clipboard.onclick=copyFromLog.onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(reports.text());
+      copied=tr('Copiado','Copied');
+    } catch {
+      copied=tr('Seleccioná y copiá','Select and copy');
+      const field=document.createElement('textarea');
+      field.value=reports.text();field.readOnly=true;
+      field.ariaLabel=copyCaption();field.id='benchText';
+      deck.append(field);field.focus();field.select();
+      field.onblur=()=>field.remove();
+    }
+    copiedUntil=performance.now()+2200;
+    put(clipboard,copied);put(copyFromLog,copied);
+  };
+  const reasons={
+    blur:['La ventana perdió el foco','Window lost focus'],
+    hidden:['Pestaña oculta','Tab hidden'],
+    paused:['Pausa del navegador','Browser paused'],
+    video:['Se cortó el video','Video disconnected'],
+    lost:['Sin respuesta del dron','Drone stopped replying'],
+    timeout:['Sin respuesta de la placa','Board stopped replying'],
+    removed:['USB del control desconectado','Control USB disconnected'],
+    padLost:['Mando USB desconectado','Controller disconnected'],
+    unsafe:['Estado de vuelo inesperado','Unexpected flight state'],
+    notFound:['No se encontró el dron','Drone not found'],
+    mismatch:['Modelo incorrecto','Model mismatch'],
+    invalid:['Respuesta USB inválida','Invalid USB reply'],
+    refused:['La placa rechazó el inicio','Board refused start'],
+    wrong:['Firmware incorrecto','Wrong firmware'],
+    stopped:['Mando detenido','Controls stopped'],
+    ended:['Sesión finalizada','Session ended']
+  };
+  function recordEnd(data) {
+    lastEnd=reports.record({...data,video:data.reason==='video'?'lost':
+      document.body.hasAttribute('data-picture')?'picture':document.body.dataset.input==='camera'?'camera':
+      document.body.dataset.input==='live'?'connected':'idle'});
+    copiedUntil=0;
+    copyFromLog.hidden=false;
+    latest=null;
+  }
+  function endUI(picture) {
+    const caption=performance.now()<copiedUntil?copied:copyCaption();
+    put(clipboard,caption);put(copyFromLog,caption);
+    const post=!!lastEnd && state.kind!=='c6';
+    const target=picture ? $('benchRetry') : $('benchRadioCard');
+    if(radio.parentNode!==target) {
+      if(picture) target.append(radio,choose);
+      else {disconnect.before(radio);disconnect.after(choose);}
+    }
+    recovery.hidden=(!post && (!picture || state.connected)) || ['setup','saving','retrySetup'].includes(state.phase);
+    clipboard.hidden=!post;
+    deck.toggleAttribute('data-recovery',post);
+    if(!post) {
+      put($('benchWhy'),'Control · '+state.name);
+      $('benchNext').hidden=true;
+      return false;
+    }
+    const title=tr(...(reasons[lastEnd.reason]||reasons.ended));
+    const duration=(lastEnd.durationMs/1000).toFixed(1).replace('.',tr(',','.'))+' s';
+    const gap=lastEnd.reason==='paused'?' · '+lastEnd.maxGapMs+' ms':'';
+    put($('benchWhy'),title+gap+' · '+duration);
+    put($('benchEvent'),title);
+    const again=tr('Sacá la batería del dron. Iniciá y conectala cuando se indique.',
+                   'Unplug the drone battery. Start, then reconnect when prompted.');
+    const advice=state.phase==='removed' ? tr('Reconectá el USB del control.','Reconnect control USB.') :
+      ['busy','wrong','unsupported'].includes(state.phase)?$('flightState').textContent:again;
+    const warning=$('armSlot').hasAttribute('data-unconfirmed');
+    put($('benchNext'),warning ? $('armNote').textContent+' '+advice : advice);
+    recovery.toggleAttribute('data-warning',warning);
+    $('benchNext').hidden=state.phase==='ready' && deck.hasAttribute('data-older');
+    put($('benchGuard'),advice);
+    if(picture) put(radio.children[1],tr('Reconectar','Reconnect'));
+    return true;
+  }
   let videoId,channelEpoch,videoStamp=-Infinity,videoStart;
   const charts=[
     trend($('benchLink'),0,100,60),trend($('benchDbm'),-110,-25),trend($('benchVolts'),3,4.5,3.5),
@@ -231,6 +315,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
   let startedAt, sessionAt, last=-Infinity, stamp=-Infinity, state;
   function setState(next) {
     state=next;
+    if(state.phase==='start') {lastEnd=null;latest=null;}
     deck.dataset.phase=state.phase;
     deck.dataset.board=state.kind;
     deck.toggleAttribute('data-session',state.connected);
@@ -265,7 +350,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     const connected=radioReady(), both=identified && connected;
     const name=state.name, linking=tr('Conectando…','Connecting…'), ending=tr('Cerrando…','Closing…');
     if((anchor===video && !isOpen) || (anchor===controller && (!state.connected || closing()))) closeMenu();
-    blank.hidden=both && picture;
+    blank.hidden=picture;
     blank.querySelector('h2').hidden=!both;
     sources.hidden=both;
     blank.toggleAttribute('data-image',picture);
@@ -288,6 +373,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     disconnect.disabled=closing();
     card(disconnect,connected,closing()?ending:connected?'':linking,name);
     card(radio,false,'',name);
+    endUI(picture);
     other.hidden=!retry || retry.hidden || retry===target || c5 && target.dataset.choose!=='true';
     if (!other.hidden) {other.disabled=retry.disabled;put(other,retry.textContent.trim());}
     const notice=$('notice'), help=$('help'), privacy=$('privacy');
@@ -392,8 +478,8 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     put(timer,pad(Math.floor(sec/60))+':'+pad(sec%60));
     if (now-last>=150) {
       last=now;
-      videoState();
       annunciators(v,local,rx);
+      videoState();
       const label=local?tr('Simulación local','Local simulation') : rx?tr('Escucha','Listen'):
         state.phase==='search'?tr('Buscando','Searching'):state.phase==='live'?tr('Enlace','Linked'):
         radioReady()?'USB':closing()?tr('Cerrando','Closing'):state.connected?tr('Conectando','Connecting'):tr('Sin conexión','Offline');
@@ -411,7 +497,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     }
   }
 
-  return {setState,paint,get releasingVideo() {return releasingVideo;},select(on) {
+  return {setState,paint,recordEnd,get ended(){return !!lastEnd && state?.kind!=='c6';},get releasingVideo() {return releasingVideo;},select(on) {
     document.body.toggleAttribute('data-console',on);
     if(on) {
       fitSideColumn();
@@ -434,6 +520,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     } else {
       closeMenu();
       noticeUntil=0;
+      recovery.hidden=true;deck.removeAttribute('data-recovery');
       radio.replaceChildren();
       homes[0].after(radio);homes[1].after(choose);
       document.removeEventListener('pointerdown',outside,true);

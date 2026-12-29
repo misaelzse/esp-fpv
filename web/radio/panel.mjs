@@ -70,6 +70,29 @@ export function setupFlight(videoMeasurements) {
       else if (simulate()) leaveConsole();
     }});
   const desk=station(deck,tr,()=>inputs.center(),()=>device().close('stopped'),videoMeasurements);
+  let previous;
+  tx.onEnd=(data,session)=>{
+    if(!consoleOn) return;
+    if(kind==='c3' && session.bench && !exiting &&
+       ['paused','timeout','lost','video','blur','hidden','notFound'].includes(data.reason)) previous=session.port;
+    desk.recordEnd(data);
+  };
+  // Never resume transmitting. Only prepare an already allowed exact handle,
+  // after close has released its locks and the neutral tail is complete.
+  async function preparePrevious() {
+    if(!previous || document.hidden || !document.hasFocus() || tx.session) return;
+    const same=previous;
+    if(!consoleOn || exiting || playback || kind!=='c3' || !navigator.serial?.getPorts) {previous=null;return;}
+    try {
+      const ports=await navigator.serial.getPorts();
+      if(previous!==same) return;
+      previous=null;
+      if(!ports.includes(same) || !consoleOn || exiting || kind!=='c3' || playback ||
+          document.hidden || !document.hasFocus() || tx.session || historyView.reviewing) return;
+      tx.open(navigator.serial,kind,{previous:same});
+    } catch { previous=null; }
+  }
+  window.addEventListener('focus',preparePrevious);
   const paintArm=bindArmSwitch($('armSlot'),()=>tx.bench?.flick?.(performance.now()));
   const isRx=() => kind === 'c6';
   // Only the ESP32-C3 has an arm switch, and only in this view.
@@ -100,6 +123,7 @@ export function setupFlight(videoMeasurements) {
     }
     if (next!=='watch') state=freshState();
     refresh();
+    if(previous && !tx.session) void preparePrevious();
   }
   function help(which) {
     if (which==='unsupported') return tr('Usá Chrome o Edge de escritorio por USB, o la app Android.','Use desktop Chrome or Edge over USB, or the Android app.');
@@ -116,6 +140,9 @@ export function setupFlight(videoMeasurements) {
     if (which==='ready' && kind==='esp8266' && tx.session?.saved)
       return tr('Soltá FLASH. Podés iniciar la prueba cuando el banco esté listo.',
                 'Release FLASH. Start the test when your bench is ready.');
+    if (which==='ready' && consoleOn && desk.ended) return tr(
+      'Sacá la batería del dron. Tocá Iniciar otra vez y conectala cuando se indique.',
+      'Unplug the drone battery. Press Start again and reconnect it when prompted.');
     if (which==='ready') return tr('Dejá el dron sin batería. Iniciá la búsqueda y conectala cuando te lo indique.',
         'Leave the drone battery disconnected. Start the search and connect it when prompted.');
     if (which==='search') return tr('Esperando el retorno. Mando en reposo y desarmado.','Waiting for a reply. Controls neutral and disarmed.');
@@ -168,6 +195,7 @@ export function setupFlight(videoMeasurements) {
     $('flightSave').disabled=phase==='saving';
     $('flightSecret').disabled=phase==='saving';
     $('flightLeft').disabled=$('flightRight').disabled=$('flightHorizon').disabled=!canMove;
+    put($('flightStart'),consoleOn && desk.ended ? tr('Iniciar otra vez','Start again') : tr('Iniciar desarmado','Start disarmed'));
     $('flightSafety').hidden=$('flightStart').hidden=phase!=='ready';
     $('flightConnect').hidden=connected;
     $('flightConnect').disabled=!supported || playback;
@@ -293,6 +321,7 @@ export function setupFlight(videoMeasurements) {
   async function leaveConsole() {
     if (!consoleOn || exiting || phase==='closing') return;
     exiting=true;
+    previous=null;
     inputs.center();
     if (device().session) await device().close('stopped');
     if (panel.open) { switching=true;panel.close(); }
@@ -312,7 +341,7 @@ export function setupFlight(videoMeasurements) {
   function paintConsole(v) {
     const local=simulate();
     $('benchGuard').hidden=isRx();
-    put($('benchGuard'),phase==='search' && v ?
+    if(!desk.ended) put($('benchGuard'),phase==='search' && v ?
       tr('Conectá la batería · ','Connect battery · ')+v.searchSeconds+' s' :
       armGuard(v,lang));
     const bench=tx.active ? tx.bench : null;
@@ -415,12 +444,14 @@ export function setupFlight(videoMeasurements) {
   }
   for (const role of roles) role.onclick=() => {
     if (device().session) return;
+    previous=null;
     kind=role.dataset.board;
     change('idle');
   };
   open.onclick=badge.onclick=showPanel;
   function connectBoard(manual) {
     if (historyView.reviewing || playback || !supported || !panel.open || device().session) return;
+    previous=null;
     inputs.center();
     if (isRx()) receiver.open(navigator.serial,{allowSetup:true,manual});
     else tx.open(navigator.serial,kind,{manual});
@@ -477,7 +508,7 @@ export function setupFlight(videoMeasurements) {
   // Browsers can suspend a tab without ever firing another animation frame.
   const pause=() => {
     inputs.center();
-    if (tx.active || tx.session?.phase==='lock') tx.close('paused');
+    if (tx.active || tx.session?.phase==='lock') tx.close('paused',document.hidden?'hidden':'blur');
     else if (phase==='ready') { $('flightSafe').checked=false; $('flightStart').disabled=true; }
   };
   window.addEventListener('blur',pause);
@@ -489,7 +520,7 @@ export function setupFlight(videoMeasurements) {
     // Let the operator explicitly release just the picture while disarmed.
     // USB loss or an arm transition still closes the session as before.
     const videoOnly=consoleOn && desk.releasingVideo && tx.bench?.arm==='disarmed';
-    if (!deck.hidden && hadVideoInput && mode==='idle' && tx.active && !videoOnly) tx.close('lost');
+    if (!deck.hidden && hadVideoInput && mode==='idle' && tx.active && !videoOnly) tx.close('lost','video');
     hadVideoInput=mode!=='idle' && !blocked;
     if (lang!==locale || playback!==blocked) {
       lang=locale;

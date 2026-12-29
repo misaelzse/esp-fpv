@@ -15,11 +15,11 @@ function fakeSerial() {
   };
   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>rig.pads});
   Object.defineProperty(navigator,'serial',{configurable:true,value:{
-    async getPorts(){rig.scans++;return rig.grants.map(makePort);},
+    async getPorts(){rig.scans++;return rig.remember && rig.chosen ? [rig.chosen] : rig.grants.map(makePort);},
     async requestPort({filters}) {
     rig.calls.push(filters);
     if (rig.kind==='cancel') throw new DOMException('cancelled','NotFoundError');
-    return makePort(rig.kind);
+    return rig.chosen=makePort(rig.kind);
   }}});
   function makePort(kind) {
     return {
