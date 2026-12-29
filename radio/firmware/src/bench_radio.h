@@ -29,6 +29,7 @@ typedef struct {
     void (*ack)(const bench_state_t *b, int64_t now, char line[64]);
     void (*sticks)(const bench_state_t *b, const uint8_t uid[4], uint8_t counter, uint8_t data[LORA_BYTES]);
     bool disarms_first; /* no sync packet or question goes before the packet that lowers the arm switch */
+    unsigned patience;  /* missed answers in a row, until their time is looked for again (bench_listen.h) */
 } bench_rules_t;
 
 typedef struct {
@@ -191,6 +192,7 @@ static const char *bench_session(const bench_rules_t *rules, const uint8_t uid[4
     pair_button_begin();
     lora_track_init();
     bench_radio_open(run);
+    run->clock.patience = rules->patience;
     b->request = bench_idle;
     b->highest_throttle = highest_throttle;
     b->last_usb = esp_timer_get_time();
@@ -212,12 +214,13 @@ static const char *bench_session(const bench_rules_t *rules, const uint8_t uid[4
 
 static const char *bench_run(const uint8_t uid[4]) {
     static const bench_rules_t rules = {
-        .ready = "BENCH65 READY 2\n", .line = bench_line, .watch = bench_watch, .ack = bench_ack, .sticks = bench_sticks};
+        .ready = "BENCH65 READY 2\n", .line = bench_line, .watch = bench_watch, .ack = bench_ack, .sticks = bench_sticks,
+        .patience = BENCH_LISTEN_MISSES};
     return bench_session(&rules, uid, 0);
 }
 static const char *drive_run(const uint8_t uid[4], unsigned highest_throttle) {
     static const bench_rules_t rules = {
         .ready = "DRIVE65 READY 1\n", .line = drive_line, .watch = drive_watch, .ack = drive_ack, .sticks = drive_sticks,
-        .disarms_first = true};
+        .disarms_first = true, .patience = 1 + DRIVE_SILENCE_US / (BENCH_ANSWER_RATIO * BENCH_PACKET_US)};
     return bench_session(&rules, uid, highest_throttle);
 }

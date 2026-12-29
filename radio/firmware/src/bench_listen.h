@@ -9,6 +9,7 @@
 typedef struct {
     int offset;
     unsigned scans, preambles, captured, failed, good, misses, peak, longest;
+    unsigned patience; /* misses in a row that a linked drone may have */
     bool tracking;
 } bench_clock_t;
 
@@ -80,6 +81,11 @@ static void bench_find(bench_clock_t *clock, const bench_recording_t *recording,
     clock->offset = offset;
     clock->tracking = true;
 }
+/* The clock of a linked drone stays right for longer than a session lasts without its answers. Before that, a preamble that
+ * was none must not hold up the search. */
+static bool bench_lost_time(const bench_clock_t *clock, const bench_telemetry_t *t) {
+    return clock->misses >= (t->links >= 2 ? clock->patience : BENCH_LISTEN_MISSES);
+}
 static enum bench_reading bench_read_answer(bench_clock_t *clock, const bench_recording_t *recording, int64_t slot_us,
                                             int guess, bench_telemetry_t *t, const uint8_t uid[4]) {
     int32_t start = bench_start(recording, slot_us, guess);
@@ -93,7 +99,7 @@ static enum bench_reading bench_read_answer(bench_clock_t *clock, const bench_re
         clock->misses = 0;
         clock->tracking = true;
         clock->offset = bench_offset(recording, slot_us, start);
-    } else if (clock->tracking && ++clock->misses >= BENCH_LISTEN_MISSES) {
+    } else if (clock->tracking && (++clock->misses, bench_lost_time(clock, t))) {
         clock->misses = 0;
         clock->tracking = false;
     }

@@ -24,6 +24,7 @@ static struct {
     bool impatient;    /* moves the sticks before the drone has confirmed */
     bool holds_switch; /* leaves the switch high after a refusal */
     int64_t crash_us;  /* after the drone has confirmed, or 0 */
+    int64_t silent_us; /* of every two seconds after the drone has confirmed, it does not answer for so long */
     bool jitters;      /* like a browser: late timers, and pauses of up to 215 ms */
     enum { STOP_LINE, SILENT_APP, BUTTON, LONG_LINE, OTHER_PORT, BAD_LINE, LOST_DRONE, FAILSAFE, ENDS } end;
     int64_t end_us;    /* after the drone confirmed. NEVER: after all flights */
@@ -110,10 +111,12 @@ static int write_command(char *line, size_t size) {
     return snprintf(line, size, "B2 %05u %u %u %u %u %u %u", ++app.number, c.roll, c.pitch, c.yaw, c.throttle, c.horizon,
                     c.arm) > 0;
 }
+static bool is_silent(void) { return app.armed_us && (now_us() - app.armed_us) % 2000000 >= 2000000 - script.silent_us; }
 static int host(char *line, size_t size) {
     const bool over = is_over();
     if (over && script.end == BUTTON && !button_pressed) button_pressed = true, ended_us = now_us();
     if (script.crash_us && app.armed_us && now_us() - app.armed_us >= script.crash_us) drone.crashed = true;
+    if (script.silent_us) drone.silent = is_silent();
     if (over && script.end == LOST_DRONE) drone.silent = true;
     if (over && script.end == FAILSAFE) drone.failsafe = true;
     if (now_us() < app.next_us || (over && script.end == SILENT_APP)) return 0;
@@ -263,6 +266,14 @@ static void air_mode_stays_armed(void) {
     run_session();
     assert(app.flights == 1 && !app.refusals && drone.arm_count == 1 && strstr(output, "BF AIR\n"));
 }
+/* Its answers are found again at once when they come back. */
+static void short_silences_of_the_drone_do_not_disarm(void) {
+    open_session();
+    script.silent_us = 800000;
+    script.fly_us = 12000000;
+    run_session();
+    assert(app.flights == 1 && !app.refusals && drone.arm_count == 1 && arm_high_us() > script.fly_us);
+}
 
 /* A refusal lowers arm and keeps the session. */
 static void refused_session(const char *reason) {
@@ -341,6 +352,7 @@ int main(void) {
     the_disarming_packet_goes_first(1, -1000, 2);
     the_disarming_packet_goes_first(10, 10 * SLOT_US - 3000, 1);
     air_mode_stays_armed();
+    short_silences_of_the_drone_do_not_disarm();
     movement_before_the_drone_confirms_is_refused();
     a_blocked_drone_is_refused();
     a_drone_that_never_confirms_is_refused();
