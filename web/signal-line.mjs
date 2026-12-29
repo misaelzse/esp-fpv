@@ -167,7 +167,7 @@ class BurstTiming {
 // neighboring lines can be compared.
 class Line {
   constructor() {
-    for (const name of ['ire', 're', 'im', 'base']) this[name] = new Float32Array(FREQUENCIES);
+    for (const name of ['ire', 're', 'im', 'base', 'weight']) this[name] = new Float32Array(FREQUENCIES);
   }
 }
 
@@ -208,6 +208,26 @@ function recoverWhite(ire, unit) {
   }
 }
 
+// A bright stroke can wrap below the sync tip. Compare one carrier turn apart
+// so a normal color crest by itself does not look like a sharp brightness step.
+function colorWeight(line, unit) {
+  const {ire, weight} = line, peak = Math.min(150, 45 + unit / 2);
+  weight.fill(1);
+  for (let k = 38; k <= 453; k++) {
+    const value = ire[k];
+    if (value >= -60 && value < peak) {
+      if (value <= 110 || k < 40 || k > 451) continue;
+      if (value - Math.min(ire[k - 2], ire[k + 2]) < 95 || Math.max(ire[k - 1], ire[k + 1]) < 95) continue;
+    }
+    // Cover the center of the filter response and fade over a turn on both sides.
+    weight[k - 7] = Math.min(weight[k - 7], .85);
+    weight[k - 6] = Math.min(weight[k - 6], .4);
+    for (let j = k - 5; j <= k + 5; j++) weight[j] = 0;
+    weight[k + 6] = .4;
+    weight[k + 7] = .85;
+  }
+}
+
 export class LineDecoder {
   constructor() {
     this.values = new Float32Array(SIGNAL.values);
@@ -239,6 +259,7 @@ export class LineDecoder {
     }
     // Only the smaller FM swings have shown this wrap on white (1.0 to 1.6 MHz sync to blanking).
     if (!packet.pal && unit > 200 && unit < 320) recoverWhite(ire, unit);
+    if (!packet.pal) colorWeight(line, unit);
     // Samples from the sync edge to the middle of the first frequency.
     line.origin = SIGNAL.from - packet.edge + SIGNAL.pair / 2 + SIGNAL.stride / 2;
     line.start = ((packet.pal ? ACTIVE.pal : ACTIVE.ntsc) - line.origin) / SIGNAL.stride;
@@ -299,6 +320,7 @@ export class LineDecoder {
       trust = c > .5 ? 1 : 0;
     }
     const gain = 2 * BURST.ire / Math.max(this.burst, 8);
+    const own = line.weight, paired = neighbor?.weight || own;
     for (let k = 0; k < FREQUENCIES; k++) {
       let x = re[k], y = im[k];
       if (trust) {
@@ -311,8 +333,10 @@ export class LineDecoder {
       // Back on the carrier of this line, and off the brightness.
       const cr = x * t.re + y * t.im, ci = y * t.re - x * t.im;
       luma[k] = ire[k] - 2 * (cr * carrier.re[k] - ci * carrier.im[k]);
-      u[k] = -gain * (x * p.re + y * p.im);            // the burst lies at -U
-      v[k] = -gain * (y * p.re - x * p.im);
+      // Only restore color where both neighbors allow it. Brightness stays untouched.
+      const color = -gain * Math.min(own[k], paired[k]);
+      u[k] = color * (x * p.re + y * p.im);            // the burst lies at -U
+      v[k] = color * (y * p.re - x * p.im);
     }
     this.draw(luma, true, line.start, rgba);
   }

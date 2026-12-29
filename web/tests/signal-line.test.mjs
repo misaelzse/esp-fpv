@@ -238,3 +238,49 @@ test('a short overdriven white stroke stays white, dark detail and noisy rows st
     assert.deepEqual(showStroke(12, 160, 0, false, () => 176), Array(12).fill(-80));
   }
 });
+
+test('either row can suppress false color on white strokes without changing brightness', () => {
+  for (const steps of [16, 32]) {
+    const d = new LineDecoder(), rgba = new Uint8ClampedArray(LINE_WIDTH * 4);
+    function read(stroke, sign) {
+      const row = LineDecoder.line(), blank = -3 / 16, values = [0];
+      let phase = 0;
+      for (let k = 0; k < SIGNAL.values - 1; k++) {
+        const carrier = sign * wave(k * SIGNAL.stride);
+        let ire = k < 30 ? -20 * carrier : 48 + 28 * carrier;
+        if (stroke && k >= 199 && k <= 212) ire = k === 199 || k === 212 ? 144 : 176;
+        phase += blank + ire / 256;
+        values.push(Math.round(phase * steps) & steps - 1);
+      }
+      const packet = {first: FIRST, edge: 0, sync: blank - 40 / 256, blank, fine: steps === 32, payload: encode(values, steps)};
+      assert.ok(d.read(packet, row) && row.color);
+      return row;
+    }
+    const colored = read(false, 1), white = read(true, 1), below = read(true, -1);
+    const magnitude = k => Math.hypot(d.u[k], d.v[k]);
+    d.paint(colored, null, rgba);
+    const original = d.luma.slice(), far = magnitude(160);
+    const color = Array.from(d.u, (_, k) => magnitude(k));
+    assert.ok(magnitude(205) > 12 && far > 12);
+    // Identical burst directions disable the comb so we can compare luma exactly.
+    d.paint(colored, white, rgba);
+    assert.deepEqual(d.luma, original);
+    assert.equal(magnitude(205), 0);
+    assert.equal(magnitude(160), far);
+    for (const start of [186, 213]) {
+      let fade = 0;
+      for (let k = start; k < start + 13; k++) {
+        const part = magnitude(k) / color[k];
+        if (part > .1 && part < .95) fade++;
+      }
+      assert.equal(fade, 2);
+    }
+    for (const [a, b] of [[white, null], [colored, below], [below, colored]]) {
+      d.paint(a, b, rgba);
+      assert.equal(magnitude(205), 0);
+      assert.ok(magnitude(160) > 12);
+    }
+    d.paint(colored, null, rgba);
+    assert.ok(magnitude(205) > 12);
+  }
+});
