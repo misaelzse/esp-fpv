@@ -7,6 +7,16 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 "$here/assemble.sh" "$tmp/changed"
 "$here/assemble.sh" "$tmp/original" original
+# Exercise the LCD-specific transformation on the same pinned sources.
+# This also catches a rebase that changes the console, scan or build anchors.
+"$here/lcd/assemble.sh" "$tmp/display-target"
+cmp "$here/lcd/partitions.csv" "$tmp/display-target/partitions.csv"
+grep -q 'set(C5VRX_HWX lcd147)' "$tmp/display-target/main/CMakeLists.txt"
+grep -q 'CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y' "$tmp/display-target/sdkconfig.defaults"
+grep -q 'CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y' "$tmp/changed/sdkconfig.defaults"
+test ! -e "$tmp/changed/main/lcd_receiver.c"
+test ! -e "$tmp/display-target/main/card_main.c"
+echo "ok   separate XIAO USB and Waveshare LCD builds"
 main=$tmp/changed/main
 
 compile() { "${CC:-cc}" -std=gnu11 -Wall -Wextra -Werror -O2 "$@"; }
