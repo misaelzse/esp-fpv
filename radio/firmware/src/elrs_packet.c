@@ -34,21 +34,26 @@ void elrs_bench_sync(const uint8_t uid[4], uint8_t index, uint8_t counter, uint8
     sign(uid, 0, data);
 }
 
-void elrs_bench_sticks(const uint8_t uid[4], uint8_t counter, const uint16_t sticks[4], bool request_arm,
+void elrs_drive_sticks(const uint8_t uid[4], uint8_t counter, const uint16_t sticks[4], bool arm,
                        bool horizon, bool ack, uint8_t data[LORA_BYTES]) {
     const unsigned turn = ((counter & 7u) + ((counter >> 3) & 1u)) % 8u; /* which switch follows AUX1 */
-    /* Last line of defence. No combination of caller arguments can request
-     * ARM with nonzero throttle, a displaced stick, or a mode change. */
-    request_arm = request_arm && !horizon && sticks[2] == 0 && sticks[0] == 512 &&
-                  sticks[1] == 512 && sticks[3] == 512;
     memset(data, 0, LORA_BYTES);
     data[0] = TYPE_STICKS;
     uint64_t bits = 0;
     for (unsigned i = 0; i < 4; i++) bits |= (uint64_t)(sticks[i] & 1023) << 10 * i;
     for (unsigned i = 0; i < 5; i++) data[1 + i] = (uint8_t)(bits >> 8 * i);
-    data[6] = request_arm ? 0x80 : 0;
+    data[6] = arm ? 0x80 : 0;
     if ((turn == 0 && horizon) || (turn == 7 && ack)) data[6] |= 64;
     sign(uid, counter % HOP_PACKETS + 1, data);
+}
+
+void elrs_bench_sticks(const uint8_t uid[4], uint8_t counter, const uint16_t sticks[4], bool request_arm,
+                       bool horizon, bool ack, uint8_t data[LORA_BYTES]) {
+    /* Last line of defence. No combination of caller arguments can request
+     * ARM with nonzero throttle, a displaced stick, or a mode change. */
+    request_arm = request_arm && !horizon && sticks[2] == 0 && sticks[0] == 512 &&
+                  sticks[1] == 512 && sticks[3] == 512;
+    elrs_drive_sticks(uid, counter, sticks, request_arm, horizon, ack, data);
 }
 
 static void bench_read(const uint8_t uid[4], bool final, uint8_t seq, bool status, uint8_t data[LORA_BYTES]) {

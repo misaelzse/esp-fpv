@@ -15,6 +15,8 @@ void elrs_hop_sequence(const uint8_t uid[4], uint8_t sequence[ELRS_HOPS]);
 unsigned elrs_key(const uint8_t data[8], unsigned slot);
 /* -1 for a wrong CRC, else 0, or the 1-based slot in the dwell that an RC packet is keyed with. */
 int elrs_check(const uint8_t data[8], const uint8_t uid[4], unsigned hop);
+/* What a transmitter packs, 0 to 1023, for a stick at 988 to 2012 us. elrs_channels turns it back. */
+uint16_t elrs_stick(unsigned us);
 /* Pulse lengths in us from an RC packet, as an ExpressLRS receiver computes them. A packet holds
  * channels 1 to 5 and at most one other, which depends on the nonce in Wide switch mode. The
  * rest of us[] keeps its values. The telemetry ratio is 1:denominator, 1 if off. */

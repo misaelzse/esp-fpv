@@ -6,14 +6,16 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 common=(-std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -O2 -Ifirmware/src -Iesp8266/esp_fpv_tx)
 src=(firmware/src/{elrs_packet.c,elrs_link.c,lora_modulator.c})
-"${CC:-cc}" "${common[@]}" tests/firmware/bench_protocol.c "${src[@]}" -lm -o "$tmp/c3"
-"$tmp/c3"
+for name in bench_protocol drive_protocol; do
+    "${CC:-cc}" "${common[@]}" "tests/firmware/$name.c" "${src[@]}" -lm -o "$tmp/$name"
+    "$tmp/$name"
+done
 "${CC:-cc}" "${common[@]}" esp8266/tests/bench_test.c esp8266/esp_fpv_tx/bench8266.c "${src[@]}" -lm -o "$tmp/esp8266"
 "$tmp/esp8266"
 "${CC:-cc}" "${common[@]}" tests/usb_compat.c esp8266/esp_fpv_tx/bench8266.c "${src[@]}" -lm -o "$tmp/compat"
 node tests/compat.mjs "$tmp/compat"
 radio=(-Itests/firmware -Itests/firmware/esp_idf "${src[@]}" firmware/src/{lora_track.c,channel_filter.c} -lm)
-for name in lora_send control_command bench_session; do
+for name in lora_send control_command bench_session drive_session; do
     "${CC:-cc}" "${common[@]}" "tests/firmware/$name.c" "${radio[@]}" -o "$tmp/$name"
     "$tmp/$name"
 done

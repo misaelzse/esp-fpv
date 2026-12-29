@@ -44,6 +44,10 @@ static unsigned scale(unsigned x, unsigned in_min, unsigned in_max, unsigned out
 static uint16_t crsf_us(unsigned crsf) {
     return (uint16_t)scale(crsf, 172, 1811, 988, 2012);
 }
+/* By way of the CRSF scale too, on which 1000 us is 191, 1500 us is 992 and 2000 us is 1792. */
+uint16_t elrs_stick(unsigned us) {
+    return (uint16_t)scale(scale(us, 988, 2012, 172, 1811), 172, 1811, 0, 1023);
+}
 static unsigned steps_crsf(unsigned value, unsigned top) {
     return value * (1792 - 191) / top + 191;
 }

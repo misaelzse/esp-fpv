@@ -10,7 +10,9 @@ ESP32-C3 control (firmware, tests/firmware) and ESP32-C6 monitor (c6)
   ChiplessLRS, https://github.com/HoarderSam/ChiplessLRS (GPL-3.0).
 - The way firmware/src/lora_send.h sends, by writing the frequency of the radio's tone generator from the core, follows
   lora_tx.h of ChiplessLRS and https://github.com/whstudio123/esp32-iq-tx (GPL-3.0-or-later).
-- Packets, hop sequence and checksum follow ExpressLRS 3.x, https://github.com/ExpressLRS/ExpressLRS (GPL-3.0).
+- Packets, stick scale, hop sequence and checksum follow ExpressLRS 3.x, https://github.com/ExpressLRS/ExpressLRS (GPL-3.0).
+  So does the telemetry of tests/firmware/simulated_drone.h. Its arm switch and flight modes follow Betaflight,
+  https://github.com/betaflight/betaflight (GPL-3.0).
 
 Compiled images
 

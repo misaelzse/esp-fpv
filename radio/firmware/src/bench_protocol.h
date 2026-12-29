@@ -1,5 +1,6 @@
-/* Portable, bounded bench state. No board commands, binding, calibration or
- * persistent configuration. Time is monotonic microseconds. */
+/* The state of a control session, what every kind of session checks, and the rules of BENCH65. Those of DRIVE65 are in
+ * drive_protocol.h. Portable: no board commands, binding, calibration or persistent configuration. Time is monotonic
+ * microseconds. */
 #pragma once
 #include "bench_telemetry.h"
 #include "elrs_packet.h"
@@ -28,6 +29,9 @@ typedef struct {
     int64_t await_disarm_since;
     const char *refused;
     bool holding, armed_request, arm_confirmed, stopped, had_link;
+    /* Only DRIVE65 uses these. After arm went low, throttle stays there until the app has lowered its own. */
+    unsigned highest_throttle;
+    bool throttle_cut;
 } bench_state_t;
 
 static bool bench_centered(bench_controls_t c) {
@@ -97,12 +101,16 @@ static void bench_cancel(bench_state_t *b) {
     b->stopped = true;
 }
 
+/* The physical stop, silence on USB or a drone in failsafe. */
+static bool bench_must_end(const bench_state_t *b, int64_t now, bool stop) {
+    return stop || now < b->last_usb || now - b->last_usb >= BENCH_USB_US || !strcmp(b->tlm.mode, "!FS!");
+}
+
 /* Called before every RF slot. USB expiry, RF loss, failsafe or pressing
  * the physical stop always end the session, independently of the browser. */
 static void bench_watch(bench_state_t *b, int64_t now, bool stop) {
     if (bench_live(&b->tlm, now)) b->had_link = true;
-    if (stop || now < b->last_usb || now - b->last_usb >= BENCH_USB_US ||
-        (b->had_link && !bench_live(&b->tlm, now)) || !strcmp(b->tlm.mode, "!FS!")) {
+    if (bench_must_end(b, now, stop) || (b->had_link && !bench_live(&b->tlm, now))) {
         bench_cancel(b);
         return;
     }
@@ -155,29 +163,48 @@ static bool bench_input(bench_state_t *b, unsigned seq, bench_controls_t c, int6
     return true;
 }
 
-/* B2 00001 1500 1500 1500 1000 0 0. Only canonical, complete lines. */
-static bool bench_line(bench_state_t *b, const char *line, int64_t now) {
-    static const uint8_t digits[] = {5,4,4,4,4,1,1};
-    unsigned v[7] = {0};
-    if (*line++ != 'B' || *line++ != '2') goto invalid;
-    for (unsigned i = 0; i < 7; i++) {
-        if (*line++ != ' ') goto invalid;
-        for (unsigned j = 0; j < digits[i]; j++) {
-            if (*line < '0' || *line > '9') goto invalid;
-            v[i] = 10 * v[i] + (unsigned)(*line++ - '0');
-        }
+static bool bench_digits(const char **line, unsigned count, unsigned *value) {
+    *value = 0;
+    for (; count; count--, (*line)++) {
+        if (**line < '0' || **line > '9') return false;
+        *value = 10 * *value + (unsigned)(**line - '0');
     }
-    if (*line || v[5] > 1 || v[6] > 1) goto invalid;
-    return bench_input(b, v[0], (bench_controls_t){v[1],v[2],v[3],v[4],v[5],v[6]}, now);
-invalid:
+    return true;
+}
+
+/* B2 00001 1500 1500 1500 1000 0 0. Only canonical, complete lines. */
+static bool bench_parse(const char *line, unsigned *seq, bench_controls_t *c) {
+    static const uint8_t digits[] = {5,4,4,4,4,1,1};
+    unsigned v[7];
+    if (*line++ != 'B' || *line++ != '2') return false;
+    for (unsigned i = 0; i < 7; i++)
+        if (*line++ != ' ' || !bench_digits(&line, digits[i], &v[i])) return false;
+    if (*line || v[5] > 1 || v[6] > 1) return false;
+    *seq = v[0];
+    *c = (bench_controls_t){v[1],v[2],v[3],v[4],v[5],v[6]};
+    return true;
+}
+
+static bool bench_line(bench_state_t *b, const char *line, int64_t now) {
+    unsigned seq;
+    bench_controls_t c;
+    if (bench_parse(line, &seq, &c)) return bench_input(b, seq, c, now);
     bench_cancel(b);
     return false;
 }
 
-static inline void bench_ack(const bench_state_t *b, int64_t now, char line[64]) {
-    const char *gate = bench_gate(b, now);
+static inline void bench_answer(const bench_state_t *b, bool live, const char *reason, int64_t now, char line[64]) {
     unsigned held_ms = b->holding ? (unsigned)((now - b->hold_since)/1000) : 0;
-    snprintf(line, 64, "BA2 %u %u %u %u %s %u\n", b->sequence,
-             (unsigned)bench_live(&b->tlm, now), (unsigned)b->holding,
-             (unsigned)b->armed_request, gate ? gate : "ready", held_ms);
+    snprintf(line, 64, "BA2 %u %u %u %u %s %u\n", b->sequence, (unsigned)live, (unsigned)b->holding,
+             (unsigned)b->armed_request, reason ? reason : "ready", held_ms);
+}
+
+static inline void bench_ack(const bench_state_t *b, int64_t now, char line[64]) {
+    bench_answer(b, bench_live(&b->tlm, now), bench_gate(b, now), now, line);
+}
+
+static inline void bench_sticks(const bench_state_t *b, const uint8_t uid[4], uint8_t counter, uint8_t data[LORA_BYTES]) {
+    const bench_controls_t c = b->request;
+    const uint16_t sticks[4] = {c.roll - 988, c.pitch - 988, c.throttle == 1000 ? 0 : c.throttle - 988, c.yaw - 988};
+    elrs_bench_sticks(uid, counter, sticks, b->armed_request, c.horizon, b->tlm.confirm, data);
 }

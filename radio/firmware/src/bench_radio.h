@@ -1,11 +1,12 @@
-/* A control session with a paired drone at 250 Hz, from BENCH65 to BEND. Included by control_command.h.
+/* A control session with a paired drone at 250 Hz, from BENCH65 or DRIVE65 to BEND. Included by control_command.h.
  *
  * The host sends fresh controls, never packets. Nothing is transmitted before the first of them, and the session ends when
- * they stop (bench_protocol.h). One packet in sixteen is left out for the answer of the drone.
+ * they stop (bench_protocol.h, drive_protocol.h). One packet in sixteen is left out for the answer of the drone.
  *
  * Two packets are 672 us apart. A new channel is chosen first, so that the synthesizer settles while the packet is made. */
 #pragma once
 #include "bench_protocol.h"
+#include "drive_protocol.h"
 #include "lora_send.h"
 #include "stored_tuning.h"
 #include "bench_listen.h"
@@ -20,7 +21,18 @@
 #define BENCH_LATEST_US      40     /* receivers still understand a packet that is this late */
 #define BENCH_DISARM_US      240000 /* a session that ends while it asks to arm sends disarmed packets for this long */
 
+/* What sets one kind of session apart from another on the same radio. */
 typedef struct {
+    const char *ready;
+    bool (*line)(bench_state_t *b, const char *line, int64_t now);
+    void (*watch)(bench_state_t *b, int64_t now, bool stop);
+    void (*ack)(const bench_state_t *b, int64_t now, char line[64]);
+    void (*sticks)(const bench_state_t *b, const uint8_t uid[4], uint8_t counter, uint8_t data[LORA_BYTES]);
+    bool disarms_first; /* no sync packet or question goes before the packet that lowers the arm switch */
+} bench_rules_t;
+
+typedef struct {
+    const bench_rules_t *rules;
     elrs_rx_t *rx; /* for its watchdog and its queue of lines */
     const uint8_t *uid;
     uint8_t sequence[ELRS_HOPS];
@@ -30,6 +42,7 @@ typedef struct {
     lora_plan_t plan;
     unsigned channel;
     bool settled;
+    bool arm_high; /* in the last packet with sticks */
     int64_t moved_us;
     int64_t disarm_until_us;
     unsigned sent, syncs, missed;
@@ -68,8 +81,8 @@ static void bench_usb(bench_run_t *run, int64_t now) {
         bench_cancel(b);
         return;
     }
-    if (!result || !bench_line(b, line, now)) return;
-    bench_ack(b, now, line);
+    if (!result || !run->rules->line(b, line, now)) return;
+    run->rules->ack(b, now, line);
     rx_send(run->rx, line);
 }
 /* Whatever can end the session: the button, the age of the controls, the link and what the host says. */
@@ -78,7 +91,7 @@ static void bench_look(bench_run_t *run) {
     const int64_t now = esp_timer_get_time();
     rx_feed(run->rx);
     if (b->stopped) return;
-    bench_watch(b, now, !gpio_get_level(PAIR_BUTTON));
+    run->rules->watch(b, now, !gpio_get_level(PAIR_BUTTON));
     if (!b->stopped) bench_usb(run, now);
     if (burst_serial_port() == BURST_SERIAL_USB) rx_pump(run->rx);
 }
@@ -92,16 +105,13 @@ static void bench_send(bench_run_t *run, unsigned n, unsigned index, int64_t whe
     bench_telemetry_t *t = &b->tlm;
     const uint8_t *uid = run->uid, counter = (uint8_t)n;
     uint8_t data[LORA_BYTES];
-    const bool request = n % BENCH_ANSWER_RATIO == BENCH_QUERY_PLACE && bench_query(b, esp_timer_get_time());
-    const bool sync = !request && run->channel == ELRS_SYNC_CHANNEL && n % 4 == 1;
+    const bool disarm = run->rules->disarms_first && run->arm_high && !b->armed_request;
+    const bool request = !disarm && n % BENCH_ANSWER_RATIO == BENCH_QUERY_PLACE && bench_query(b, esp_timer_get_time());
+    const bool sync = !disarm && !request && run->channel == ELRS_SYNC_CHANNEL && n % 4 == 1;
     if (request && t->query_status) elrs_status_request(uid, t->request_final, (uint8_t)t->requests, data);
     else if (request) elrs_battery_request(uid, t->request_final, (uint8_t)t->requests, data);
     else if (sync) elrs_bench_sync(uid, (uint8_t)index, counter, data);
-    else {
-        const bench_controls_t c = b->request;
-        const uint16_t sticks[4] = {c.roll - 988, c.pitch - 988, c.throttle == 1000 ? 0 : c.throttle - 988, c.yaw - 988};
-        elrs_bench_sticks(uid, counter, sticks, b->armed_request, c.horizon, t->confirm, data);
-    }
+    else run->rules->sticks(b, uid, counter, data);
     lora_plan(data, &run->plan);
     bench_settle(run);
     if (!tx_send(&run->plan, run->mirror, run->channel, when_us, when_us + BENCH_LATEST_US)) {
@@ -114,7 +124,9 @@ static void bench_send(bench_run_t *run, unsigned n, unsigned index, int64_t whe
         t->request_waiting = true;
         t->attempted++;
     }
-    if (!request && !sync && b->armed_request) run->disarm_until_us = when_us + BENCH_DISARM_US;
+    if (request || sync) return;
+    run->arm_high = b->armed_request;
+    if (run->arm_high) run->disarm_until_us = when_us + BENCH_DISARM_US;
 }
 
 static void bench_transmit(bench_run_t *run) {
@@ -166,10 +178,11 @@ static void bench_radio_close(bench_run_t *run) {
 }
 
 /* Returns an error reply, or NULL after a session. */
-static const char *bench_run(const uint8_t uid[4]) {
+static const char *bench_session(const bench_rules_t *rules, const uint8_t uid[4], unsigned highest_throttle) {
     bench_run_t *run = heap_caps_calloc(1, sizeof(*run), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (!run) return "ERR bench\n";
     bench_state_t *b = &run->state;
+    run->rules = rules;
     run->rx = &elrs_rx;
     run->rx->head = run->rx->tail = 0;
     run->uid = uid;
@@ -179,8 +192,9 @@ static const char *bench_run(const uint8_t uid[4]) {
     lora_track_init();
     bench_radio_open(run);
     b->request = bench_idle;
+    b->highest_throttle = highest_throttle;
     b->last_usb = esp_timer_get_time();
-    reply("BENCH65 READY 2\n");
+    reply(rules->ready);
     while (!b->sequence && !b->stopped) {
         bench_look(run);
         if (!b->sequence) vTaskDelay(1);
@@ -194,4 +208,16 @@ static const char *bench_run(const uint8_t uid[4]) {
     memset(run, 0, sizeof(*run));
     heap_caps_free(run);
     return NULL;
+}
+
+static const char *bench_run(const uint8_t uid[4]) {
+    static const bench_rules_t rules = {
+        .ready = "BENCH65 READY 2\n", .line = bench_line, .watch = bench_watch, .ack = bench_ack, .sticks = bench_sticks};
+    return bench_session(&rules, uid, 0);
+}
+static const char *drive_run(const uint8_t uid[4], unsigned highest_throttle) {
+    static const bench_rules_t rules = {
+        .ready = "DRIVE65 READY 1\n", .line = drive_line, .watch = drive_watch, .ack = drive_ack, .sticks = drive_sticks,
+        .disarms_first = true};
+    return bench_session(&rules, uid, highest_throttle);
 }

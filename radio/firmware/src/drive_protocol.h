@@ -1,0 +1,137 @@
+/* The rules of DRIVE65, a session in which the app works like a remote control: arm is a switch that stays where it is put,
+ * and the sticks are free while the drone is armed. The state, the commands and the checks before arming are those of
+ * bench_protocol.h. Portable. */
+#pragma once
+#include "bench_protocol.h"
+
+#define DRIVE_ASK_US      300000  /* of commands that ask to arm, before the arm channel goes up */
+#define DRIVE_CONFIRM_US  2000000 /* from there to a report of an armed drone */
+/* 15 turns of the drone to answer. With one packet in five lost in each direction, five turns in a row, or the three link
+ * reports in a row after which BENCH65 ends, stay away twice a minute, and eleven turns not once in ten hours. */
+#define DRIVE_SILENCE_US  1000000
+#define DRIVE_LAST_NUMBER 99999   /* 1 follows, after 66 minutes with a command every 40 ms */
+
+/* The highest throttle in "DRIVE65 1700", or 0 if it is not a number from 1100 to 2000. */
+static unsigned drive_limit(const char *line) {
+    static const char name[] = "DRIVE65 ";
+    unsigned limit;
+    if (strncmp(line, name, sizeof(name) - 1)) return 0;
+    line += sizeof(name) - 1;
+    return bench_digits(&line, 4, &limit) && !*line && limit >= 1100 && limit <= 2000 ? limit : 0;
+}
+
+static bool drive_is_stick(unsigned us) { return us >= 1000 && us <= 2000; }
+static bool drive_in_range(const bench_state_t *b, bench_controls_t c) {
+    return drive_is_stick(c.roll) && drive_is_stick(c.pitch) && drive_is_stick(c.yaw) && c.throttle >= 1000 &&
+           c.throttle <= b->highest_throttle;
+}
+
+/* Betaflight ends the mode of a disarmed drone with a mark: * ready, ! blocked, ? waiting for GPS. An armed one reports
+ * ANGL, HOR, ACRO, AIR or another mode without it. */
+static bool drive_disarmed(const bench_telemetry_t *t) {
+    const size_t length = strlen(t->mode);
+    return length && strchr("*!?", t->mode[length - 1]);
+}
+/* Whether the drone still answers. It counts from the second report of its link on. */
+static bool drive_linked(const bench_state_t *b, int64_t now) {
+    const bench_telemetry_t *t = &b->tlm;
+    return b->had_link && t->model_match && t->lq && now - t->response_at < DRIVE_SILENCE_US;
+}
+/* What the last reports of the drone change. */
+static void drive_hear(bench_state_t *b, int64_t now) {
+    if (bench_live(&b->tlm, now)) b->had_link = true;
+    if (b->armed_request && !strcmp(b->tlm.mode, "ANGL")) b->arm_confirmed = true;
+    if (b->tlm.mode_at > b->await_disarm_since && drive_disarmed(&b->tlm)) b->await_disarm_since = 0;
+}
+
+/* What stands against asking to arm, or against staying armed. Low battery, a weak link or late reports do not disarm. */
+static const char *drive_objection(const bench_state_t *b, int64_t now) {
+    if (b->arm_confirmed) return drive_disarmed(&b->tlm) ? "disarm" : NULL;
+    if (b->armed_request) {
+        if (!b->neutral_since) return "center";
+        if (strcmp(b->tlm.mode, "ANGL*")) return "mode";
+        return now - b->arm_since >= DRIVE_CONFIRM_US ? "limit" : NULL;
+    }
+    /* Only before the channel goes up. While the drone is armed a browser may pause: its timer of 40 ms, 100 ms of garbage
+     * collection and 15 ms of listening on the board come close to this limit. The radio repeats the last sticks every
+     * 4 ms meanwhile, and BENCH_USB_US ends the session 90 ms later. */
+    if (b->holding && now - b->last_usb >= BENCH_PRESS_GAP_US) return "slow";
+    return bench_gate(b, now);
+}
+
+static void drive_lower(bench_state_t *b, int64_t now) {
+    if (b->armed_request) b->await_disarm_since = now;
+    b->holding = b->armed_request = b->arm_confirmed = b->request.arm = false;
+    b->throttle_cut = true;
+    b->request.throttle = bench_idle.throttle;
+}
+/* The first reason stays until the app lowers its switch. */
+static void drive_refuse(bench_state_t *b, int64_t now, const char *reason) {
+    drive_lower(b, now);
+    if (!b->refused) b->refused = reason;
+}
+static void drive_switch_high(bench_state_t *b, int64_t now) {
+    const char *reason = drive_objection(b, now);
+    if (reason) {
+        drive_refuse(b, now, reason);
+    } else if (!b->holding) {
+        b->holding = true;
+        b->hold_since = now;
+    } else if (!b->armed_request && now - b->hold_since >= DRIVE_ASK_US) {
+        b->armed_request = true;
+        b->arm_since = now;
+    }
+}
+static void drive_switch_low(bench_state_t *b, int64_t now, unsigned throttle) {
+    if (b->holding) drive_lower(b, now);
+    b->refused = NULL;
+    if (throttle == bench_idle.throttle) b->throttle_cut = false;
+}
+
+/* Called before every packet, like bench_watch. */
+static void drive_watch(bench_state_t *b, int64_t now, bool stop) {
+    drive_hear(b, now);
+    if (bench_must_end(b, now, stop) || (b->had_link && !drive_linked(b, now))) {
+        bench_cancel(b);
+        return;
+    }
+    const char *reason = b->holding ? drive_objection(b, now) : NULL;
+    if (reason) drive_refuse(b, now, reason);
+}
+
+static bool drive_input(bench_state_t *b, unsigned seq, bench_controls_t c, int64_t now) {
+    if (b->stopped || now < b->last_usb || now - b->last_usb >= BENCH_USB_US ||
+        seq != b->sequence % DRIVE_LAST_NUMBER + 1 || !drive_in_range(b, c)) {
+        bench_cancel(b);
+        return false;
+    }
+    drive_hear(b, now);
+    if (!bench_centered(c)) b->neutral_since = 0;
+    else if (!b->neutral_since) b->neutral_since = now;
+    if (c.arm) drive_switch_high(b, now);
+    else drive_switch_low(b, now, c.throttle);
+    b->sequence = seq;
+    b->last_usb = now;
+    c.arm = b->armed_request;
+    if (b->throttle_cut) c.throttle = bench_idle.throttle;
+    b->request = c;
+    return true;
+}
+static bool drive_line(bench_state_t *b, const char *line, int64_t now) {
+    unsigned seq;
+    bench_controls_t c;
+    if (bench_parse(line, &seq, &c)) return drive_input(b, seq, c, now);
+    bench_cancel(b);
+    return false;
+}
+
+/* "ready" while the drone has not confirmed yet, "armed" from then on, which is when the sticks are free. */
+static void drive_ack(const bench_state_t *b, int64_t now, char line[64]) {
+    bench_answer(b, drive_linked(b, now), b->arm_confirmed ? "armed" : drive_objection(b, now), now, line);
+}
+
+static void drive_sticks(const bench_state_t *b, const uint8_t uid[4], uint8_t counter, uint8_t data[LORA_BYTES]) {
+    const bench_controls_t *c = &b->request;
+    const uint16_t sticks[4] = {elrs_stick(c->roll), elrs_stick(c->pitch), elrs_stick(c->throttle), elrs_stick(c->yaw)};
+    elrs_drive_sticks(uid, counter, sticks, b->armed_request, c->horizon, b->tlm.confirm, data);
+}
