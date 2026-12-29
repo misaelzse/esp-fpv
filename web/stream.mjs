@@ -1,6 +1,7 @@
 // Decoder for the C5VRX groundstation USB row format. See README.md for the wire reference.
 import {Tuner, caption} from './tuner.mjs';
 import {CELLS, ChromaPlane, fieldsOf, hasColor} from './color.mjs';
+import {readSignal, signalLength} from './signal-line.mjs';
 
 // table[256 * k + n] is the remainder of byte n followed by k zero bytes, so
 // that one step can take four bytes.
@@ -23,18 +24,20 @@ export function crc16(data, start = 0, end = data.length) {
 }
 
 const word = (bytes, at) => bytes[at] | bytes[at + 1] << 8;
-const MAX_PACKET = 10 + 1024 + 2;
+const MAX_ROW = 10 + 1024 + 2, MAX_SIGNAL = 16 + 2720 + 2;
 const LOWER_HALF = 8; // the row of an interlaced picture lies half a row lower
 
 // Keep at most one partial packet between reads. A damaged length can never reserve
 // memory, and a failed CRC cannot hide a complete packet nested in the damaged one.
 export class Stream {
-  constructor(onRow, onText = () => {}, onColor = null) {
+  // onSignal takes whole lines of the received signal (signal-line.mjs). Without it they are looked for as damaged rows.
+  constructor(onRow, onText = () => {}, onColor = null, onSignal = null) {
     this.row = onRow;
     this.color = onColor;
+    this.signal = onSignal;
     this.line = onText;
-    this.storage = new Uint8Array(8192 + MAX_PACKET);
-    this.good = this.colorRows = this.bad = this.invalid = 0;
+    this.storage = new Uint8Array(8192 + (onSignal ? MAX_SIGNAL : MAX_ROW));
+    this.good = this.colorRows = this.signalLines = this.bad = this.invalid = 0;
     this.boundary();
   }
 
@@ -89,6 +92,22 @@ export class Stream {
               }
               this.bad++;
             }
+            this.discardLine = true;
+          } else if (this.signal && b[at + 1] === 0x57) {
+            if (at + 16 > this.length) break;
+            const length = signalLength(b, at);
+            if (at + length + 2 > this.length) break;
+            if (length && crc16(b, at + 2, at + length) === word(b, at + length)) {
+              if (this.discardLine) {
+                this.text = '';
+                this.discardLine = false;
+              }
+              this.signalLines++;
+              this.signal(readSignal(b, at));
+              at += length + 2;
+              continue;
+            }
+            if (length) this.bad++; else this.invalid++;
             this.discardLine = true;
           }
         }
