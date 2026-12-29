@@ -23,15 +23,15 @@ Choose **Try without a board** for a [test card with channels](http://127.0.0.1:
 
 **Find my drone** scans the 48 channels. Compare the result with the transmitter. If the picture belongs to a different channel, press **Try next** or **Search again**. Tap the channel name for manual tuning, favorites and the last scan. The bars and tone indicate signal level. Stop recording before changing channels or size.
 
-| View | NTSC | PAL preview | Use |
+| View on usbvideo23 | NTSC | PAL preview | Use |
 | --- | --- | --- | --- |
-| **Fast** | 160 × 120 | 160 × 144 | Motion and NTSC color |
-| **Detail** | 240 × 180 | 240 × 216 | Fine details in grayscale |
-| **Settings → More sizes → Max** | 320 × 240 | 320 × 288 | Largest grayscale picture |
+| **Fast** | 160 × 240 | 160 × 288 | Motion, two fields per picture |
+| **Detail** | 240 × 240 | 240 × 288 | Finer text, three fields |
+| **Settings → More sizes → Max** | 320 × 240 | 320 × 288 | Widest image, three fields |
 
-The viewer starts with **Fast** on usbvideo14 or later to keep color available. The browser remembers a size you select once the C5 confirms it. Select **Automatic** to let the firmware choose again. It may switch to a larger grayscale picture.
+The viewer starts with **Fast** on usbvideo14 or later unless the browser remembers a confirmed choice. **Automatic** returns the choice to the board. Earlier receivers can send 160 × 120 or 240 × 180 NTSC, and 160 × 144 or 240 × 216 PAL.
 
-**Image → Signal color** needs usbvideo14 or later, 160 × 120 NTSC, 4-bit output and a stable color burst. Missing color falls back to grayscale. Use **Smooth** to reduce noise. Tap the picture to hide controls and press Escape to restore them.
+**Image → Signal color** uses NTSC 4-bit video with a stable color burst. On usbvideo23, all three widths accept color. A fresh color packet changes the size hint to **Color signal**. Without fresh color the viewer shows **Luma only**. Earlier receivers may provide color only in Fast. Use **Smooth** to reduce noise. Tap the picture to hide controls and press Escape to restore them.
 
 **Photo** and **Record** save locally without audio. Stop before closing the tab. Recording stops at five minutes or about 64 MiB. C5 captures use brightness data. USB cards retain their native color. Display filters and detection boxes stay out of the files.
 
@@ -53,6 +53,10 @@ The instruments show measured roll, pitch and relative heading. Heading is relat
 2. For the C6, use your remote and watch the four switches, two sticks and channel values. The C6 only receives.
 3. For bench control, turn the physical remote off, secure the drone without propellers and confirm the conditions. Press **Start disarmed**. Wait for the reply before using the sticks. Only a C3 with DRIVE65 in **Controls** accepts arming requests, with throttle capped at 20%. **ARM** or **R** requests arming. Wait for **ARMED** from the drone. An older board requires a second confirmation for a disarmed session.
 4. **When armed, throttle stays where you leave it.** Space centers the sticks and lowers the throttle without disarming. Use **Stop** or Esc to end control. Leaving the tab or losing focus interrupts control.
+
+Select a mode directly or press **M**. The highlight is the request. The label below it is the latest mode from the drone. A C3 answering `MODES 3` offers Angle, Horizon and Air. The drone may report Air as `AIR` or `ACRO`. A mode change resets both sticks while disarmed. Once armed it preserves the throttle. Changing modes never arms the drone. **L&R** is reserved. A two-mode board accepts an arm request only in Angle.
+
+A lost window focus ends control. The video stays visible if the C5 is still sending. The viewer can prepare the same authorized C3 when focus returns. Check the bench conditions again before choosing **Start again**. **Copy diagnostics** exports the last five session ends in this browser, including the reason, duration, longest control check gap, last command acknowledgement, mode and video state. It omits the port, binding phrase and keystrokes.
 
 Choose **Telemetry** to see the running graphs next to the image. Once disconnected, use **Save CSV** or **Review**. **Open CSV** reads a saved session offline.
 
@@ -81,15 +85,15 @@ Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127
 
 **Buscar mi dron** recorre 48 canales. Compará el resultado con el transmisor. Si aparece otra imagen, tocá **Probar otro** o **Buscar de nuevo**. Tocá el nombre del canal para sintonizar a mano, ver favoritos y revisar el último barrido. Las barras y el tono indican el nivel de señal. Detené la grabación antes de cambiar de canal o tamaño.
 
-| Vista | NTSC | Vista previa PAL | Uso |
+| Vista en usbvideo23 | NTSC | Vista previa PAL | Uso |
 | --- | --- | --- | --- |
-| **Rápido** | 160 × 120 | 160 × 144 | Movimiento y color NTSC |
-| **Detalle** | 240 × 180 | 240 × 216 | Detalles finos en gris |
-| **Ajustes → Más tamaños → Máximo** | 320 × 240 | 320 × 288 | Mayor tamaño en gris |
+| **Rápido** | 160 × 240 | 160 × 288 | Movimiento, dos campos por imagen |
+| **Detalle** | 240 × 240 | 240 × 288 | Texto fino, tres campos |
+| **Ajustes → Más tamaños → Máximo** | 320 × 240 | 320 × 288 | Mayor ancho, tres campos |
 
-Con usbvideo14 o posterior, el visor inicia en **Rápido** para conservar la posibilidad de ver en color. El navegador recuerda el tamaño que elijas cuando la C5 lo confirma. Elegí **Automático** para que vuelva a decidir el firmware. Puede pasar a una imagen más grande en gris.
+El visor arranca en **Rápido** con usbvideo14 o posterior salvo que el navegador recuerde una elección confirmada. **Automático** deja que la placa elija. Los receptores anteriores pueden entregar 160 × 120 o 240 × 180 en NTSC y 160 × 144 o 240 × 216 en PAL.
 
-**Imagen → Color de la señal** necesita usbvideo14 o posterior, NTSC de 160 × 120, salida de 4 bits y una referencia estable de color. Si falta el color se ve en gris. Usá **Suavizar** para reducir ruido. Tocá la imagen para ocultar los controles y presioná Escape para recuperarlos.
+**Imagen → Color de la señal** usa NTSC a 4 bits con una referencia estable de color. En usbvideo23 los tres anchos admiten color. El indicador cambia a **Color recibido** cuando llega información reciente de color y a **Solo brillo** cuando vence. Algunos receptores anteriores solo dan color en Rápido. Usá **Suavizar** para reducir el ruido. Tocá la imagen para ocultar los controles y presioná Escape para mostrarlos.
 
 **Foto** y **Grabar** guardan archivos locales sin audio. Detené la grabación antes de cerrar la pestaña. Se detiene a los cinco minutos o cerca de 64 MiB. Las capturas de la C5 usan el brillo. Las capturadoras conservan el color original. Los filtros y los recuadros de detección quedan fuera de los archivos.
 
@@ -112,6 +116,10 @@ Los instrumentos muestran alabeo, cabeceo y rumbo relativo a la referencia del d
 3. Para el control en banco, apagá el mando físico, sujetá el dron sin hélices y confirmá las condiciones. Tocá **Iniciar desarmado**. Esperá la respuesta antes de usar los sticks. Solo la C3 con DRIVE65 en **Controles** admite pedidos de armado, con el gas limitado al 20 %. **ARM** o **R** solicita el armado. Esperá la confirmación **ARMADO** del dron. Una placa anterior requiere otra confirmación para la sesión desarmada.
 4. **Con el dron armado, el gas queda donde lo soltás.** Espacio centra los sticks y baja el gas sin desarmar. Usá **Detener** o Esc para terminar. El control se interrumpe si cambiás de pestaña o la ventana pierde el foco.
 
+Elegí un modo o presioná **M**. El botón iluminado muestra el pedido y la línea inferior muestra el último informe del dron. Una C3 que responde `MODES 3` admite Ángulo, Horizonte y Air. El dron puede informar Air como `AIR` o `ACRO`. Al cambiar de modo con el dron desarmado, ambos sticks vuelven a reposo. Una vez armado, el gas conserva su valor. Cambiar de modo nunca arma el dron. **L&R** queda reservado. Con dos modos, la placa solo permite pedir el armado en Ángulo.
+
+Si la ventana pierde el foco, el mando se detiene. El video queda visible si la C5 sigue enviando datos. Al volver, el visor puede preparar la misma C3 autorizada. Revisá las condiciones del banco antes de tocar **Iniciar otra vez**. **Copiar diagnóstico** exporta los últimos cinco cierres de este navegador con motivo, duración, intervalo máximo entre controles, último acuse de recibo, modo y estado del video. Omite el puerto, la frase de enlace y las teclas.
+
 Abrí **Telemetría** para ver los gráficos junto a la imagen. Después de desconectar, elegí **Guardar CSV** o **Revisar**. **Abrir CSV** permite revisar una sesión local.
 
 ### Leer los indicadores
@@ -133,6 +141,10 @@ npm --prefix web run model
 npm --prefix web run portable
 node --test web/tests/*.test.mjs
 node web/tests/recording.mjs web/sample.stream
+node web/tests/colors.cjs chromium
+node web/tests/modes.cjs chromium
+node web/tests/continuity.cjs
+node web/tests/recovery.cjs
 node web/tests/smooth.cjs
 node web/tests/power.cjs
 node web/tests/continuous.cjs both both 3 sizes

@@ -4,6 +4,25 @@
 
 ## English
 
+### usbvideo23
+
+The C5 generated its own **NTSC test card** on December 29, 2026. The first two numeric columns come from the receiver's USB reports. The last columns come from replaying the five raw files through the viewer and an independent row counter. A complete picture contains each of the 240 rows at least once with the same sequence number. The interior count omits the first and last sequence of each continuous format.
+
+| Test card | Rows/s | kB/s | Complete / observed | Complete interior | CRC errors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fast · 160 × 240 · 4 bits | 7,189 | 661 | 209 / 211 | 209 / 209 | 0 |
+| Detail · 240 × 240 · 4 bits | 4,794 | 633 | 139 / 141 | 139 / 139 | 0 |
+| Max · 320 × 240 · 4 bits | 4,796 | 825 | 138 / 140 | 138 / 138 | 0 |
+| Automatic · 160 then 240 wide · 4 bits | — | — | 153 / 156 | 152 / 152 | 0 |
+| Max · 320 × 240 · 8 bits | 3,081 | 1,023 | 19 / 127 | 19 / 125 | 0 |
+
+- At 4 bits, the three fixed sizes delivered **30.0, 20.0 and 20.0 row-equivalent pictures/s** to the nearest tenth. NTSC sends 60 fields/s. Fast interleaves two fields per picture, Detail and Max interleave three. Screen updates depend on USB timing and browser workload.
+- At 8 bits the port refused 1,794 rows in that run. CRC only covers packets that arrive. The 4-bit fixed runs had zero refused rows.
+- The test pattern contained **zero color packets**. With 40 color cells every fourth field row, the [firmware calculation](../video/firmware/src/vidmode.c) gives 756, 696 and 888 kB/s at 4 bits. The color tests in Chromium and WebKit feed synthetic packets, interrupt color at 320 pixels and check its return. A live camera can still introduce noise, motion and color drift.
+- To check your own files, run `node web/tests/replay-fields.mjs *.stream` from the repository root. It compares complete pictures and row coverage without USB, timestamps or image exports. Use `node web/tests/colors.cjs chromium` for the synthetic color check.
+
+### Previous Air65 captures
+
 The XIAO ESP32-C5 received analog NTSC video from a BETAFPV Air65 on R3. The same Mac recorded the bytes and arrival times from the USB port. The five runs in this table use 160 × 120 at 4 bits per brightness sample. The runs took place at different times. Reception and scene content also changed.
 
 | USB build | Seconds | USB bytes | Valid brightness rows | CRC errors | Row-equivalent Hz |
@@ -52,6 +71,25 @@ The included `sample.stream` is a synthetic test card. The counter uses the same
 [USB format](usb-video.md) · [Receiver measurements](../video/firmware/README.md) · [Back to esp-fpv](../README.md#english)
 
 ## Español
+
+### Carta de ajuste de usbvideo23
+
+La C5 generó su propia **carta NTSC** el 29 de diciembre de 2026. Las primeras dos columnas numéricas vienen de los informes USB del receptor. Las últimas se obtuvieron al reproducir los cinco archivos originales con el visor y con un contador de filas independiente. Una imagen completa recibió las 240 filas al menos una vez bajo el mismo número de secuencia. El recuento interior excluye la primera y la última secuencia de cada tramo con formato constante.
+
+| Carta de ajuste | Filas/s | kB/s | Completas / observadas | Interiores completas | Errores CRC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rápido · 160 × 240 · 4 bits | 7 189 | 661 | 209 / 211 | 209 / 209 | 0 |
+| Detalle · 240 × 240 · 4 bits | 4 794 | 633 | 139 / 141 | 139 / 139 | 0 |
+| Máximo · 320 × 240 · 4 bits | 4 796 | 825 | 138 / 140 | 138 / 138 | 0 |
+| Automático · ancho de 160 a 240 · 4 bits | — | — | 153 / 156 | 152 / 152 | 0 |
+| Máximo · 320 × 240 · 8 bits | 3 081 | 1 023 | 19 / 127 | 19 / 125 | 0 |
+
+- A 4 bits, los tres tamaños fijos entregaron **30,0, 20,0 y 20,0 imágenes equivalentes por segundo**, redondeadas a una décima. En NTSC llegan 60 campos por segundo. Rápido intercala dos campos por imagen y los otros dos tamaños intercalan tres. El refresco de pantalla también depende del USB y del navegador.
+- A 8 bits, el puerto rechazó 1 794 filas en esta prueba. El CRC solo comprueba los paquetes recibidos. En los tres tamaños fijos a 4 bits hubo cero filas rechazadas.
+- La carta contenía **cero paquetes de color**. Con 40 muestras de color cada cuatro filas del campo, el [cálculo del firmware](../video/firmware/src/vidmode.c) da 756, 696 y 888 kB/s a 4 bits. Las pruebas de Chromium y WebKit mandan paquetes sintéticos, interrumpen el color a 320 píxeles y verifican su regreso. Una cámara real puede introducir ruido, movimiento y cambios de tono.
+- Para comprobar tus propios archivos, ejecutá `node web/tests/replay-fields.mjs *.stream` desde la raíz del repositorio. Compara las imágenes completas y las filas sin usar USB, marcas de tiempo ni exportar imágenes. Para probar color sintético usá `node web/tests/colors.cjs chromium`.
+
+### Capturas anteriores del Air65
 
 La XIAO ESP32-C5 recibió video analógico NTSC de un BETAFPV Air65 en R3. La misma Mac registró los bytes y los tiempos de llegada por USB. Las cinco tomas de esta tabla usan 160 × 120 a 4 bits por muestra de brillo. Las pruebas se hicieron en distintos momentos. También cambiaron la recepción y el contenido de la escena.
 

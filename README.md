@@ -61,9 +61,9 @@ For video and radio together on a computer, connect **two boards** with separate
 
 | Function | Status | Verified with |
 | --- | --- | --- |
-| Live NTSC color, 160 × 120 | Working | Chrome, XIAO ESP32-C5, Air65 on R3 |
+| Live NTSC color, 160 × 120 on v21 | Working | Chrome, XIAO ESP32-C5, Air65 on R3 |
 | Automatic channel search | Experimental | C5 and Air65 |
-| Grayscale, 240 × 180 and 320 × 240 | Experimental | C5 test picture |
+| NTSC, 160 × 240, 240 × 240 and 320 × 240 on v23 | Experimental | C5 test card for luma, synthetic color in the browser |
 | PAL up to 320 × 288 | Preview | Simulated video transmitter |
 | Remote channels | Experimental | ESP32-C6FH4 and LiteRadio 3 at rest |
 | C6 telemetry | Preview | Simulated radio signals |
@@ -80,7 +80,7 @@ For video and radio together on a computer, connect **two boards** with separate
 
 ![Channel selector with the test card](docs/media/channels-en.png)
 
-Use **Fast** for 160 × 120. For NTSC color, open **Image** and enable **Signal color**. Photos and clips stay on the computer. For local object detection, run `npm ci --prefix web --ignore-scripts` and `npm --prefix web run model` once, then reload the page. [Viewer guide](web/README.md#english)
+With usbvideo23, choose **Fast** for motion at 160 × 240, **Detail** for text at 240 × 240, or **Max** at 320 × 240 in Settings. All three accept NTSC color. Check **Image → Signal color** to see if the receiver has a color signal. Photos and clips stay on the computer. For local object detection, run `npm ci --prefix web --ignore-scripts` and `npm --prefix web run model` once, then reload the page. [Viewer guide](web/README.md#english)
 
 ### Set up control
 
@@ -88,7 +88,8 @@ Use **Fast** for 160 × 120. For NTSC color, open **Image** and enable **Signal 
 2. Follow the [radio firmware guide](docs/usb-radio.md#firmware) for the C3 or ESP8266. Keep the video port separate. For both functions, connect live video first.
 3. Open **Controls**. Choose the board, click **Connect** and select its USB port. For a new profile, choose **Link** and enter your equipment’s ExpressLRS binding phrase. On the ESP8266 hold **FLASH** while saving.
 4. **Profile saved** means the radio is still off. Confirm the bench conditions and press **Start disarmed**. The sticks unlock when the drone replies. Only a C3 with DRIVE65 in **Controls** accepts arming requests, with throttle capped at 20%. **ARM** or **R** requests arming. Wait for **ARMED** from the drone. An older board requires a second confirmation for a disarmed session.
-5. With the drone armed, throttle holds its last value. Space returns to minimum throttle and keeps it armed. **Stop** or Esc ends the session. The session also ends 0.28 seconds after the last command. [Radio limits](docs/usb-radio.md#limits)
+5. Select a mode with its button or **M**. The selected mode lights up. The line below it shows the actual reply from the aircraft. **Air** requires a C3 that reports three modes. **L&R** is reserved.
+6. With the drone armed, throttle holds its last value. Space returns to minimum throttle and keeps it armed. **Stop** or Esc ends the session. The session also ends 0.28 seconds after the last command. [Radio limits](docs/usb-radio.md#limits)
 
 ![Bench sticks and telemetry with a simulated C3 and drone](docs/media/control-en.png)
 
@@ -111,6 +112,8 @@ The C5 reads [40 million samples per second](video/firmware/src/vidcap.h), follo
 The control panel sends stick positions to the C3 over USB. The C3 encodes them as ExpressLRS packets. The preview shows link quality, mode and battery voltage from the return path. Range and transmit power are unspecified.
 
 ### Video performance
+
+The [usbvideo23 test card](docs/video-measurements.md#usbvideo23) delivered 30.0, 20.0 and 20.0 row-equivalent pictures per second in Fast, Detail and Max at 4 bits. A field updates part of the image every 1/60 s on NTSC. Each picture spans two or three fields. The figures below come from earlier builds.
 
 Air65 on R3, NTSC, 160 × 120. Each rate is the number of brightness rows per second divided by 120.
 
@@ -235,9 +238,9 @@ Para usar video y radio juntos en una computadora, conectá **dos placas** con c
 
 | Función | Estado | Verificado con |
 | --- | --- | --- |
-| NTSC en color, 160 × 120 | Funciona | Chrome, XIAO ESP32-C5 y Air65 en R3 |
+| NTSC en color, 160 × 120 con v21 | Funciona | Chrome, XIAO ESP32-C5 y Air65 en R3 |
 | Búsqueda automática de canal | Experimental | C5 y Air65 |
-| Escala de grises, 240 × 180 y 320 × 240 | Experimental | Carta de ajuste de la C5 |
+| NTSC, 160 × 240, 240 × 240 y 320 × 240 con v23 | Experimental | Brillo con carta de ajuste de la C5 y color sintético en el navegador |
 | PAL hasta 320 × 288 | Vista previa | Transmisor de video simulado |
 | Canales del mando | Experimental | ESP32-C6FH4 y LiteRadio 3 en reposo |
 | Telemetría en la C6 | Vista previa | Señales simuladas |
@@ -254,7 +257,7 @@ Para usar video y radio juntos en una computadora, conectá **dos placas** con c
 
 ![Selector de canales con la carta de ajuste](docs/media/channels-es.png)
 
-Usá **Rápido** para 160 × 120. Para ver NTSC en color, abrí **Imagen** y activá **Color de la señal**. Las fotos y los clips quedan en la computadora. Para detectar objetos localmente, ejecutá `npm ci --prefix web --ignore-scripts` y `npm --prefix web run model` una vez y recargá la página. [Guía del visor](web/README.md#español)
+Con usbvideo23, elegí **Rápido** para movimiento a 160 × 240, **Detalle** para leer texto a 240 × 240 o **Máximo** a 320 × 240 en Ajustes. Los tres admiten color NTSC. En **Imagen → Color de la señal** podés ver si la C5 está recibiendo color. Las fotos y los clips quedan en la computadora. Para detectar objetos localmente, ejecutá `npm ci --prefix web --ignore-scripts` y `npm --prefix web run model` una vez y recargá la página. [Guía del visor](web/README.md#español)
 
 ### Configurar el control
 
@@ -262,7 +265,8 @@ Usá **Rápido** para 160 × 120. Para ver NTSC en color, abrí **Imagen** y act
 2. Seguí la [guía del firmware de radio](docs/usb-radio.md#grabar-el-firmware) para la C3 o la ESP8266. Dejá el puerto de video separado. Para usar las dos funciones, conectá primero el video en vivo.
 3. Abrí **Controles**. Elegí la placa, tocá **Conectar** y seleccioná su puerto USB. Para crear un perfil, elegí **Enlazar** y escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar.
 4. **Perfil guardado** indica que la radio sigue apagada. Confirmá las condiciones del banco y tocá **Iniciar desarmado**. Los sticks se habilitan cuando el dron responde. Solo la C3 con DRIVE65 en **Controles** admite pedidos de armado, con el gas limitado al 20 %. **ARM** o **R** solicita el armado. Esperá la confirmación **ARMADO** del dron. Una placa anterior requiere otra confirmación para la sesión desarmada.
-5. Con el dron armado, el gas conserva su último valor. Espacio lo baja al mínimo y sigue armado. **Detener** o Esc termina la sesión. La sesión también termina 0,28 segundos después del último comando. [Límites de la radio](docs/usb-radio.md#límites)
+5. Elegí el modo con su botón o con **M**. Se ilumina el elegido y debajo aparece lo que informa el dron. **Air** requiere una C3 que anuncie tres modos. **L&R** queda reservado.
+6. Con el dron armado, el gas conserva su último valor. Espacio lo baja al mínimo y sigue armado. **Detener** o Esc termina la sesión. La sesión también termina 0,28 segundos después del último comando. [Límites de la radio](docs/usb-radio.md#límites)
 
 ![Sticks y telemetría con C3 y dron simulados](docs/media/control-es.png)
 
@@ -285,6 +289,8 @@ La C5 lee [40 millones de muestras por segundo](video/firmware/src/vidcap.h), si
 El panel manda la posición de los sticks a la C3 por USB. La C3 la codifica en paquetes ExpressLRS. La vista previa muestra calidad del enlace, modo y voltaje de batería en el retorno. Alcance y potencia de transmisión sin especificar.
 
 ### Rendimiento del video
+
+La [carta de ajuste de usbvideo23](docs/video-measurements.md#carta-de-ajuste-de-usbvideo23) entregó 30,0, 20,0 y 20,0 imágenes equivalentes por segundo en Rápido, Detalle y Máximo a 4 bits. En NTSC cada campo actualiza parte de la imagen cada 1/60 s. Una imagen ocupa dos o tres campos. Las medidas siguientes corresponden a versiones anteriores.
 
 Air65 en R3, NTSC, 160 × 120. Cada frecuencia se calcula dividiendo por 120 las filas de brillo recibidas por segundo.
 
