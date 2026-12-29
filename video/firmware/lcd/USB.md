@@ -64,9 +64,9 @@ La prueba de escritorio pasa por el receptor cuatro cuadros generados por nivel 
 | Files · earlier test clip / Archivos · prueba anterior | 408,872 bytes · MJPEG 224 × 168 · 114 frames / cuadros · identical SHA-256 / SHA-256 idéntico |
 | First Control beacon after silence / Primer aviso de Control tras el silencio | Files 7.83 s · Video 8.53 s |
 
-The start-up test uses the saved B1 profile. A separate USB test used a local bridge between Chromium and the physical board. The copy test reads a previously recorded test card. No formatting or new recording is required. A new live RF check is still pending.
+The start-up test uses the saved B1 profile. A separate USB test used a local bridge between Chromium and the physical board. The copy test reads a previously recorded test card. No formatting or new recording is required. Live analog video on the LCD was checked by eye. This page has no measurement of its range or sensitivity.
 
-La prueba de arranque usa el perfil guardado B1. La prueba USB usó un puente local entre Chromium y la placa real. La copia lee una carta de prueba grabada antes. Se puede repetir sin formatear ni iniciar otra grabación. Queda pendiente otra comprobación con video por radio.
+La prueba de arranque usa el perfil guardado B1. La prueba USB usó un puente local entre Chromium y la placa real. La copia lee una carta de prueba grabada antes. Se puede repetir sin formatear ni iniciar otra grabación. El video analógico en vivo se comprobó a la vista en la pantalla. Esta página no tiene mediciones de alcance ni de sensibilidad.
 
 ## Measurements / Mediciones
 

@@ -117,7 +117,7 @@ def sources():
         'tools/lcd-art.mjs','video/firmware/tests/card/*.h',
         'video/firmware/lcd/README.md','video/firmware/lcd/USB.md','video/firmware/lcd/CMakeLists.txt',
         'video/firmware/lcd/assemble.sh','video/firmware/lcd/partitions.csv','video/firmware/lcd/sdkconfig.defaults',
-        'video/firmware/lcd/target.py','video/firmware/lcd/main/CMakeLists.txt',
+        'video/firmware/lcd/target.py','video/firmware/lcd/image/*','video/firmware/lcd/image/licenses/*','video/firmware/lcd/main/CMakeLists.txt',
         *('video/firmware/lcd/'+part+'/*.'+kind for part in ('main','receiver') for kind in ('c','h')),
         'video/firmware/*','video/firmware/image/*','video/firmware/image/licenses/*','video/firmware/src/*','video/firmware/tests/*',
         *('ios/'+folder+'/**/*'+kind for folder in ('App','Tests','TestSupport','Config','EspFpv.xcodeproj/xcshareddata','Fixtures','ScreenTests')

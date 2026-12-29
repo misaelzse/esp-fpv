@@ -8,6 +8,38 @@
 
 The 4 MB Waveshare receives analog 5.8 GHz video on its own LCD. Power it through USB-C. It starts and tunes without a computer, Wi-Fi or a browser session. Use a supply that stays on under the board's load. The 2.4 GHz legend on the splash refers to the project's separate control radio. This receiver handles video only. Use it on the bench with the aircraft disarmed and the propellers removed.
 
+### Write the ready program
+
+[`image/`](image) holds the program ready to write, version `5.0.0-lcd1`, built from the source in this folder. It is only for the Waveshare ESP32-C5-LCD-1.47 with 4 MB. The commands are for macOS and Linux and need Python 3.10 or newer.
+
+1. Close the viewer. Unplug the board, hold **BOOT**, plug USB in and release **BOOT**. Set `PORT` to its port, for example `export PORT=/dev/cu.usbmodem101` on a Mac or `export PORT=/dev/ttyACM0` on Linux.
+2. From the repository root, install esptool 5 and check the files.
+
+```sh
+cd video/firmware/lcd/image
+python3 -m venv "$HOME/esptool-env"
+. "$HOME/esptool-env/bin/activate"
+python3 -m pip install "esptool>=5"
+shasum -a 256 -c SHA256SUMS
+```
+
+3. Back up the whole flash. Keep the copy private, it can contain passwords.
+
+```sh
+umask 077
+python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after watchdog-reset read-flash 0 ALL "$HOME/esp-fpv-backup-lcd-$(date +%Y%m%d-%H%M%S).bin"
+```
+
+4. Repeat step 1 and write the program. The bootloader and the partition table of the manufacturer stay in place.
+
+```sh
+python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after watchdog-reset write-flash 0x10000 c5vrx5.bin
+```
+
+This is the command verified on the board. On a board with another partition table, put `write-flash @flash_args` in place of `write-flash 0x10000 c5vrx5.bin`. That also replaces the bootloader and the table, and the data of the earlier program can become inaccessible.
+
+To go back, repeat step 1 and write your copy with the same options: `write-flash 0 BACKUP.bin`.
+
 ### Tune with BOOT
 
 Keep the USB connector on the left. Release BOOT during power-up. A hold lasts about 0.7 s. Two dots on screen mean two quick taps within 0.35 s. The yellow line means hold.
@@ -52,6 +84,38 @@ Insert the card with power off. A mounted card is needed to save settings or rec
 ## Español
 
 La Waveshare de 4 MB recibe video analógico de 5,8 GHz en su propia pantalla. Se alimenta por USB-C. Funciona sin computadora, Wi-Fi ni navegador. Si usás una batería externa, comprobá que mantenga la alimentación. El rótulo de 2,4 GHz del arranque identifica la radio de control independiente del proyecto. Esta placa recibe video. Usala en banco con el dron desarmado y sin hélices.
+
+### Grabar el programa listo
+
+En [`image/`](image) está el programa listo para grabar, versión `5.0.0-lcd1`, compilado con el código de esta carpeta. Es solo para la Waveshare ESP32-C5-LCD-1.47 de 4 MB. Los comandos son para macOS y Linux y necesitan Python 3.10 o posterior.
+
+1. Cerrá el visor. Desconectá la placa, mantené **BOOT**, conectá el USB y soltá **BOOT**. Poné su puerto en `PORT`, por ejemplo `export PORT=/dev/cu.usbmodem101` en Mac o `export PORT=/dev/ttyACM0` en Linux.
+2. Desde la raíz del repositorio, instalá esptool 5 y comprobá los archivos.
+
+```sh
+cd video/firmware/lcd/image
+python3 -m venv "$HOME/esptool-env"
+. "$HOME/esptool-env/bin/activate"
+python3 -m pip install "esptool>=5"
+shasum -a 256 -c SHA256SUMS
+```
+
+3. Guardá una copia de toda la flash. Tenela en un lugar privado, porque puede contener claves.
+
+```sh
+umask 077
+python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after watchdog-reset read-flash 0 ALL "$HOME/esp-fpv-backup-lcd-$(date +%Y%m%d-%H%M%S).bin"
+```
+
+4. Repetí el paso 1 y grabá el programa. El cargador y la tabla de particiones del fabricante quedan como están.
+
+```sh
+python3 -m esptool --chip esp32c5 --port "${PORT:?}" --before no-reset --after watchdog-reset write-flash 0x10000 c5vrx5.bin
+```
+
+Este es el comando verificado en la placa. En una placa con otra tabla de particiones, poné `write-flash @flash_args` en lugar de `write-flash 0x10000 c5vrx5.bin`. Así también se reemplazan el cargador y la tabla, y los datos del programa anterior pueden quedar inaccesibles.
+
+Para volver atrás, repetí el paso 1 y grabá tu copia con las mismas opciones: `write-flash 0 COPIA.bin`.
 
 ### Sintonizar con BOOT
 

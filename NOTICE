@@ -22,8 +22,12 @@ c5vrx-groundstation by Adam Mikulášek, MIT
 
 ESP-IDF by Espressif Systems, Apache-2.0
   https://github.com/espressif/esp-idf
-  In the compiled files of video/firmware/image, with radio libraries that Espressif supplies compiled under Apache-2.0
+  In the compiled files of video/firmware/image and video/firmware/lcd/image, with radio libraries that Espressif supplies compiled under Apache-2.0
   and components under other licenses. List: video/firmware/NOTICE. Texts: video/firmware/image/licenses.
+
+FatFs by ChaN, FatFs license
+  http://elm-chan.org/fsw/ff/
+  File system of the microSD card in video/firmware/lcd/image. Text: video/firmware/lcd/image/licenses/fatfs.txt
 
 ESP-SDR by ESPARGOS, GPL-3.0-or-later
   https://github.com/ESPARGOS/esp-sdr
