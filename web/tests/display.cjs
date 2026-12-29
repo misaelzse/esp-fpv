@@ -94,6 +94,24 @@ async function main(){
     assert.equal(await page.locator('#displayGrid button').count(),48);
     assert.ok(await page.locator('#displayRecord').isDisabled());
     assert.ok(await page.locator('#displayGrid').isHidden());
+    // A sweep on the board found E7 as a candidate, but the receiver never
+    // confirmed video. The map and result can arrive without the step events.
+    await page.evaluate(()=>sim.next({sync:1,fps:'29.9',signal:76}));
+    await wait(()=>!document.getElementById('displayRecord').disabled);
+    await page.evaluate(()=>{
+      sim.send('LCD_MAP seen=ffffffffffff hits=000000400000');
+      sim.send('SCAN result=found channel=E7');
+    });
+    await wait(()=>document.getElementById('displayChannel').textContent==='E7');
+    assert.equal(await get('MHz'),'5925');
+    assert.ok(await page.locator('#displayRecord').isDisabled(),'E7 needs its own video lock');
+    assert.equal(await page.locator('#displayScale .lit').count(),0);
+    assert.ok(await page.locator('#displayGrid').isHidden());
+    await page.evaluate(()=>sim.next({chan:'E7',mhz:5925,sync:0,signal:-1,fps:'0.0'}));
+    await page.evaluate(()=>sim.next({chan:'B1',mhz:5733}));
+    await wait(()=>document.getElementById('displayChannel').textContent==='B1');
+    assert.ok(await page.locator('#displayRecord').isDisabled());
+    assert.deepEqual(await writes(),[]);
     // Manual tuning holds the requested channel even with auto initially enabled.
     assert.ok(await page.locator('#displayAuto').isChecked());
     await click('Next');

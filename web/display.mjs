@@ -403,12 +403,12 @@ export function setupDisplay(locale,videoInUse){
       state=e.s;
       if(challenge&&(!canPrepare(state)||state.sd!==challenge.size))invalidate();
     }else if(e.kind==='map')map=e;
-    else if(state&&e.kind==='step'){
+    else if(state&&(e.kind==='step'||e.kind==='end')){
       if(challenge)invalidate();
       toast='';
-      state={...state,ch:e.ch,scan:true,sync:false,signal:-1};
+      // A candidate still needs its own lock, even if USB skipped every step.
+      state=link.state;
     }
-    else if(state&&e.kind==='end')state={...state,ch:e.ch,scan:false};
     else if(e.kind==='clip')clip=e;
     else return;
     render();
