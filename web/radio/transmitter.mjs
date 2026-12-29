@@ -183,10 +183,10 @@ export class Transmitter {
     clearInterval(s.clock);
     s.profile?.close();
     s.bench?.stop(reason);
+    // Written before the page is painted, which takes time and can fail.
+    const farewell=s.asked && s.send((s.bench?.lastLine?.() ?? '')+'STOP\n').catch(() => {});
     this.notify('closing');
-    if (s.asked) {
-      try { await s.send((s.bench?.lastLine?.() ?? '')+'STOP\n'); } catch {}
-    }
+    await farewell;
     try { await deadline(s.reader?.cancel(),400); } catch {}
     try { s.reader?.releaseLock(); } catch {}
     try { s.writer?.releaseLock(); } catch {}

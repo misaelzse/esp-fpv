@@ -280,13 +280,19 @@ export function bindInputs({current,active,toggle,stop,deck}) {
     pad.oncontextmenu=e=>e.preventDefault();
   });
   const keydown=e=>{
-    if (!active() || e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return;
+    if (!active()) return;
     const code=e.code;
     if (code==='Escape') {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!e.repeat) stop('stopped');
       return;
     }
+    // macOS sends no keyup for a key that is released while Command is down.
+    if (e.key==='Meta') {
+      input.held.clear();
+      highlight();
+    }
+    if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing) return;
     if (code==='KeyR' && current()?.flick) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!e.repeat && (current().switchUp || bench())) current().flick(performance.now());

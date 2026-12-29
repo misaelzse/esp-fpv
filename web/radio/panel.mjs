@@ -97,6 +97,8 @@ export function setupFlight() {
     }
     if (next!=='watch') state=freshState();
     refresh();
+    // The panel of the board grows by the check box and the start button.
+    if (transition && consoleOn && next==='ready') $('flightActions').scrollIntoView({block:'nearest'});
   }
   function help(which) {
     if (which==='unsupported') return tr('Usá Chrome o Edge de escritorio por USB, o la app Android.','Use desktop Chrome or Edge over USB, or the Android app.');
