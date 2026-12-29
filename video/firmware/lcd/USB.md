@@ -37,6 +37,37 @@ Si se corta la conexión mientras grabás, comprobá el estado en la pantalla y 
 
 Cada línea `LCD_DATA` lleva hasta 512 bytes. Los cuatro números se escriben con ocho dígitos hexadecimales en minúscula. El CRC-32/ISO-HDLC cubre el encabezado ASCII desde el tipo hasta el total inclusive, seguido de los bytes originales. Se descartan cuadros dañados. Los bloques de lectura incompletos admiten hasta tres intentos. El navegador comprueba cabecera, índice, límites de cada JPEG y cantidad de bytes antes de guardar el AVI.
 
+## Local 4:3 color / Color local en 4:3
+
+Receiver `6770e4d` · Waveshare C5 LCD 1.47 · 2026-12-29
+
+For direct viewing, select **Control**, **4:3** and **Color**. The LCD smooths the two color components over a 3 × 3 neighborhood of color cells within the same field. It keeps the original brightness samples for text and thin lines. A missing color burst stays uncolored. Wide, gray, the test card, USB Video and recording bypass this filter. Comparing Control with Video changes both the color filter and the thin-stroke processing.
+
+Para verlo en la placa, elegí **Control**, **4:3** y **Color**. La pantalla promedia los dos componentes de color en grupos de 3 × 3 celdas del mismo campo. Conserva las muestras de brillo de las letras y líneas finas. Si falta la referencia de color, el grupo queda en gris. El filtro queda inactivo en Ancho, grises, la carta, Video USB y grabación. Al comparar Control con Video también cambia la recuperación de trazos finos.
+
+| Generated NTSC / NTSC generado | Original CbCr RMS | Filtered / Filtrado | Error reduction / Reducción del error |
+| --- | ---: | ---: | ---: |
+| 12 dB | 22.87 | 13.59 | 41% |
+| 20 dB | 16.08 | 11.70 | 27% |
+| 31 dB | 14.45 | 11.20 | 22% |
+
+The host test runs four generated frames per noise level through the receiver, using the scene in the `lcd_picture` test fixture at `8bbdaad`. The error is the root mean square difference of both color components relative to the reference across the 229 × 172 active pixels. At 12 dB the mean absolute luma error in the bottom 40 rows changed from 13.25 to 13.27. Smoothing can soften small saturated objects. These figures only measure this synthetic scene.
+
+La prueba de escritorio pasa por el receptor cuatro cuadros generados por nivel de ruido, con la escena de prueba `lcd_picture` de `8bbdaad`. El error es la raíz del promedio de las diferencias al cuadrado de ambos componentes de color con la referencia en los 229 × 172 píxeles activos. A 12 dB el error absoluto medio del brillo en las 40 filas inferiores pasó de 13,25 a 13,27. El suavizado puede restar intensidad a objetos chicos de colores saturados. Estas cifras corresponden solo a esa escena sintética.
+
+| Board test / Placa | Result / Resultado |
+| --- | --- |
+| Control · manual tuning / sintonía manual | 48/48 · median / mediana 63.5 ms · max 116 ms |
+| Control · stop scan / frenar búsqueda | A1 111 ms · B2 118 ms |
+| Startup scan steps / Pasos recibidos al arrancar | 48/48 · B1 → R1…L8 → B1 |
+| Video · browser test pattern / carta en navegador | 19.6–21.6 fps · Chromium |
+| Files · earlier test clip / Archivos · prueba anterior | 408,872 bytes · MJPEG 224 × 168 · 114 frames / cuadros · identical SHA-256 / SHA-256 idéntico |
+| First Control beacon after silence / Primer aviso de Control tras el silencio | Files 7.83 s · Video 8.53 s |
+
+The start-up test uses the saved B1 profile. A separate USB test used a local bridge between Chromium and the physical board. The copy test reads a previously recorded test card. No formatting or new recording is required. A new live RF check is still pending.
+
+La prueba de arranque usa el perfil guardado B1. La prueba USB usó un puente local entre Chromium y la placa real. La copia lee una carta de prueba grabada antes. Se puede repetir sin formatear ni iniciar otra grabación. Queda pendiente otra comprobación con video por radio.
+
 ## Measurements / Mediciones
 
 Waveshare C5 LCD 1.47 · ESP-IDF `25fe69f9` · 2026-12-29 · receiver `27fa8ed`
