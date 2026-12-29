@@ -296,7 +296,7 @@ export function station(deck,tr,center,stop,videoMeasurements) {
   const select=$('cameraInput'), home=document.createComment('camera input');
   if (select) select.before(home);
   const aborts=[];
-  let startedAt, last=-Infinity, state;
+  let startedAt, last=-Infinity, state, previousArm, previousDrone, previousMode;
   function setState(next) {
     state=next;
     if(state.phase==='start') {lastEnd=null;latest=null;}
@@ -419,7 +419,10 @@ export function station(deck,tr,center,stop,videoMeasurements) {
   function paint({now,rx,v,bench,local,throttle,commandMs}) {
     const started=bench?.began;
     deck.toggleAttribute('data-c5',c5);
-    if(!rx && now-last>=150) {
+    // Keep all arm indicators in the same frame as the switch. This also
+    // expires a missing mode immediately, independent of the gauges' clock.
+    const update=now-last>=150 || v?.arm!==previousArm || v?.drone!==previousDrone || v?.mode!==previousMode;
+    if(!rx && update) {
       const feed=videoMeasurements?.(now);
       numbers(bench,v,now,throttle,feed,answers(bench,now),commandMs);
       dials(v,now,started);
@@ -430,8 +433,11 @@ export function station(deck,tr,center,stop,videoMeasurements) {
     const t=started??startedAt;
     const sec=t==null?0:Math.max(0,Math.floor((now-t)/1000));
     put(timer,pad(Math.floor(sec/60))+':'+pad(sec%60));
-    if (now-last>=150) {
+    if (update) {
       last=now;
+      previousArm=v?.arm;
+      previousDrone=v?.drone;
+      previousMode=v?.mode;
       annunciators(v,local,rx);
       videoState();
       const label=local?tr('Simulación local','Local simulation') : rx?tr('Escucha','Listen'):

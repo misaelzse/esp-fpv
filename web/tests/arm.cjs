@@ -49,6 +49,16 @@ async function switchAndSticks(page) {
   await start(page);
   assert.equal(await text(page,'armWarning'),'Bench only, propellers off. Motors may turn.');
   assert.match(await text(page,'armLimit'),/Max throttle 20 %/);
+  // Check the same paint, before a second animation frame can mask a stale 150 ms label.
+  await page.evaluate(()=>{
+    const arm=document.getElementById('armSlot');
+    const monitor=new MutationObserver(()=>{
+      const state=arm.dataset.arm;
+      if(state==='armed' || state==='silent')
+        (fixture.armPaints??=[]).push([state,document.getElementById('benchStatus').textContent]);
+    });
+    monitor.observe(arm,{attributes:true,attributeFilter:['data-arm']});
+  });
   await shot(page,'disarmed');
   await hold(page,'w',250);
   assert.equal(await throttle(page),1000,'disarmed throttle returns to rest');
@@ -57,6 +67,7 @@ async function switchAndSticks(page) {
   await becomes(page,'asking');
   await shot(page,'asking');
   await becomes(page,'armed');
+  assert.deepEqual(await page.evaluate(()=>fixture.armPaints[0]),['armed','Armed']);
   assert.equal(await text(page,'armState'),'ARMED');
   assert.match(await text(page,'benchStatus'),/Armed/);
   assert.match(await text(page,'benchGuard'),/ARMED/);
@@ -88,6 +99,7 @@ async function switchAndSticks(page) {
 async function reportStaysAway(page) {
   await page.evaluate(()=>{fixture.drive.tellsMode=false;});
   await becomes(page,'silent');
+  assert.deepEqual(await page.evaluate(()=>fixture.armPaints.at(-1)),['silent','No report']);
   assert.equal(await text(page,'armState'),'No report');
   assert.match(await text(page,'benchGuard'),/No report/);
   assert.equal((await last(page)).arm,true);
