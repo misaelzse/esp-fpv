@@ -1,6 +1,6 @@
 // Draws a PackedPicture with WebGL 2. The canvas has the size of the picture, so the shader runs once for each
 // received pixel; the browser enlarges the canvas while it puts the page together, which it does in any case.
-import {COLOR_BYTES} from './packed-picture.mjs';
+import {COLOR_BYTES, NO_ROW, SAME_ROW} from './packed-picture.mjs';
 
 const CORNERS = `#version 300 es
 void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`;
@@ -25,11 +25,13 @@ void main() {
   uint value = texelFetch(luma, ivec2(four ? place.x >> 1 : place.x, place.y), 0).r;
   float level = four ? float((place.x & 1) == 0 ? value >> 4 : value & 15u) / 15.0 : float(value) / 255.0;
   vec3 light = vec3(level) * float(row.r);
-  if (row.r != 0u && row.g != 255u) {
-    float across = clamp((float(place.x) - 1.5) / 4.0, 0.0, 39.0);
-    int left = int(across), right = min(left + 1, 39);
-    vec2 above = mix(difference(left, int(row.g)), difference(right, int(row.g)), fract(across));
-    vec2 below = mix(difference(left, int(row.b)), difference(right, int(row.b)), fract(across));
+  if (row.r != 0u && row.g != ${NO_ROW}u) {
+    int width = textureSize(luma, 0).x * (four ? 2 : 1), last = ${COLOR_BYTES - 1};
+    float across = clamp((float(place.x) + 0.5) * ${COLOR_BYTES}.0 / float(width) - 0.5, 0.0, float(last));
+    int left = int(across), right = min(left + 1, last);
+    int upper = place.y + int(row.g) - ${SAME_ROW}, lower = place.y + int(row.b) - ${SAME_ROW};
+    vec2 above = mix(difference(left, upper), difference(right, upper), fract(across));
+    vec2 below = mix(difference(left, lower), difference(right, lower), fract(across));
     vec2 c = mix(above, below, float(row.a) / 255.0) / 16.0;
     light += vec3(1.402 * c.y, -0.344136 * c.x - 0.714136 * c.y, 1.772 * c.x);
   }

@@ -2,11 +2,11 @@
 import binascii
 import struct
 
-FOUR_BITS, PAL, COLOR = 1, 2, 4
+FOUR_BITS, PAL, COLOR, LOWER_HALF = 1, 2, 4, 8
+KNOWN_FLAGS = FOUR_BITS | PAL | COLOR | LOWER_HALF
 MAGIC = b"\xc5\x56"
 CHECKSUM_BYTES = 2
 COLOR_BYTES = 40
-COLOR_SIZES = {FOUR_BITS | COLOR: (160, 120), FOUR_BITS | PAL | COLOR: (160, 144)}
 WIDEST, HIGHEST = 1024, 625
 LONGEST_LINE = 1536
 HEADER = struct.Struct("<2xBxHHH")   # flags, row, width, height
@@ -21,15 +21,15 @@ def _packet_size(data, at):
     if len(data) - at < HEADER.size:
         return None
     flags, row, width, height = HEADER.unpack_from(data, at)
-    if not 0 < width <= WIDEST or not row < height <= HIGHEST:
+    if flags & ~KNOWN_FLAGS or not 0 < width <= WIDEST or not row < height <= HIGHEST:
         return 0
     if flags & COLOR:
-        content = COLOR_BYTES if COLOR_SIZES.get(flags) == (width, height) else 0
+        content = COLOR_BYTES if flags & FOUR_BITS and width % COLOR_BYTES == 0 else 0
     elif flags & FOUR_BITS:
         content = 0 if width % 2 else width // 2
     else:
         content = width
-    return HEADER.size + content + CHECKSUM_BYTES if content and flags < 8 else 0
+    return HEADER.size + content + CHECKSUM_BYTES if content else 0
 
 
 def _is_whole(packet):

@@ -210,7 +210,9 @@ void vc_tracker_init(vc_tracker_t *t, const vc_source_t *src, const vc_config_t 
 static int unlock(vc_tracker_t *t, int err)
 {
     t->locked = false;
+    t->interlaced = t->vertical_seen = t->lower = false;
     t->in_field = false;
+    t->std = VC_STD_UNKNOWN;       /* do not finish a picture with rows from a new lock */
     if (err == VC_ERR_OVERRUN) ++t->n.overruns;
     if (err == VC_ERR_LOST) ++t->n.lost;
     return err;
@@ -233,9 +235,33 @@ static void count_lines(vc_tracker_t *t, uint32_t lines)
     while (t->in_field && t->line_in_field >= t->field_lines + FIELD_GRACE) {
         if (!t->free_run && ++t->carried > MAX_CARRIED) t->in_field = false;
         ++t->field;
+        if (t->interlaced) t->lower = !t->lower;
         t->line_in_field -= t->field_lines;
         t->field_lines = frame_lines(t) - t->field_lines;
     }
+}
+
+/* A broad pulse ended either on this line or half a line earlier. In the latter case the
+ * first picture line samples half a row lower. Demand both phases at the correct spacing:
+ * a progressive camera may also send what looks like 262 or 312 lines per field. */
+static void field_phase(vc_tracker_t *t)
+{
+    const uint32_t prev = t->at + MID_OFF - (t->period_q8 >> 9);
+    const int32_t mid = level_q8(t, prev, MID_STEPS / 2);
+    const int32_t depth = t->blank_q8 - t->sync_q8;
+    const int32_t above = mid - t->sync_q8;
+    if (t->src->write_pos(t->src->ctx) - prev > t->src->safe_bytes ||
+        depth < ACQ_DEPTH_Q8 || (3 * above > depth && 3 * above < 2 * depth)) {
+        t->interlaced = t->vertical_seen = false;
+        return;
+    }
+    t->lower = 2 * above > depth;
+    const uint32_t now = 2u * vc_lines_gone(t) - (unsigned)t->lower;
+    const uint32_t elapsed = now - t->vertical, field = frame_lines(t);
+    if (!t->in_field || !t->vertical_seen || !elapsed || elapsed % field) t->interlaced = false;
+    else if ((elapsed / field) & 1u) t->interlaced = true;
+    t->vertical = now;
+    t->vertical_seen = true;
 }
 
 static void start_field(vc_tracker_t *t)
@@ -243,9 +269,11 @@ static void start_field(vc_tracker_t *t)
     t->broad_lines = (uint8_t)t->broad;
     if (!t->in_field || t->line_in_field >= NEAR_AFTER) ++t->field;   /* else it was carried a moment ago */
     t->std = t->period_q8 < PERIOD_SPLIT ? VC_STD_NTSC : VC_STD_PAL;
+    field_phase(t);
     uint32_t half = frame_lines(t) / 2u, length = t->line_in_field + 1u;
     bool measured = t->in_field && (length == half || length == half + 1u);
     t->field_lines = measured ? frame_lines(t) - length : half;
+    if (t->interlaced) t->field_lines = half + !t->lower;
     t->in_field = true;
     t->line_in_field = 0;
     t->carried = 0;
@@ -311,7 +339,7 @@ VC_HOT int vc_next_line(vc_tracker_t *t)
         else if (!acquire(t, src->write_pos(src->ctx) - back)) return VC_ERR_NO_HSYNC;
         t->locked = true;
         t->in_field = t->free_run;
-        t->broad = t->misses = 0;
+        t->broad = t->misses = t->suspect_rows = 0;
         t->since_edge = 0;
         t->period_rest = 0;
         ++t->n.locks;
@@ -321,7 +349,10 @@ VC_HOT int vc_next_line(vc_tracker_t *t)
      * takes a tenth of their time, although the first ones may be too old for a row (vc_row_fits). */
     uint32_t lag = src->write_pos(src->ctx) - (t->edge + (t->period_q8 >> 8));
     if ((int32_t)lag > (int32_t)(src->safe_bytes - LINE_MAX)) {
-        uint32_t lines = (lag - src->safe_bytes / 2u) / (t->period_q8 >> 8) + 1u;
+        /* Preserve vertical sync after the blanking pause. No row work needs room here. */
+        uint32_t keep = src->safe_bytes / 2u;
+        if (vc_in_blanking(t) && keep > 3u * LINE_MAX) keep = src->safe_bytes - 3u * LINE_MAX;
+        uint32_t lines = (lag - keep) / (t->period_q8 >> 8) + 1u;
         if (lines > MAX_COAST) return unlock(t, VC_ERR_OVERRUN);
         int32_t skip = t->frac_q8 + (int32_t)(lines * t->period_q8);   /* < 2^31 for MAX_COAST */
         t->edge += (uint32_t)(skip >> 8);
@@ -427,6 +458,38 @@ static const uint8_t *whole_line(vc_tracker_t *t, uint32_t start)
     return (const uint8_t *)t->line + shift;
 }
 
+/* A row may start on the signal and end in noise. The next sync tip is a steady FM tone.
+ * Subtract its expected rotation before wrapping. Noise wanders even when its mean fits. */
+static VC_HOT bool pulse_present(const vc_tracker_t *t, uint32_t at)
+{
+    const uint8_t *r = t->src->ring;
+    const uint32_t m = t->src->mask;
+    const int32_t expected = (2 * t->sync_q8) >> 8;  /* 100 ns instead of 50 ns */
+    int32_t drift = 0, scatter = 0;
+    uint8_t from = phase_at(r, m, at + SYNC_OFF);
+    for (int half = 0; half < 2; ++half) {
+        for (int k = 0; k < SYNC_STEPS / 2; ++k) {
+            at += 4u;
+            uint8_t to = phase_at(r, m, at + SYNC_OFF);
+            int32_t error = (int8_t)(uint8_t)(to - from - expected);
+            drift += error;
+            scatter += abs(error);
+            from = to;
+        }
+        vc_lookups += SYNC_STEPS / 2;
+        if (!half && scatter <= (SYNC_STEPS / 2) * 18 && abs(drift) <= (SYNC_STEPS / 2) * 10)
+            return true;
+    }
+    if (scatter > SYNC_STEPS * 41 || abs(drift) > SYNC_STEPS * 12) return false;
+    if (scatter <= SYNC_STEPS * 30) return true;
+    /* A marginal tip must still stand out from the porch. */
+    const uint32_t edge = at - 4u * SYNC_STEPS;
+    const int32_t sync = level_q8(t, edge + SYNC_OFF, SYNC_STEPS);
+    const int32_t tail = level_q8(t, edge + ACQ_TIP_OFF, SYNC_STEPS);
+    const int32_t depth = t->blank_q8 - (sync > tail ? sync : tail);
+    return depth >= ACQ_DEPTH_Q8 && 2 * abs(sync - tail) <= depth;
+}
+
 int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, uint8_t *dst)
 {
     const vc_source_t *src = t->src;
@@ -438,6 +501,17 @@ int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, ui
     vr_tone_update(&t->tone, width, four_bit, t->sync_q8, t->blank_q8);
     vr_demod(&t->tone, whole_line(t, start), s_phase, dst);
     vc_lookups += ROW_LOOKUPS;
+    if (!t->free_run) {
+        const uint32_t next = at + (t->period_q8 >> 8);
+        err = need(t, next + SYNC_OFF + 4u * SYNC_STEPS + 1u, at);
+        if (err == VC_ERR_OVERRUN) return late(t);
+        if (err) return unlock(t, err);
+        if (!pulse_present(t, next)) {
+            if (src->write_pos(src->ctx) - at > src->safe_bytes) return late(t);
+            return ++t->suspect_rows >= 2 ? unlock(t, VC_ERR_LOST) : VC_NO_ROW;
+        }
+        t->suspect_rows = 0;
+    }
     /* The data must still be there after reading it. */
     const uint32_t w1 = src->write_pos(src->ctx);
     if (w1 - at > src->safe_bytes) return late(t);

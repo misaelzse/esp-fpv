@@ -9,11 +9,11 @@ final class DemoSourceTest: XCTestCase {
         defer { session.stop() }
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(session.condition, .live)
-        XCTAssertEqual([session.picture.width, session.picture.height], [160, 120])
+        XCTAssertEqual([session.picture.width, session.picture.height], [160, 240])
         XCTAssertFalse(session.picture.color.isEmpty)
         demo.showsDetail = true
         try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual([session.picture.width, session.picture.height], [240, 180])
-        XCTAssertTrue(session.picture.color.isEmpty)
+        XCTAssertEqual([session.picture.width, session.picture.height], [320, 240])
+        XCTAssertFalse(session.picture.color.isEmpty)
     }
 }

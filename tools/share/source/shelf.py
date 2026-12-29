@@ -1,5 +1,5 @@
 """The newest packet of every row, with its color. A row that is replaced before it was sent is never sent."""
-from .rows import COLOR, height_of
+from .rows import COLOR, LOWER_HALF, height_of
 
 MOST_BYTES = 8192
 
@@ -25,7 +25,7 @@ class RowShelf:
                 self.rows[row] = (self.version, self.rows[row][1] + packet)
             self._awaits_color = None
             return
-        kind = packet[2:3] + packet[6:10]
+        kind = packet[2] & ~LOWER_HALF, packet[6:10]     # the halves take turns within one picture
         if kind != self._kind:
             self.clear()
             self._kind = kind

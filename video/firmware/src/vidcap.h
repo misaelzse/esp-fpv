@@ -85,10 +85,15 @@ typedef struct {
     uint32_t since_edge;          /* lines since the last trusted edge */
     uint32_t field;               /* counts the field starts, seen or carried */
     uint32_t line_in_field;       /* lines since the last broad-pulse line */
+    uint32_t vertical;            /* last observed end of broad sync, in half lines */
     uint32_t field_lines;         /* expected length of this field: the two of a frame differ by one line */
     unsigned carried;             /* field starts counted on since one was last seen */
     uint32_t row_cost;            /* DMA bytes that arrive while one row is demodulated */
     uint8_t broad_lines;          /* PAL: 3 = first field, 2 = second */
+    uint8_t suspect_rows;         /* consecutive rows without a sound closing pulse */
+    bool vertical_seen;
+    bool interlaced;              /* opposite vertical phases seen at the right spacing */
+    bool lower;                   /* the picture lines fall half a row lower */
     vr_tone_t tone;
     uint32_t line[VR_SAMPLES / 4u + 2u];   /* a line that crosses the end of the ring, in one piece */
     vc_counters_t n;
@@ -126,7 +131,7 @@ bool vc_row_fits(const vc_tracker_t *t, uint32_t at);
 
 /* Demodulate the line at `at` into dst: vr_row_bytes(width, four_bit) bytes,
  * 0 = blanking level, top value = 100 IRE. Waits until the line is complete.
- * Returns 0, VC_NO_ROW when the DMA was faster, or a VC_ERR_*. */
+ * Returns 0, VC_NO_ROW on a suspect signal or DMA overrun, or a VC_ERR_*. */
 int vc_demod_row(vc_tracker_t *t, uint32_t at, unsigned width, bool four_bit, uint8_t *dst);
 
 /* The color of the same line: VC_CHROMA_CELLS bytes, see chroma.h. Call it

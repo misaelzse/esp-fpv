@@ -3,15 +3,14 @@ import Foundation
 /// Stands in for a source, so that the app can be tried without any hardware.
 @MainActor
 final class DemoSource: AdjustableSource {
-    /// Sizes and speeds of the board: with color when it is fast, grey when it shows detail.
+    /// Sizes and speeds of the board.
     private struct Size {
         let width: Int
         let height: Int
         let picturesPerSecond: Int
-        let hasColor: Bool
 
-        static let fast = Size(width: 160, height: 120, picturesPerSecond: 35, hasColor: true)
-        static let detail = Size(width: 240, height: 180, picturesPerSecond: 28, hasColor: false)
+        static let fast = Size(width: 160, height: 240, picturesPerSecond: 30)
+        static let detail = Size(width: 320, height: 240, picturesPerSecond: 20)
     }
 
     private static let rowsInMessage = 60
@@ -66,8 +65,8 @@ final class DemoSource: AdjustableSource {
         let grey = stride(from: 0, to: size.width, by: 2).map {
             Self.nibble(15 * points[$0].level) << 4 | Self.nibble(15 * points[$0 + 1].level)
         }
-        PacketWriter.append(grey, flags: PacketWriter.Flags.fourBitGrey, header: header, to: &message)
-        guard size.hasColor, row.isMultiple(of: Self.rowsBetweenColors) else { return }
+        PacketWriter.append(grey, flags: [.fourBits], header: header, to: &message)
+        guard row.isMultiple(of: Self.rowsBetweenColors) else { return }
         let pixelsInCell = size.width / Packet.colorCells
         let color = stride(from: 0, to: size.width, by: pixelsInCell).map { first in
             let cell = points[first..<first + pixelsInCell]
@@ -76,7 +75,7 @@ final class DemoSource: AdjustableSource {
             }
             return Self.nibble(16 * mean(\.blue) + 8) << 4 | Self.nibble(16 * mean(\.red) + 8)
         }
-        PacketWriter.append(color, flags: PacketWriter.Flags.color, header: header, to: &message)
+        PacketWriter.append(color, flags: [.fourBits, .color], header: header, to: &message)
     }
 
     private static func nibble(_ value: Double) -> UInt8 {

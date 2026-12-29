@@ -4,7 +4,7 @@ import context  # noqa: F401
 from fake_board import packet
 from source.shelf import MOST_BYTES, RowShelf, ShelfReader
 
-GREY, COLOR = 1, 5
+GREY, COLOR, LOWER_HALF = 1, 5, 8
 
 
 def grey(row, number=1, value=0, **size):
@@ -50,6 +50,13 @@ class ShelfTest(unittest.TestCase):
         while message := self.reader.take():
             last = message
         self.assertEqual(last[-132:][4], next_row - 1)
+
+    def test_both_halves_of_an_interlaced_picture_share_the_shelf(self):
+        self.shelf.put(grey(0))
+        lower = packet(GREY | LOWER_HALF, 1, 1, bytes(80)), packet(COLOR | LOWER_HALF, 1, 1, bytes([0x8F]) * 40)
+        for data in lower:
+            self.shelf.put(data)
+        self.assertEqual(self.reader.take(), grey(0) + b"".join(lower))
 
     def test_a_new_size_and_an_end_empty_the_shelf(self):
         self.shelf.put(grey(100))

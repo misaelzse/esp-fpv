@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import itertools
 import json
 import unittest
 
@@ -55,9 +56,16 @@ class RowReaderTest(unittest.TestCase):
 
     def test_what_is_no_packet(self):
         content = bytes(80)
-        wrong = [packet(8 | GREY, 1, 0, content), packet(GREY, 1, 120, content), packet(COLOR, 1, 0, bytes(40), width=240),
+        wrong = [packet(16 | GREY, 1, 0, content), packet(GREY, 1, 120, content), packet(COLOR, 1, 0, bytes(40), width=250),
                  packet(4, 1, 0, bytes(40)), packet(GREY, 1, 0, content, width=0), packet(GREY, 1, 0, content, height=626)]
         self.assertEqual(read(b"".join(wrong) + self.first)[0], [self.first])
+
+    def test_every_size_has_color_and_two_halves(self):
+        for width, height in ((160, 240), (240, 240), (320, 240), (320, 288)):
+            for half in (0, 8):
+                sent = [packet(GREY | half, 1, height - 1, bytes(width // 2), width, height),
+                        packet(COLOR | half, 1, height - 1, bytes(40), width, height)]
+                self.assertEqual(read(b"".join(sent) + self.first)[0], sent + [self.first])
 
     def test_a_line_with_other_signs_is_left_out(self):
         self.assertEqual(read(b"\x01bad\nvid\xe9o\n\ngood\n")[1], ["good"])
@@ -83,10 +91,10 @@ class ExampleSessionsTest(unittest.TestCase):
                         received += packets
                 if grey := step.get("expect", {}).get("greySha256"):
                     size = received[-1][6:10]
-                    same_size = [data for data in received if data[6:10] == size]
-                    self.assertEqual(hashlib.sha256(grey_picture(same_size)).hexdigest(), grey, name)
+                    present = list(itertools.takewhile(lambda data: data[6:10] == size, reversed(received)))
+                    self.assertEqual(hashlib.sha256(grey_picture(present[::-1])).hexdigest(), grey, name)
                     checked += 1
-        self.assertEqual(checked, 8)
+        self.assertEqual(checked, 11)
 
 
 if __name__ == "__main__":
