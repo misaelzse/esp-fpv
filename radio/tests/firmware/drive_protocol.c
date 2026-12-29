@@ -291,13 +291,19 @@ static void trifles_do_not_disarm(void) {
     commands(960000);
     assert(answers("1 1 1 armed"));
 }
-static void a_pause_while_asking_refuses(void) {
+static void a_pause_while_asking_begins_again(void) {
     open_desk();
     ask();
     command_after(184000);
-    assert(answers("1 1 0 ready"));
     command_after(192000);
-    assert(refused("slow"));
+    const int64_t begun = desk.now;
+    while (desk.now - begun < 280000) {
+        assert(answers("1 1 0 ready"));
+        command_after(COMMAND_US);
+    }
+    assert(answers("1 1 0 ready"));
+    command_after(COMMAND_US);
+    assert(answers("1 1 1 ready"));
 }
 
 /* Arm and throttle go low with the same command. Throttle stays there until the app has lowered its own. */
@@ -525,7 +531,7 @@ int main(void) {
     a_drone_that_does_not_confirm_is_refused();
     sticks_are_free_while_armed();
     trifles_do_not_disarm();
-    a_pause_while_asking_refuses();
+    a_pause_while_asking_begins_again();
     the_switch_disarms();
     arming_again_needs_a_new_report();
     a_report_can_be_older_than_the_release();

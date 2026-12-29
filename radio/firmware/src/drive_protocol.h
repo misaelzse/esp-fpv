@@ -53,10 +53,6 @@ static const char *drive_objection(const bench_state_t *b, int64_t now) {
         if (strcmp(b->tlm.mode, "ANGL*")) return "mode";
         return now - b->arm_since >= DRIVE_CONFIRM_US ? "limit" : NULL;
     }
-    /* Only before the channel goes up. While the drone is armed a browser may pause: its timer of 40 ms, 100 ms of garbage
-     * collection and 15 ms of listening on the board come close to this limit. The radio repeats the last sticks every
-     * 4 ms meanwhile, and BENCH_USB_US ends the session 90 ms later. */
-    if (b->holding && now - b->last_usb >= BENCH_PRESS_GAP_US) return "slow";
     return bench_gate(b, now);
 }
 
@@ -71,14 +67,19 @@ static void drive_refuse(bench_state_t *b, int64_t now, const char *reason) {
     drive_lower(b, now);
     if (!b->refused) b->refused = reason;
 }
+/* A pause of the app only counts before the arm channel goes up, and then the time of asking begins again. A browser pauses
+ * without a fault of the person: its timer of 40 ms, 100 ms of garbage collection and 15 ms of listening on the board come
+ * close to this limit. The radio repeats the last sticks every 4 ms meanwhile, and BENCH_USB_US ends the session. */
 static void drive_switch_high(bench_state_t *b, int64_t now) {
     const char *reason = drive_objection(b, now);
     if (reason) {
         drive_refuse(b, now, reason);
-    } else if (!b->holding) {
+    } else if (b->armed_request) {
+        return;
+    } else if (!b->holding || now - b->last_usb >= BENCH_PRESS_GAP_US) {
         b->holding = true;
         b->hold_since = now;
-    } else if (!b->armed_request && now - b->hold_since >= DRIVE_ASK_US) {
+    } else if (now - b->hold_since >= DRIVE_ASK_US) {
         b->armed_request = true;
         b->arm_since = now;
     }
