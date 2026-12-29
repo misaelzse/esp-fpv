@@ -3,7 +3,7 @@
   <img src="docs/media/wordmark.svg" alt="esp-fpv" width="364">
 </picture>
 
-**Live analog video and radio control on the bench with ESP boards, a browser and two USB cables.**
+**An early experiment towards flying a drone with ESP boards, from the web browser and native apps, over a USB or OTG cable.**
 
 [English](#english) · [Español](#español) · [Try without a board](#try-it-without-hardware) · [Set up video](#set-up-video) · [Set up control](#set-up-control)
 
@@ -203,7 +203,7 @@ Improve row coverage, bring color to Android, share the picture with an iPhone a
 
 ## Español
 
-**Video analógico en vivo y control por radio en banco con placas ESP, un navegador y dos cables USB.**
+**Un experimento temprano para volar un dron con placas ESP, desde el navegador y apps nativas, por cable USB u OTG.**
 
 Conectá una ESP32-C5 a la computadora para ver video analógico en vivo en Chrome o Edge. Sumá una ESP32-C3 en otro puerto USB para usar los sticks en pantalla y ver la telemetría en la misma ventana. En Android, conectá la placa por USB OTG. La app y el visor para Chrome están en desarrollo. **Solo para uso en banco. Sacá las hélices.**
 
