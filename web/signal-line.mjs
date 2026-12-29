@@ -171,16 +171,31 @@ class Line {
   }
 }
 
-// An overdriven white stroke can wrap by one turn, leaving a black hole between bright ends.
-// Only bridge a short run below black. Busy or noisy lines can have the same two transitions.
+// A wider white bar can wrap to a nearly constant level well below the sync tip.
+// Accept at most 3 microseconds with no more than one coarse phase step of variation.
+function flatBar(ire, k, end, unit) {
+  if (end - k > 24) return false;
+  let low = ire[k], high = low, sum = 0;
+  for (let j = k; j < end; j++) {
+    high = Math.max(high, ire[j]);
+    low = Math.min(low, ire[j]);
+    sum += ire[j];
+  }
+  return high < -55 && sum < -70 * (end - k) && high - low <= unit / 16 + .01;
+}
+
+// On a long flat bar one shoulder can be a partially sampled edge. Short holes still
+// need two bright ends. Busy or noisy lines can have the same transitions.
 function recoverWhite(ire, unit) {
   const first = 38, last = 453;    // midpoints inside the 52 microseconds of NTSC video
   let checked = false;
   for (let k = first + 1; k < last; k++) {
-    if (ire[k - 1] <= 90 || ire[k] >= -30 || ire[k + 1] >= -30) continue;
+    if (ire[k - 1] <= 20 || ire[k] >= -30 || ire[k + 1] >= -30) continue;
     let end = k + 2;
     while (end <= last && ire[end] < -30) end++;
-    if (end <= last && end - k <= 5 && ire[end] > 90 && Math.max(ire[k - 1], ire[end]) > 120) {
+    const shoulder = end - k >= 10 ? 20 : 90;
+    if (end <= last && Math.min(ire[k - 1], ire[end]) > shoulder && Math.max(ire[k - 1], ire[end]) > 120 &&
+        (end - k <= 5 || flatBar(ire, k, end, unit))) {
       if (!checked) {
         let change = 0;
         for (let j = first + 1; j <= last; j++) change += Math.min(80, Math.abs(ire[j] - ire[j - 1]));

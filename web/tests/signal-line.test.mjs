@@ -207,11 +207,11 @@ test('the stream hands lines over between text and rows, whatever the pieces are
 
 test('a short overdriven white stroke stays white, dark detail and noisy rows stay as received', () => {
   for (const steps of [16, 32]) {
-    function showStroke(length, left, right, noisy = false) {
+    function showStroke(length, left, right, noisy = false, inside = () => 192) {
       const value = [0], blank = -3 / 16, sync = blank - 40 / 256;
       for (let k = 0; k < SIGNAL.values - 1; k++) {
         const ire = k === 199 ? left : k === 200 + length ? right :
-          k >= 200 && k < 200 + length ? 192 : noisy && k % 2 ? 80 : 16;
+          k >= 200 && k < 200 + length ? inside(k - 200) : noisy && k % 2 ? 80 : 16;
         value.push((value[k] + (blank + ire / 256) * steps) & steps - 1);
       }
       const d = new LineDecoder(), r = LineDecoder.line();
@@ -223,5 +223,18 @@ test('a short overdriven white stroke stays white, dark detail and noisy rows st
     assert.deepEqual(showStroke(3, 128, 32), [-64, -64, -64]);
     assert.deepEqual(showStroke(3, 128, 144, true), [-64, -64, -64]);
     assert.deepEqual(showStroke(6, 128, 144), Array(6).fill(-64));
+    const wide = (n, inside, noisy = false) => showStroke(n, 128, 144, noisy, inside);
+    for (const n of [6, 10, 21, 24]) {
+      assert.deepEqual(wide(n, () => 176), Array(n).fill(176));
+      assert.deepEqual(wide(n, () => 0), Array(n).fill(0));
+      assert.deepEqual(wide(n, () => -32), Array(n).fill(-32));
+      assert.deepEqual(wide(n, () => 176, true), Array(n).fill(-80));
+      assert.equal(wide(n, j => j ? 176 : -48)[1], -80);
+    }
+    assert.deepEqual(wide(25, () => 176), Array(25).fill(-80));
+    assert.deepEqual(showStroke(9, 160, 48, false, () => 176), Array(9).fill(-80));
+    assert.deepEqual(showStroke(12, 160, 48, false, () => 176), Array(12).fill(176));
+    assert.deepEqual(showStroke(12, 48, 160, false, () => 176), Array(12).fill(176));
+    assert.deepEqual(showStroke(12, 160, 0, false, () => 176), Array(12).fill(-80));
   }
 });
