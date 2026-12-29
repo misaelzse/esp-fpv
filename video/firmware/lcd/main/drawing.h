@@ -9,4 +9,10 @@ static inline uint16_t lcd_rgb(unsigned r,unsigned g,unsigned b)
 }
 void text_row(uint16_t *row,int width,int y,int x,int top,int scale,const char *text,uint16_t color);
 void pattern_row(uint16_t *row, int y, int test, int view);
-void search_row(uint16_t *row, int y, int mhz, bool scan, bool wide);
+typedef struct {
+    const char *channel;
+    int mhz;
+    unsigned progress;
+    bool scan,wide,sd,pause;
+} lcd_info_t;
+void search_row(uint16_t *row,int y,const lcd_info_t *info);

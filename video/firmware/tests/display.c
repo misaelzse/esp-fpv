@@ -31,10 +31,11 @@ int main(int argc,char **argv)
     assert(lcd_rgb(255,0,0)==0x00f8&&lcd_rgb(0,255,0)==0xe007&&lcd_rgb(0,0,255)==0x1f00);
     uint16_t line[322]={0};
     FILE *out=argc>1?fopen(argv[1],"wb"):NULL;
-    if(out)fprintf(out,"P6\n320 344\n255\n");
-    for(int v=0;v<2;v++)for(int y=0;y<172;y++){
+    if(out)fprintf(out,"P6\n320 688\n255\n");
+    for(int v=0;v<4;v++)for(int y=0;y<172;y++){
         uint16_t *row=line+1;
-        if(v)search_row(row,y,5733,true,false);
+        if(v)search_row(row,y,&(lcd_info_t){.channel=v==3?"R8":"B1",.mhz=v==3?5917:5733,
+            .scan=v==1,.wide=v==3,.sd=v!=3,.progress=42});
         else pattern_row(row,y,0,0);
         assert(line[0]==0&&line[321]==0);
         if(y==78&&!v)assert(row[33]==0xf8&&row[70]==0xe007&&row[110]==0x1f00);

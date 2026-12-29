@@ -32,13 +32,13 @@ static void paint_card(void)
         uint16_t *stripe=tiles[n&1];
         for(int i=0;i<count;i++){
             uint16_t *row=&stripe[i*LCD_WIDTH];
-            if(pattern==2)search_row(row,y+i,5733,true,wide);
+            if(pattern==2)search_row(row,y+i,&(lcd_info_t){.channel="B1",.mhz=5733,.scan=true,.wide=wide,.sd=sd_status.repeated,.progress=35});
             else {
                 pattern_row(row,y+i,pattern,wide);
                 if(y+i>=136 && y+i<158){
                     for(int j=80;j<230;j++) row[j]=lcd_rgb(6,16,29);
                     char label[32];
-                    if(sd_status.found)snprintf(label,sizeof label,sd_status.repeated?"SD %lu MB":"SD %lu ?",(unsigned long)sd_status.mib);
+                    if(sd_status.found)snprintf(label,sizeof label,sd_status.repeated?"SD %lu MIB":"SD %lu -",(unsigned long)sd_status.mib);
                     else snprintf(label,sizeof label,"SD --");
                     text_row(row,320,y+i,86,140,2,label,sd_status.repeated?lcd_rgb(66,242,179):lcd_rgb(255,190,78));
                 }

@@ -64,19 +64,29 @@ void pattern_row(uint16_t *r,int y,int test,int view)
     text_row(r,320,y,235,140,2,view?"ANCHO":"4:3",ice);
 }
 
-void search_row(uint16_t *r,int y,int mhz,bool scan,bool wide)
+void search_row(uint16_t *r,int y,const lcd_info_t *info)
 {
-    char line[16];
     const uint16_t cyan=RGB(54,218,251),text=RGB(231,241,255),muted=RGB(146,170,189);
-    paint(r,0,320,RGB(6,15,25));
+    const uint16_t bg=RGB(6,15,25),line=RGB(36,56,74);
+    paint(r,0,320,bg);
     if(y>=16&&y<30)paint(r,20,24,cyan);
     text_row(r,320,y,32,16,2,"C5 / FPV",text);
-    text_row(r,320,y,wide?241:262,16,2,wide?"ANCHO":"4:3",cyan);
-    if(y==42||y==129)paint(r,20,300,RGB(40,59,78));
-    text_row(r,320,y,scan?90:73,56,3,scan?"BUSCANDO":"SIN VIDEO",text);
-    if(mhz>0)snprintf(line,sizeof line,"%4d MHZ",mhz);
-    else snprintf(line,sizeof line,"5.8 GHZ");
-    text_row(r,320,y,160-6*(int)strlen(line),91,2,line,cyan);
-    text_row(r,320,y,22,145,1,"TOQUE / BUSCAR",muted);
-    text_row(r,320,y,196,145,1,"MANTENER / VISTA",muted);
+    text_row(r,320,y,150,16,2,info->sd?"SD OK":"SD --",info->sd?cyan:muted);
+    text_row(r,320,y,info->wide?241:262,16,2,info->wide?"ANCHO":"4:3",text);
+    if(y==42)paint(r,20,300,line);
+    const char *title=info->pause?"PAUSA":(info->scan?"BUSCANDO":"SIN VIDEO");
+    text_row(r,320,y,161-9*(int)strlen(title),56,3,title,text);
+    if(y>=91&&y<105){
+        char label[22];
+        if(info->mhz>0)
+            snprintf(label,sizeof label,"%.4s  %4d MHZ",info->channel?info->channel:"--",info->mhz);
+        else snprintf(label,sizeof label,"5.8 GHZ");
+        text_row(r,320,y,161-6*(int)strlen(label),91,2,label,cyan);
+    }
+    if(y>=122&&y<125){
+        paint(r,20,300,line);
+        if(info->scan)paint(r,20,20+280*(info->progress>100?100:info->progress)/100,cyan);
+    }
+    text_row(r,320,y,22,144,1,"TOQUE / BUSCAR",muted);
+    text_row(r,320,y,196,144,1,"MANTENER / VISTA",muted);
 }

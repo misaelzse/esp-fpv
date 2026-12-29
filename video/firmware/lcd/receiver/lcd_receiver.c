@@ -33,11 +33,13 @@ static bool confirmed(void)
 static void background(bool clear,bool scan,bool crop,int freq)
 {
     int64_t start=esp_timer_get_time();
+    const lcd_info_t info={.channel=ready?rf_channel()->name:"B1",.mhz=freq,
+        .progress=scan?s_scan_progress:0,.scan=scan,.wide=crop,.sd=sd_status.repeated,.pause=paused};
     for(int y=0,n=0;y<LCD_HEIGHT;y+=LCD_ROWS,n++){
         const int lines=LCD_HEIGHT-y<LCD_ROWS?LCD_HEIGHT-y:LCD_ROWS;
         uint16_t *stripe=tile[n&1];
         if(clear)memset(stripe,0,lines*LCD_WIDTH*sizeof(*stripe));
-        else for(int i=0;i<lines;i++)search_row(&stripe[i*LCD_WIDTH],y+i,freq,scan,crop);
+        else for(int i=0;i<lines;i++)search_row(&stripe[i*LCD_WIDTH],y+i,&info);
         ESP_ERROR_CHECK(lcd_push(0,y,LCD_WIDTH,lines,stripe));
     }
     ESP_ERROR_CHECK(lcd_finish());
@@ -62,7 +64,7 @@ static void paint_task(void *ctx)
     (void)ctx;
     unsigned current=UINT32_MAX;
     int mhz=-1;
-    bool searching=false;
+    bool searching=false,stopped=false;
     for(;;){
         bool scan=s_scan_active;
         int freq=rf_channel()->freq_mhz;
@@ -70,7 +72,7 @@ static void paint_task(void *ctx)
         bool live=!paused&&(test||confirmed());
         bool crop=wide;
         unsigned mode=(live?STREAM_ON:0)|(crop?STREAM_WIDE:0)|(test?STREAM_TEST:0)|(gray?STREAM_GRAY:0);
-        if(mode!=current||(!live&&(searching!=scan||freq!=mhz))){
+        if(mode!=current||stopped!=paused||(!live&&(searching!=scan||freq!=mhz))){
             stream_set(0);
             ESP_ERROR_CHECK(lcd_finish());
             background(live,scan,crop,freq);
@@ -79,6 +81,7 @@ static void paint_task(void *ctx)
             else if(live)(void)pixel_set(0,3,1);
             else (void)pixel_set(0,1,3);
             current=mode;
+            stopped=paused;
             searching=scan;
             mhz=freq;
             if(live)stream_set(mode);
