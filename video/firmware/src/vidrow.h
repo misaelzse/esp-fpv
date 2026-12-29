@@ -6,9 +6,10 @@
  * turns the sum of a pixel into its gray value; it holds the levels of the
  * signal, so it is built again when they move.
  *
- * A pixel is the mean over 300 ns, about one period of the NTSC color carrier
- * (279 ns), which would otherwise draw a mesh over every colored area. The
- * windows of the wider sizes overlap.
+ * The NTSC color carrier (3.58 MHz) would draw a mesh over every colored area.
+ * A pixel of the size with 160 is the mean over 300 ns, about one period of the
+ * carrier. The wider sizes use three weighted steps of 75 ns, whose sum has its
+ * zero there.
  *
  * Portable C: no ESP-IDF headers; the same file builds in the host tests. */
 #pragma once
@@ -23,7 +24,7 @@ extern "C" {
 #define VR_SAMPLES 2080u         /* active samples behind a row, 160 x 13 */
 #define VR_READ (VR_SAMPLES + 4u) /* the last pixel reaches beyond them */
 #define VR_WIDTH_MAX 320u
-#define VR_TONES 1280u           /* sums of up to five steps of +-128 */
+#define VR_TONES 2304u           /* sums of up to nine steps of +-128 */
 
 typedef struct {
     uint8_t value[VR_TONES];
