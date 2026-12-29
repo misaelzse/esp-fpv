@@ -66,6 +66,9 @@ function fakeSerial() {
           }
           if (s==='\n') return clearInterval(timer);
           if (s==='\nBENCH65\n') return rig.send('BENCH65 READY 2');
+          // Without a drive session in the rig, this is a board with an older program.
+          if (s.startsWith('\nDRIVE65 ') && !rig.drive) return rig.send('ERR command');
+          if (rig.drive?.write(s)) return;
           if (s==='STOP\n') return rig.send('BEND 8 1 0 1 1');
           if (s.startsWith('B2 ')) {
             const words=s.trim().split(' ');

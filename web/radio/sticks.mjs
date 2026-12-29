@@ -144,12 +144,16 @@ export class BenchInputs {
       this.axes.throttle=power<=.02 ? 0 : power;
     }
   }
-  release(side) {
+  // Throttle stays where it is while the drone is armed, like the stick of a radio control.
+  release(side, throttleStays = false) {
     this.pads[side]=null;
     if (side) this.axes.roll=this.axes.pitch=0;
-    else this.axes.yaw=this.axes.throttle=0;
+    else {
+      this.axes.yaw=0;
+      if (!throttleStays) this.axes.throttle=0;
+    }
   }
-  tick(now, other = rest) {
+  tick(now, other = rest, throttleStays = false) {
     // Same 340 ms ramp as the earlier bench, with a slower throttle.
     const step=this.last===null ? .1 : clamp((now-this.last)/340,0);
     const delta=Math.min(.22,step);
@@ -161,10 +165,14 @@ export class BenchInputs {
       this.axes[axis]=drive ? clamp(this.axes[axis]+drive*delta) :
         held(up)||held(down) ? 0 : other[axis];
     }
-    if (!this.pads[0]) {
-      this.axes.throttle=held('KeyS') ? 0 : held('KeyW') ? clamp(this.axes.throttle+delta*.55,0) : other.throttle;
-    }
+    if (!this.pads[0]) this.axes.throttle=this.lift(held,delta*.55,other,throttleStays);
     return this.axes;
+  }
+  lift(held, step, other, stays) {
+    const now=this.axes.throttle;
+    if (held('KeyS')) return stays ? clamp(now-step,0) : 0;
+    if (held('KeyW')) return clamp(now+step,0);
+    return stays && other===rest ? now : other.throttle;
   }
 }
 export function bindInputs({current,active,toggle,stop,deck}) {
@@ -174,7 +182,8 @@ export function bindInputs({current,active,toggle,stop,deck}) {
   const outputs=pads.map(pad=>document.getElementById(pad.id+'Out'));
   const hints=[...deck.querySelectorAll('[data-key]')];
   let gamepad = new GamepadInput(), source = 'touch', choice = '', prior = '';
-  let lastPad = 'idle';
+  let lastPad = 'idle', wasArmed = false;
+  const armed = () => current()?.arm==='armed';
   const bench = () => active() && current()?.moving && !document.hidden && !document.querySelector('dialog[open]:not(#flightPanel)') && current();
   const select = type => {
     source=type;
@@ -188,7 +197,7 @@ export function bindInputs({current,active,toggle,stop,deck}) {
     if (keys===prior) return;
     prior=keys;
     const roll=axis(a.roll,b?.demand.horizon),pitch=axis(a.pitch,b?.demand.horizon);
-    const yaw=Math.round(1500+200*a.yaw),throttle=1000+Math.round(193*a.throttle);
+    const yaw=Math.round(1500+200*a.yaw),throttle=1000+Math.round(((b?.limit ?? 1193)-1000)*a.throttle);
     if (b?.moving) Object.assign(b.demand,{roll,pitch,yaw,throttle});
     dots[0].style.left=(50+38*a.yaw)+'%';
     dots[0].style.top=(88-76*a.throttle)+'%';
@@ -222,6 +231,8 @@ export function bindInputs({current,active,toggle,stop,deck}) {
   for (const el of deck.querySelectorAll('[data-method]')) el.onclick=()=>use(el.dataset.method);
   function tick(now) {
     if (!bench()) return;
+    if (wasArmed && !armed()) center();
+    wasArmed=armed();
     let sample;
     // A non-standard or ambiguous gamepad can never override the sticks.
     if (choice==='pad' || (!choice && !input.held.size && !input.pads.some(Boolean))) {
@@ -242,7 +253,7 @@ export function bindInputs({current,active,toggle,stop,deck}) {
         }
       }
     }
-    input.tick(now,sample?.axes);
+    input.tick(now,sample?.axes,wasArmed);
     update();
   }
   pads.forEach((pad,i)=>{
@@ -262,7 +273,7 @@ export function bindInputs({current,active,toggle,stop,deck}) {
     };
     pad.onpointercancel=pad.onlostpointercapture=pad.onpointerup=e=>{
       if (input.pads[i]?.id!==e.pointerId) return;
-      input.release(i);
+      input.release(i,armed());
       pad.classList.remove('held');
       update();
     };
@@ -274,6 +285,11 @@ export function bindInputs({current,active,toggle,stop,deck}) {
     if (code==='Escape') {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!e.repeat) stop('stopped');
+      return;
+    }
+    if (code==='KeyR' && current()?.flick) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!e.repeat && (current().switchUp || bench())) current().flick(performance.now());
       return;
     }
     if (!bench() || !keys.has(code) && code!=='KeyM' && code!=='Space') return;

@@ -6,6 +6,8 @@ export const transmitters = Object.freeze({
   c3: {usbVendorId:0x303a, usbProductId:0x1001, id:'CONTROLS 1', title:'ESP32-C3'},
   esp8266: {usbVendorId:0x1a86, usbProductId:0x7523, id:'ESPFPV 1 ESP8266 TX-BENCH 2', title:'ESP8266'},
 });
+// What start() opens unless it is told otherwise: the disarmed bench.
+const benchSession = Object.freeze({command:'BENCH65', ready:'BENCH65 READY 2', open:now => new Bench(now)});
 const encoder = new TextEncoder();
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
 
@@ -109,10 +111,11 @@ export class Transmitter {
       case 'profile':
         return s.profile.line(line);
       case 'start':
-        if (line !== 'BENCH65 READY 2') return this.close(line === 'ERR bench' ? 'refused' : 'wrong');
+        if (line === 'ERR command' && s.plan !== benchSession) return this.older(s);
+        if (line !== s.plan.ready) return this.close(line === 'ERR bench' ? 'refused' : 'wrong');
         clearTimeout(s.limit);
         s.phase='search';
-        s.bench=new Bench(performance.now());
+        s.bench=s.plan.open(performance.now());
         this.notify('search');
         s.clock=setInterval(() => this.tick(s),10);
         this.tick(s);
@@ -131,14 +134,24 @@ export class Transmitter {
         break;
     }
   }
+  // An older program does not know the command of this session. Nothing was transmitted, so another one can start.
+  older(s) {
+    clearTimeout(s.limit);
+    s.asked=false;
+    s.older=true;
+    s.phase='ready';
+    s.release?.();
+    this.notify('ready');
+  }
   save(phrase) {
     const s=this.session;
     return Boolean(s && !s.closing && s.phase === 'profile' && s.profile.save(phrase));
   }
-  start(confirmed,locks) {
+  start(confirmed,locks,plan=benchSession) {
     const s=this.session;
     if (!s || s.closing || s.phase !== 'ready' || confirmed !== true) return;
     s.phase='lock';
+    s.plan=plan;
     const begin = lock => {
       if (this.session !== s || s.closing) return;
       if (!lock) return this.close('busy');
@@ -147,7 +160,7 @@ export class Transmitter {
       this.notify('start');
       this.timeout(s,'timeout');
       const done=new Promise(resolve => { s.release=resolve; });
-      s.send('\nBENCH65\n').catch(() => this.fail(s,'removed'));
+      s.send('\n'+plan.command+'\n').catch(() => this.fail(s,'removed'));
       return done;
     };
     if (locks) locks.request('esp-fpv-bench-v2',{ifAvailable:true},begin).catch(() => this.fail(s,'busy'));
@@ -172,7 +185,7 @@ export class Transmitter {
     s.bench?.stop(reason);
     this.notify('closing');
     if (s.asked) {
-      try { await s.send('STOP\n'); } catch {}
+      try { await s.send((s.bench?.lastLine?.() ?? '')+'STOP\n'); } catch {}
     }
     try { await deadline(s.reader?.cancel(),400); } catch {}
     try { s.reader?.releaseLock(); } catch {}

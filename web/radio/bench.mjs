@@ -38,7 +38,7 @@ export function flightStatus({mode,disable},tr) {
   if (!mode) return '—';
   if (mode.endsWith('*')) return tr('Desarmado · Listo','Disarmed · Ready');
   if (mode.endsWith('?')) return tr('Esperando GPS','Waiting for GPS');
-  if (!mode.endsWith('!')) return '—';
+  if (!mode.endsWith('!')) return tr('Armado','Armed');
   const blocked=tr('Bloqueado','Blocked');
   if (!disable?.mask) return blocked;
   const {count,mask}=disable;
@@ -180,7 +180,7 @@ export class Bench {
     // Neither the local switch nor the board's USB acknowledgement is an
     // answer from the aircraft. Require fresh telemetry after sending.
     const confirmation = !this.moving ? '' :
-      sent && this.modeAt >= this.askedAt && mode.slice(0,-1) === expected ? 'confirmed' :
+      sent && this.modeAt >= this.askedAt && mode.replace(/[!*?]$/,'') === expected ? 'confirmed' :
       !sent || now - this.askedAt < 1600 ? 'requested' : 'unconfirmed';
     return {
       confirmation,

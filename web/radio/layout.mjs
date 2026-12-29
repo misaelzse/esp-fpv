@@ -145,6 +145,7 @@ export function layout() {
             <button id="flightHorizon" aria-pressed="false" aria-describedby="flightConfirm" aria-keyshortcuts="M" disabled>Ángulo</button>
             <small id="flightConfirm" role="status"></small>
           </div>
+          <div id="armSlot"></div>
           <button id="flightNeutral" aria-keyshortcuts="Space"><span data-alt="Neutral">Reposo</span><kbd data-alt="Space">Espacio</kbd></button>
         </div>
         <div id="flightMethods" role="group">

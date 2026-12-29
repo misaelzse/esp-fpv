@@ -4,6 +4,9 @@ import {Transmitter, transmitters} from './transmitter.mjs';
 import {layout, receiverView, drawModel} from './layout.mjs';
 import {neutral,flightStatus} from './bench.mjs';
 import {bindInputs} from './sticks.mjs';
+import {driveSession} from './drive.mjs';
+import {armGuard, bindArmSwitch} from './arm-switch.mjs';
+import {armTexts} from './arm-texts.mjs';
 
 const labels = {
   idle:['Elegí una placa','Choose a board'],
@@ -62,7 +65,10 @@ export function setupFlight() {
       if (tx.session) tx.close(reason);
       else if (simulate()) leaveConsole();
     }});
+  const paintArm=bindArmSwitch($('armSlot'),()=>tx.bench?.flick?.(performance.now()));
   const isRx=() => kind === 'c6';
+  // Only the ESP32-C3 has an arm switch, and only in this view.
+  const canArm=() => consoleOn && kind === 'c3';
   const device=() => isRx() ? receiver : tx;
   const name=() => isRx() ? 'ESP32-C6' : transmitters[kind].title;
   const age=ms => ms == null ? '—' : ms<1000 ? tr('ahora','now') :
@@ -142,6 +148,11 @@ export function setupFlight() {
     $('flightTitle').textContent='Radio · '+(rx?'RX':'TX')+(transmitting || phase==='watch'?' · '+name():'');
     put($('flightState'), show === 'idle' ? rx ? 'LiteRadio 3  /  AIR65' : name()+tr(' · Banco',' · Bench') : tr(...labels[show]));
     put($('flightHelp'),help(show));
+    if (phase==='ready' && tx.session?.older) {
+      put($('flightState'),armTexts[lang].older);
+      put($('flightHelp'),armTexts[lang].notes.older);
+    }
+    if (phase==='live' && tx.bench?.flick) put($('flightState'),armTexts[lang].live);
     const linking=['setup','retrySetup','saving'].includes(phase);
     if (phase==='setup') put($('flightState'),tr(...labels.setup)+' '+name());
     $('flightData').hidden=linking || !(rx || transmitting);
@@ -165,6 +176,7 @@ export function setupFlight() {
       $('benchRadio').hidden=connected;
       $('benchEnd').append($('flightStop'));
       $('flightDrive').hidden=isRx();
+      $('armSlot').hidden=!canArm();
       deck.toggleAttribute('data-monitor',rx);
       deck.toggleAttribute('data-linked',phase==='live' || phase==='watch');
     }
@@ -212,7 +224,7 @@ export function setupFlight() {
     const replies=rx ? state.replies : v?.frames??0;
     const count=replies+(replies===1?tr(' respuesta',' reply'):tr(' respuestas',' replies'));
     put($('flightCount'),rx ? state.rc+' RC  ·  '+count+'  ·  '+state.crsf+' CRSF'
-      : count+tr(' · Sin armado',' · Disarmed'));
+      : count+(v?.arm ? '' : tr(' · Sin armado',' · Disarmed')));
     if (consoleOn) paintConsole(v);
     else if (!deck.hidden) paintDeck(v);
   }
@@ -312,10 +324,12 @@ export function setupFlight() {
     $('benchGuard').hidden=isRx();
     put($('benchGuard'),phase==='search' && v ?
       tr('Conectá la batería · ','Connect battery · ')+v.searchSeconds+' s' :
-      tr('Desarmado · Solo banco','Disarmed · Bench only'));
+      armGuard(v,lang));
     $('benchSensors').hidden=!tx.active || !v;
     if (!$('benchSensors').hidden) paintSensors(v);
     if (isRx()) return;
+    if (canArm()) paintArm(v,tx.session?.older,lang);
+    put($('flightNeutral').firstElementChild,armTexts[lang].rest[v?.arm==='armed' ? 'armed' : 'key']);
     const d=target()?.demand ?? neutral;
     const angle=d.horizon ? 48 : 30;
     const [roll,pitch,yaw]=v?.attitude ??
@@ -323,7 +337,7 @@ export function setupFlight() {
     const canvas=$('benchModel');
     const key=[canvas.clientWidth,canvas.clientHeight,devicePixelRatio,roll,pitch,yaw,d.throttle].join('/');
     if (key!==poseKey) {
-      drawModel(canvas,{roll,pitch,yaw,throttle:(d.throttle-1000)/193});
+      drawModel(canvas,{roll,pitch,yaw,throttle:(d.throttle-1000)/((target()?.limit ?? 1193)-1000)});
       poseKey=key;
     }
     put($('benchPose'),v?.attitude ? tr('Postura del dron','Aircraft attitude') :
@@ -335,7 +349,7 @@ export function setupFlight() {
       put(out,text);
       out.previousElementSibling.firstElementChild.style.width=(d[channel]-1000)/10+'%';
     }
-    put($('benchAux'),'AUX1  1000  ·  AUX2  '+(d.horizon?'1500':'1000')+'  µs');
+    put($('benchAux'),'AUX1  '+(v?.switchUp?'2000':'1000')+'  ·  AUX2  '+(d.horizon?'1500':'1000')+'  µs');
     paintFeedback(v,local);
   }
   function driveView(on) {
@@ -433,7 +447,7 @@ export function setupFlight() {
   $('flightSafe').onchange=e => { $('flightStart').disabled=!e.target.checked; };
   $('flightStart').onclick=() => {
     if (!panel.open || document.hidden || playback || phase!=='ready' || !$('flightSafe').checked) return;
-    tx.start(true,navigator.locks);
+    tx.start(true,navigator.locks,canArm() && !tx.session.older ? driveSession() : undefined);
   };
   $('flightSave').onclick=() => {
     const input=$('flightSecret');

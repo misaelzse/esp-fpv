@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Drive, driveLine, driveSession, benchLimit} from '../radio/drive.mjs';
 import {neutral} from '../radio/bench.mjs';
+import {BenchInputs} from '../radio/sticks.mjs';
 import {armGuard, armLook} from '../radio/arm-switch.mjs';
 import {armTexts} from '../radio/arm-texts.mjs';
+import {Transmitter} from '../radio/transmitter.mjs';
 
 // A session and a board that answers each command as told, on a clock that a test moves.
 class Desk {
@@ -153,6 +155,17 @@ test('numbers begin again after 99999', () => {
   assert.match(desk.exchange(), /^B2 99999 /);
   assert.match(desk.exchange(), /^B2 00001 /);
 });
+test('an older program is offered the disarmed session, and transmits nothing for this one', () => {
+  const said = [], sent = [];
+  const device = new Transmitter(state => said.push(state));
+  device.session = {phase: 'ready', send: async line => sent.push(line)};
+  device.start(true, null, driveSession());
+  device.handle(device.session, 'ERR command');
+  assert.deepEqual([said.at(-1), device.session.older, device.active], ['ready', true, false]);
+  device.start(true, null);
+  assert.deepEqual(sent, ['\nDRIVE65 1200\n', '\nBENCH65\n']);
+  clearTimeout(device.session.limit);
+});
 test('every state and reason has words in both languages', async () => {
   const source = await readFile(new URL('../radio/drive.mjs', import.meta.url), 'utf8');
   const reasons = /\(ready\|armed\|([a-z|]+)\)/.exec(source)[1].split('|').concat('dropped');
@@ -173,4 +186,24 @@ test('the page says disarmed only after the drone has reported it', () => {
   assert.deepEqual(['asking', 'armed', 'disarming', 'refused'].map(guard),
     ['Disarmed', 'ARMED', 'Disarming…', 'Disarmed'].map(word => word + ' · Bench only'));
   assert.equal(armLook(undefined, false, 'en').word, 'No session');
+});
+test('throttle stays while armed and returns to rest otherwise', () => {
+  const input = new BenchInputs();
+  input.held.add('KeyW');
+  for (let ms = 0; ms <= 400; ms += 16) input.tick(ms, undefined, true);
+  const raised = input.axes.throttle;
+  assert.ok(raised > .3);
+  input.held.clear();
+  assert.equal(input.tick(420, undefined, true).throttle, raised);
+  input.held.add('KeyS');
+  input.tick(440, undefined, true);
+  assert.ok(input.axes.throttle < raised && input.axes.throttle > 0);
+  input.held.clear();
+  input.pads[0] = {id: 1, x: 0, y: 0, throttle: input.axes.throttle};
+  input.point(0, 1, 30, 0, 100);
+  const height = input.axes.throttle;
+  input.release(0, true);
+  assert.deepEqual([input.axes.yaw, input.axes.throttle], [0, height]);
+  assert.equal(input.tick(500, {yaw: 0, roll: 0, pitch: 0, throttle: .8}, true).throttle, .8, 'a real stick leads');
+  assert.equal(input.tick(520).throttle, 0);
 });

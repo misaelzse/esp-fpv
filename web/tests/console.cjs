@@ -93,6 +93,11 @@ async function exercise(engine,base) {
     assert.ok(await page.evaluate(()=>!fixture.writes.includes('\nBENCH65\n')));
     await ui('Safe').check();
     await ui('Start').click();
+    await wait(()=>document.querySelector('#flightState').textContent.includes('programa nuevo'));
+    assert.equal(await page.evaluate(()=>fixture.writes.at(-1)),'\nDRIVE65 1200\n');
+    assert.ok(await ui('Start').isDisabled());
+    await ui('Safe').check();
+    await ui('Start').click();
     await wait(()=>fixture.seq>2);
     await page.keyboard.down('ArrowLeft');
     await page.keyboard.up('ArrowLeft');
