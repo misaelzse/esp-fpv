@@ -112,7 +112,7 @@ stream.push(bytes);                                    // Uint8Array, in pieces 
 
 ### Whole signal lines
 
-With `r`, `q` or `w` the board sends lines of the received signal instead of rows, for a decoder on the computer. They hold brightness at the full rate, the color carrier and the burst. The viewer reads rows. After a start the board sends rows.
+With `r`, `q` or `w` the board sends lines of the received signal instead of rows, for a decoder on the computer. They hold brightness at the full rate, the color carrier and the burst. The board starts in rows. In the [desktop viewer](../web/README.md#whole-signal-lines) use **Image → USB video** to request signal lines. Select rows to return.
 
 | Key | A line carries | Bytes, typical | Lines per second |
 | --- | --- | ---: | ---: |
@@ -279,7 +279,7 @@ stream.push(bytes);                                    // Uint8Array, en partes 
 
 ### Líneas completas de la señal
 
-Con `r`, `q` o `w` la placa manda líneas de la señal recibida en vez de filas, para un decodificador en la computadora. Traen el brillo a la velocidad completa, la portadora de color y la ráfaga. El visor lee filas. Al arrancar, la placa manda filas.
+Con `r`, `q` o `w` la placa manda líneas de la señal recibida en vez de filas, para un decodificador en la computadora. Traen el brillo a la velocidad completa, la portadora de color y la ráfaga. La placa arranca en filas. En el [visor de escritorio](../web/README.md#líneas-completas-de-la-señal) elegí **Imagen → Video por USB** para pedir líneas de señal. Para volver elegí filas.
 
 | Tecla | Una línea lleva | Bytes, típico | Líneas por segundo |
 | --- | --- | ---: | ---: |

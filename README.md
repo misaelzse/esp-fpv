@@ -54,7 +54,7 @@ For video and radio together on a computer, connect **two boards** with separate
 
 | Platform | Video | Radio |
 | --- | --- | --- |
-| Computer, Chrome or Edge | Working in Chrome | C3 control and C6 monitor experimental · ESP8266 preview |
+| Computer, Chrome or Edge | Chrome on a Mac tested with the Air75. Edge unverified | C3 control and C6 monitor experimental · ESP8266 preview |
 | Android, Chrome over OTG | WebUSB in development | — |
 | [Android app](docs/phone-apps.md) over OTG | Color preview on simulated boards | Control and monitor preview |
 | [iPhone app](ios/README.md) | Shared view over Wi-Fi in development | — |
@@ -65,10 +65,11 @@ For video and radio together on a computer, connect **two boards** with separate
 
 | Function | Status | Verified with |
 | --- | --- | --- |
-| Live NTSC color, 160 × 120 on v21 | Working | Chrome, XIAO ESP32-C5, Air75 on R3 |
+| Live NTSC color | Working | XIAO ESP32-C5 and Air75 on R3 in Chrome. [Earlier measurements](docs/video-measurements.md#previous-air75-captures) |
 | Automatic channel search | Experimental | C5 and Air75 |
-| NTSC, 160 × 240, 240 × 240 and 320 × 240 on v23 | Experimental | C5 test card for luma, synthetic color in the browser |
+| NTSC, 160 × 240, 240 × 240 and 320 × 240 | Experimental | C5 test card for luma, synthetic color in the browser |
 | NTSC color, 320 × 240 on v30 | Experimental | Air75, C5 and C3 together in Chrome on a Mac |
+| Whole signal lines | Preview | Simulated C5 packets in Chromium and WebKit on a Mac. [Desktop viewer](web/README.md#whole-signal-lines) |
 | PAL up to 320 × 288 | Preview | Simulated video transmitter |
 | Remote channels | Experimental | ESP32-C6FH4 and radio with sticks at rest |
 | C6 telemetry | Preview | Simulated radio signals |
@@ -239,7 +240,7 @@ Para usar video y radio juntos en una computadora, conectá **dos placas** con c
 
 | Plataforma | Video | Radio |
 | --- | --- | --- |
-| PC o Mac | Funciona en Chrome | Mando C3 y monitor C6 experimentales · ESP8266 en vista previa |
+| PC o Mac | Probado con el Air75 en Chrome en una Mac. Edge sin verificar | Mando C3 y monitor C6 experimentales · ESP8266 en vista previa |
 | Android, Chrome por OTG | WebUSB en desarrollo | — |
 | [App Android](docs/phone-apps.md#español) por OTG | Vista previa en color con placas simuladas | Vista previa del control y del monitor |
 | [App iPhone](ios/README.md) | Imagen compartida por Wi-Fi en desarrollo | — |
@@ -250,10 +251,11 @@ Para usar video y radio juntos en una computadora, conectá **dos placas** con c
 
 | Función | Estado | Verificado con |
 | --- | --- | --- |
-| NTSC en color, 160 × 120 con v21 | Funciona | Chrome, XIAO ESP32-C5 y Air75 en R3 |
+| NTSC en color en vivo | Funciona | XIAO ESP32-C5 y Air75 en R3 en Chrome. [Mediciones anteriores](docs/video-measurements.md#capturas-anteriores-del-air75) |
 | Búsqueda automática de canal | Experimental | C5 y Air75 |
-| NTSC, 160 × 240, 240 × 240 y 320 × 240 con v23 | Experimental | Brillo con carta de ajuste de la C5 y color sintético en el navegador |
+| NTSC, 160 × 240, 240 × 240 y 320 × 240 | Experimental | Brillo con carta de ajuste de la C5 y color sintético en el navegador |
 | NTSC en color, 320 × 240 con v30 | Experimental | Air75, C5 y C3 juntas en Chrome en una Mac |
+| Líneas completas de la señal | Vista previa | Paquetes simulados de la C5 en Chromium y WebKit en una Mac. [Visor de escritorio](web/README.md#líneas-completas-de-la-señal) |
 | PAL hasta 320 × 288 | Vista previa | Transmisor de video simulado |
 | Canales del mando | Experimental | ESP32-C6FH4 y radio con sticks en reposo |
 | Telemetría en la C6 | Vista previa | Señales simuladas |

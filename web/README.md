@@ -33,6 +33,16 @@ In **Controls**, use the three buttons by the channel. On usbvideo23 and later, 
 
 **Image → Signal color** uses NTSC 4-bit video with a stable color burst. From usbvideo23 onward, all three widths accept color. A fresh color packet changes the size hint to **Color signal**. Without fresh color the viewer shows **Luma only**. Earlier receivers may provide color only in Fast. Use **Smooth** to reduce noise. Tap the picture to hide controls and press Escape to restore them.
 
+### Whole signal lines
+
+On a computer running the viewer, first get a picture in the normal row mode. Use **Image → USB video** with usbvideo30 or later. **16-step phase** sends more lines. **32-step phase** gives finer gray levels. **I/Q** takes over a second to refresh a still scene. The receiver sends whole samples in that mode. The browser uses a pair out of every five samples to preview their phase. NTSC can carry color. PAL is grayscale.
+
+The 640 × 480 NTSC or 640 × 576 PAL display grid combines two fields. L/s counts decoded lines, including repeat visits and excluding interpolated rows. See **Settings** for coverage in 100 ms and skipped lines. A still image can contain rows of different ages. The viewer does not measure camera delay.
+
+Select **Rows** to return. The viewer starts each connection in rows and requests them again if the decoder fails. If the receiver cannot confirm a switch, reconnect it. The choice is unavailable while recording or controlling the aircraft, and on phones pending a hardware test. Use **Open .stream** to inspect a saved signal locally. [Packet layout](../docs/usb-video.md#whole-signal-lines)
+
+### Capture
+
 **Photo** and **Record** save locally without audio. Stop before closing the tab. Recording stops at five minutes or about 64 MiB. C5 captures use brightness data. USB cards retain their native color. Display filters and detection boxes stay out of the files.
 
 ### Control or monitor
@@ -101,6 +111,16 @@ Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127
 En **Controles** elegí el ancho junto al canal. Desde usbvideo23 las computadoras arrancan en **Nítido** y los teléfonos en **Automático**. Las versiones 14 a 22 arrancan en **Rápido**. Una elección confirmada tiene prioridad. Si el USB pierde filas durante dos segundos, el visor baja un tamaño y muestra **Ajustado**. Conserva tu preferencia y mantiene el tamaño fijo mientras grabás. **Automático** deja que la placa elija. Los receptores anteriores pueden entregar 160 × 120 o 240 × 180 en NTSC y 160 × 144 o 240 × 216 en PAL.
 
 **Imagen → Color de la señal** usa NTSC a 4 bits con una referencia estable de color. Desde usbvideo23 los tres anchos admiten color. El indicador cambia a **Color recibido** cuando llega información reciente de color y a **Solo brillo** cuando vence. Algunos receptores anteriores solo dan color en Rápido. Usá **Suavizar** para reducir el ruido. Tocá la imagen para ocultar los controles y presioná Escape para mostrarlos.
+
+### Líneas completas de la señal
+
+En una computadora, primero conseguí imagen con las filas normales. Abrí **Imagen → Video por USB** con usbvideo30 o posterior. **Fase 16** envía más líneas. **Fase 32** distingue mejor los grises. **I/Q** tarda más de un segundo en renovar una escena quieta. En ese modo la placa manda todas las muestras. El navegador usa un par de cada cinco para mostrar la fase. NTSC admite color. PAL se ve en gris.
+
+La cuadrícula de 640 × 480 en NTSC o 640 × 576 en PAL combina dos campos. L/s cuenta las líneas decodificadas, incluidas las repeticiones, y excluye las filas interpoladas. En **Ajustes** podés consultar cuántas filas se renovaron en 100 ms y cuántas se omitieron. La imagen puede mezclar instantes distintos. El visor no mide la demora de la cámara.
+
+Para volver elegí **Filas de la C5**. Cada conexión empieza en filas y el visor vuelve a pedirlas si falla el decodificador. Si la placa no confirma el cambio, reconectala. El selector se bloquea al grabar o usar el mando. En teléfonos queda pendiente la prueba física. **Abrir .stream** permite analizar una señal guardada en tu equipo. [Formato de los paquetes](../docs/usb-video.md#líneas-completas-de-la-señal)
+
+### Captura
 
 **Foto** y **Grabar** guardan archivos locales sin audio. Detené la grabación antes de cerrar la pestaña. Se detiene a los cinco minutos o cerca de 64 MiB. Las capturas de la C5 usan el brillo. Las capturadoras conservan el color original. Los filtros y los recuadros de detección quedan fuera de los archivos.
 
