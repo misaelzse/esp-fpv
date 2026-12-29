@@ -6,8 +6,6 @@
 
 The XIAO ESP32-C5 received analog NTSC video from a BETAFPV Air65 on R3. The same Mac recorded the bytes and arrival times from the USB port. The five runs in this table use 160 × 120 at 4 bits per brightness sample. The runs took place at different times. Reception and scene content also changed.
 
-![Row-equivalent refresh rate by receiver build](media/usb-rates.svg)
-
 | USB build | Seconds | USB bytes | Valid brightness rows | CRC errors | Row-equivalent Hz |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | v4 | 9.9947 | 993,320 | 9,920 | 1 | 8.27 |
@@ -56,8 +54,6 @@ The included `sample.stream` is a synthetic test card. The counter uses the same
 ## Español
 
 La XIAO ESP32-C5 recibió video analógico NTSC de un BETAFPV Air65 en R3. La misma Mac registró los bytes y los tiempos de llegada por USB. Las cinco tomas de esta tabla usan 160 × 120 a 4 bits por muestra de brillo. Las pruebas se hicieron en distintos momentos. También cambiaron la recepción y el contenido de la escena.
-
-![Frecuencia equivalente por filas para cada versión del receptor](media/usb-rates.svg)
 
 | Versión USB | Segundos | Bytes por USB | Filas de brillo válidas | Errores CRC | Hz equivalentes por filas |
 | --- | ---: | ---: | ---: | ---: | ---: |

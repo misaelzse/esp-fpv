@@ -96,7 +96,15 @@ Use **Fast** for 160 × 120. For NTSC color, open **Image** and enable **Signal 
 
 ### How it works
 
-![Air65 video goes to the C5 and viewer. Stick input goes from the viewer to the C3 and drone. Telemetry follows the return path.](docs/media/how-it-works.svg)
+```text
+  DRONE                                      ESP BOARD     USB   BROWSER / APP
++---------------+                          +----------+        +-----------------------+
+| camera        | ~~~~ 5.8 GHz analog ~~~> | ESP32-C5 | -----> | picture               |
++---------------+                          +----------+        +-----------------------+
+| ELRS receiver | <~~~~~ 2.4 GHz LoRa ~~~~ | ESP32-C3 | <----- | sticks                |
+|               | ~~~~~~ telemetry ~~~~~~> |          | -----> | battery, link, mode   |
++---------------+                          +----------+        +-----------------------+
+```
 
 The C5 reads [40 million samples per second](video/firmware/src/vidcap.h), follows the analog scan lines and sends brightness and color data over USB. The viewer updates the rows as they arrive. A missing row can retain its previous contents.
 
@@ -104,7 +112,18 @@ The control panel sends stick positions to the C3 over USB. The C3 encodes them 
 
 ### Video performance
 
-![Refresh in row equivalents per second. USB builds v4, v10, v11, v14 and v21 Fast reached 8.3, 23.0, 24.7, 29.3 and 58.2 Hz.](docs/media/usb-rates.svg)
+Air65 on R3, NTSC, 160 × 120. Each rate is the number of brightness rows per second divided by 120.
+
+```text
+build    refresh rate
+    4    ######                                     8.3 Hz
+   10    ###############                           23.0 Hz
+   11    ################                          24.7 Hz
+   14    ####################                      29.3 Hz
+   21    #######################################   58.2 Hz
+         |            |            |             |
+         0           20           40            60
+```
 
 [Five Air65 recordings](docs/video-measurements.md) with the same 160 × 120 format. **Refresh** counts valid brightness rows per second divided by picture height. Conditions varied between runs.
 
@@ -251,7 +270,15 @@ Usá **Rápido** para 160 × 120. Para ver NTSC en color, abrí **Imagen** y act
 
 ### Cómo funciona
 
-![La C5 lleva el video del Air65 al visor. La C3 envía los comandos del visor al dron y devuelve la telemetría.](docs/media/como-funciona.svg)
+```text
+  DRON                                       PLACA ESP     USB   NAVEGADOR / APP
++---------------+                          +----------+        +-----------------------+
+| cámara        | ~~ 5,8 GHz analógico ~~> | ESP32-C5 | -----> | imagen                |
++---------------+                          +----------+        +-----------------------+
+| receptor ELRS | <~~~~~ 2,4 GHz LoRa ~~~~ | ESP32-C3 | <----- | palancas              |
+|               | ~~~~~~ telemetría ~~~~~> |          | -----> | batería, enlace, modo |
++---------------+                          +----------+        +-----------------------+
+```
 
 La C5 lee [40 millones de muestras por segundo](video/firmware/src/vidcap.h), sigue las líneas del video analógico y manda el brillo y el color por USB. El visor actualiza las filas a medida que llegan. Una fila faltante puede conservar el contenido anterior.
 
@@ -259,7 +286,18 @@ El panel manda la posición de los sticks a la C3 por USB. La C3 la codifica en 
 
 ### Rendimiento del video
 
-![Frecuencia equivalente por filas. Las versiones v4, v10, v11, v14 y v21 Rápido dieron 8,3, 23,0, 24,7, 29,3 y 58,2 Hz.](docs/media/usb-rates.svg)
+Air65 en R3, NTSC, 160 × 120. Cada frecuencia se calcula dividiendo por 120 las filas de brillo recibidas por segundo.
+
+```text
+versión  frecuencia
+    4    ######                                     8,3 Hz
+   10    ###############                           23,0 Hz
+   11    ################                          24,7 Hz
+   14    ####################                      29,3 Hz
+   21    #######################################   58,2 Hz
+         |            |            |             |
+         0           20           40            60
+```
 
 [Cinco grabaciones del Air65](docs/video-measurements.md#español) en el mismo formato de 160 × 120. El **refresco** se calcula dividiendo las filas de brillo válidas por segundo por la altura de la imagen. Las condiciones variaron entre pruebas.
 
