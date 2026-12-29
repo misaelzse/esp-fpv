@@ -29,7 +29,9 @@ Choose **Try without a board** for a [test card with channels](http://127.0.0.1:
 | **Detail** | 240 × 180 | 240 × 216 | Fine details in grayscale |
 | **Settings → More sizes → Max** | 320 × 240 | 320 × 288 | Largest grayscale picture |
 
-**Automatic** lets compatible firmware choose. **Image → Signal color** needs usbvideo14, 160 × 120 NTSC, 4-bit output and a stable color burst. Missing color falls back to grayscale. Use **Smooth** to reduce noise. Tap the picture to hide controls and press Escape to restore them.
+The viewer starts with **Fast** on usbvideo14 or later to keep color available. The browser remembers a size you select once the C5 confirms it. Select **Automatic** to let the firmware choose again. It may switch to a larger grayscale picture.
+
+**Image → Signal color** needs usbvideo14 or later, 160 × 120 NTSC, 4-bit output and a stable color burst. Missing color falls back to grayscale. Use **Smooth** to reduce noise. Tap the picture to hide controls and press Escape to restore them.
 
 **Photo** and **Record** save locally without audio. Stop before closing the tab. Recording stops at five minutes or about 64 MiB. C5 captures use brightness data. USB cards retain their native color. Display filters and detection boxes stay out of the files.
 
@@ -79,7 +81,9 @@ Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127
 | **Detalle** | 240 × 180 | 240 × 216 | Detalles finos en gris |
 | **Ajustes → Más tamaños → Máximo** | 320 × 240 | 320 × 288 | Mayor tamaño en gris |
 
-**Automático** deja que el firmware compatible elija. **Imagen → Color de la señal** necesita usbvideo14, NTSC de 160 × 120, salida de 4 bits y una referencia estable de color. Si falta el color se ve en gris. Usá **Suavizar** para reducir ruido. Tocá la imagen para ocultar los controles y presioná Escape para recuperarlos.
+Con usbvideo14 o posterior, el visor inicia en **Rápido** para conservar la posibilidad de ver en color. El navegador recuerda el tamaño que elijas cuando la C5 lo confirma. Elegí **Automático** para que vuelva a decidir el firmware. Puede pasar a una imagen más grande en gris.
+
+**Imagen → Color de la señal** necesita usbvideo14 o posterior, NTSC de 160 × 120, salida de 4 bits y una referencia estable de color. Si falta el color se ve en gris. Usá **Suavizar** para reducir ruido. Tocá la imagen para ocultar los controles y presioná Escape para recuperarlos.
 
 **Foto** y **Grabar** guardan archivos locales sin audio. Detené la grabación antes de cerrar la pestaña. Se detiene a los cinco minutos o cerca de 64 MiB. Las capturas de la C5 usan el brillo. Las capturadoras conservan el color original. Los filtros y los recuadros de detección quedan fuera de los archivos.
 

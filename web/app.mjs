@@ -3,7 +3,7 @@ import {setupLook} from './look.mjs';
 import {caption,exampleTuner} from './tuner.mjs';
 import {setupRadio} from './channel-ui.mjs';
 import {setupLanguage, setupMonitor} from './monitor.mjs';
-import {Picture, PictureRates, Receiver, Stream} from './stream.mjs';
+import {Picture, PictureRates, Receiver, Stream, VideoSize} from './stream.mjs';
 import {open} from './usb.mjs';
 import {Capture} from './capture.mjs';
 
@@ -84,7 +84,7 @@ function labels(phase, tuner) {
 function chooseProfile(goal) {
   const s=current;
   if (!s?.rx || capture.recording || !s.drawn || s.rx.phase!=='video') return;
-  s.rx.chooseProfile(goal,performance.now());
+  s.sizes.choose(goal,performance.now());
   render();
 }
 $('fastVideo').onclick=()=>chooseProfile('fast');
@@ -320,6 +320,7 @@ function begin(kind) {
     }
   }, text => {
     s.rx?.line(text, s.receivedAt);
+    s.sizes?.sync(s.receivedAt,capture.recording);
     // A device-side channel change can follow an old row in the same read.
     if (s.tuner && s.epoch !== s.tuner.epoch) render();
   }, color => {
@@ -330,6 +331,7 @@ function begin(kind) {
     const now = performance.now();
     s.example?.tick(now);
     s.rx?.tick(now);
+    s.sizes?.sync(now,capture.recording);
     if (s.drawn && s.rx && s.rx.phase !== 'video') clearPicture(s);
     // The next animation callback already handles expiration. A timer here
     // must not consume new rows ahead of the raw picture and its detector.
@@ -423,6 +425,9 @@ async function connect() {
     });
   }, performance.now());
   s.tuner = s.rx.tuner;
+  let store;
+  try { store = window.localStorage; } catch {}
+  s.sizes = new VideoSize(s.rx,store);
   keepScreenOn(!document.hidden);
   render();
   try {

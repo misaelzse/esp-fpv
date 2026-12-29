@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Receiver} from '../stream.mjs';
+import {Receiver,VideoSize} from '../stream.mjs';
 import {open} from '../usb.mjs';
 const auto='USBVIDEO on 160x144/120 4bit mode=fast auto=1 test=0';
 const fast=auto.replace('auto=1','auto=0');
@@ -13,6 +13,71 @@ function session(rev='5.0.0-usbvideo14',format=auto){
   rx.line(format,2);
   return {commands,rx,p:rx.profiles};
 }
+test('startup waits for a supported video profile in either order and pins Fast once',()=>{
+  const version='C5VRX5 version=5.0.0-usbvideo21';
+  for(const greeting of [[auto,version],[version,auto]]) {
+    const keys=[],rx=new Receiver(k=>keys.push(k)),sizes=new VideoSize(rx);
+    rx.line(greeting[0],0);sizes.sync(0);
+    assert.deepEqual(keys,['T']);
+    rx.line(greeting[1],10);sizes.sync(10);
+    assert.deepEqual(keys,['T','P']);
+    for(const line of [auto,fast,fast,version,auto]) {rx.line(line,20);sizes.sync(20);}
+    assert.deepEqual(keys,['T','P']);
+  }
+  const {commands,rx}=session(undefined,detail.replace('auto=0','auto=1'));
+  new VideoSize(rx).sync(4);
+  assert.deepEqual(commands,['T','P']);
+});
+test('size selection is silent on old or unknown firmware, test cards and recordings',()=>{
+  for (const [rev,format,recording] of [['5.0.0-usbvideo13',auto],['unknown',auto],
+    [undefined,'USBVIDEO on'],[undefined,auto.replace('test=0','test=1')],[undefined,auto,true]]) {
+    const {rx,commands}=session(rev,format);
+    const sizes=new VideoSize(rx);
+    sizes.sync(6,recording);sizes.sync(7,false);
+    assert.deepEqual(commands,['T']);
+  }
+  const {rx,commands}=session();
+  const sizes=new VideoSize(rx);
+  rx.line('USBVIDEO refused memory',9);
+  sizes.sync(10);
+  rx.close();sizes.sync(11);
+  assert.deepEqual(commands,['T']);
+});
+test('only an acknowledged user selection persists, including automatic',()=>{
+  const saved=new Map();
+  const store={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
+  const {rx,commands}=session();
+  const sizes=new VideoSize(rx,store);
+  // User action takes priority even when the startup step has not run.
+  assert(sizes.choose('normal',3));
+  rx.line(fast,4);sizes.sync(4);
+  assert.deepEqual(commands,['T','P','P']);
+  assert.equal(saved.size,0);
+  rx.line(detail,5);sizes.sync(5);
+  assert.deepEqual([...saved.values()],['normal']);
+  assert(sizes.choose('sharp',6));
+  rx.tick(5000);sizes.sync(5000);
+  assert.deepEqual([...saved.values()],['normal']);
+  const next=session(),restore=new VideoSize(next.rx,store);
+  restore.sync(7);next.rx.line(fast,8);restore.sync(8);next.rx.line(detail,9);restore.sync(9);
+  assert.deepEqual(next.commands,['T','P','P']);
+  assert(restore.choose('auto',10));
+  next.rx.line(auto,11);restore.sync(11);
+  assert.deepEqual([...saved.values()],['auto']);
+  const last=session();
+  new VideoSize(last.rx,store).sync(12);
+  assert.deepEqual(last.commands,['T']);
+});
+test('invalid or inaccessible storage cannot send arbitrary keys or disable size controls',()=>{
+  for(const store of [{getItem:()=>'@R3'},{getItem:()=>{throw Error('blocked');},setItem:()=>{throw Error('full');}}]){
+    const {rx,commands}=session();
+    const sizes=new VideoSize(rx,store);
+    sizes.sync(4);rx.line(fast,5);sizes.sync(5);
+    assert(sizes.choose('normal',6));
+    rx.line(detail,7);sizes.sync(7);
+    assert.deepEqual(commands,['T','P','P']);
+  }
+});
 test('only a recognized C5VRX USB video revision and a matching format report enable size selection',()=>{
   for(const [rev,fmt] of [['5.0.0',auto],['5.0.0-usbvideo9',auto],['x5.0.0-usbvideo18',fast],['5.0.0-usbvideo14','USBVIDEO on'],
     ['5.0.0-usbvideo14',auto.replace('160x','240x')],['5.0.0-usbvideo14',auto.replace('test=0','test=1')]]){

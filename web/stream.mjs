@@ -505,6 +505,50 @@ class Profiles {
   }
 }
 
+// The relative size keys are safe only after the same confirmation used by
+// the buttons. Apply one preference per connection, even if STATUS repeats.
+export class VideoSize {
+  constructor(rx, store) {
+    this.rx = rx;
+    this.key = 'esp-fpv.video.size';
+    this.store = store;
+    this.initial = 'fast';
+    try {
+      const saved = store?.getItem(this.key);
+      if (steps.includes(saved)) this.initial = saved;
+    } catch {} // Storage can be read-only or unavailable in private windows.
+  }
+  choose(goal, now) {
+    if (!this.rx.chooseProfile(goal,now)) return false;
+    this.initial = null;
+    this.remember = goal;
+    return true;
+  }
+  sync(now, recording) {
+    if (!this.initial && !this.remember) return;
+    const rx = this.rx, p = rx.profiles;
+    if (rx.closed || rx.phase === 'refused' || p.failed || p.test || recording) {
+      this.initial = this.remember = null;
+      return;
+    }
+    if (!p.supported || !rx.confirmed || p.pending || rx.tuner.busy || rx.tuner.trial) return;
+    if (this.remember) {
+      // Only save a choice the board actually reached. Multi-step commands
+      // announce intermediate sizes too.
+      if ((p.auto ? 'auto' : p.mode) === this.remember) {
+        try { this.store?.setItem(this.key,this.remember); } catch {}
+      }
+      this.remember = null;
+    }
+    if (this.initial) {
+      const goal = this.initial;
+      this.initial = null;
+      // Earlier revisions can stay on their current monochrome format.
+      if (p.version >= 14) rx.chooseProfile(goal,now);
+    }
+  }
+}
+
 // Count incoming whole pictures independently of how many times the browser
 // can repaint. The two fractional row rates describe transport and display.
 export class PictureRates {

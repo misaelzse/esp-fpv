@@ -195,6 +195,8 @@ async function run(engine){
     await page.goto(origin+'/?lang=es');
     assert(!await el('denoise').isChecked());
     await click('connect');await tick(350);
+    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','P']);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('esp-fpv.video.size')),null);
     assert(await el('denoise').isChecked());
     assert(await el('processed').isHidden());
     assert.equal(await el('scanButton').innerText(),'Buscar mi dron');
@@ -263,7 +265,7 @@ async function run(engine){
     assert.equal(await el('rate').textContent(),'','discarded the measurement before the pause');
     for(let i=0;i<9;i++){await send(burst);await tick(100);}
     assert.match(await el('rate').textContent(),/^\d+,\d fps$/);
-    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','s']);
+    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','P','s']);
     await send(bars(crc16,1,true));
     assert.equal(await raw(),gray);
     const center=await el('processed').evaluate(c=>{
@@ -281,7 +283,8 @@ async function run(engine){
     assert.equal(await el('fastVideo').getAttribute('aria-pressed'),'true');
     await click('detailVideo');await tick(280);
     await send(frame(crc16,240,180,2));await tick(300);
-    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','s','P','P']);
+    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','P','s','P']);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('esp-fpv.video.size')),'normal');
     assert.equal(await el('detailVideo').getAttribute('aria-pressed'),'true');
     assert.equal(await el('picture').evaluate(c=>c.width),240);
     assert(await el('signalColors').isHidden());
@@ -319,7 +322,8 @@ async function run(engine){
     }
     await page.setViewportSize({width:390,height:844});await tick(32);
     await click('scanButton');await tick(2250);
-    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','s','P','P','P','p','P','@A8']);
+    assert.deepEqual(await page.evaluate(()=>testFilter.commands),['T','P','s','P','P','p','P','@A8']);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('esp-fpv.video.size')),'fast');
     assert.equal(await el('screenTitle').innerText(),'No encuentro el dron');
     assert.equal(await el('scanButton').innerText(),'Buscar de nuevo');
     await shot('search-none');
