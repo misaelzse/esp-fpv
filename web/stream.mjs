@@ -295,7 +295,16 @@ export class ChromaPlane {
           (x>0 && sameMotion(data,prev,x-1,i-1,s,d)) ||
           (x<39 && sameMotion(data,prev,x+1,i+1,s,d));
         mix=confirmed?1:.20;
-      } else mix=dt>=140 || shift>=2.5 ? .60 : .25;
+      } else if (dt>=140 || shift>=2.5) mix=.60;
+      else {
+        // A repeated shade with matching or steady neighbors is likely real.
+        // Accept small sustained changes faster than isolated color noise.
+        const sample=data[x], prev=this.values;
+        const stable=shift>.30 && sample===prev[i] &&
+          (x===0 || data[x-1]===sample || data[x-1]===prev[i-1]) &&
+          (x===39 || data[x+1]===sample || data[x+1]===prev[i+1]);
+        mix=stable ? .50 : shift>=1.5 ? .30 : .21;
+      }
       blue[i]+=mix*(b-blue[i]);
       red[i]+=mix*(r-red[i]);
       luma[i]=level;

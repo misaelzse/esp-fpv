@@ -149,6 +149,33 @@ test('steady chroma cancels one-code flicker on flat color and follows moving ed
   c.put(0,data.fill(0xd9),1456,y); // never blend across an outage
   assert.deepEqual(pixel(true),pixel(false));
 });
+test('a small sustained shade reaches half strength on the second packet at both edges and the center',()=>{
+  const c=new ChromaPlane(120);
+  const data=new Uint8Array(40).fill(0x88);
+  c.put(0,data,0);
+  data.fill(0x79);
+  c.put(0,data,32);
+  assert(c.red.every(v=>v<8.25 || v===0));
+  c.put(0,data,64);
+  for(const i of [0,1,19,38,39]) {
+    assert(c.red[i]>8.5 && c.blue[i]<7.5);
+    assert.equal(c.values[i],0x79);
+  }
+});
+test('unsettled neighbors suppress an isolated shade without slowing a confirmed moving edge',()=>{
+  const c=new ChromaPlane(120);
+  const data=new Uint8Array(40).fill(0x88);
+  c.put(0,data,0);
+  data[20]=0x89;
+  c.put(0,data,30);
+  data[19]=0x97;data[21]=0x78;
+  c.put(0,data,60);
+  assert(c.red[20]<8.5);
+  data.fill(0x4e,19,22);
+  c.put(0,data,90);
+  assert.equal(c.red[20],14);
+  assert.equal(c.blue[20],4);
+});
 test('over a saturated scene all full-scale black and white text stays neutral, midtones stay saturated',()=>{
   const c=new ChromaPlane(120), valid=new Uint8Array(120); valid[0]=1;
   const raw=new Uint8ClampedArray(160*120*4);
