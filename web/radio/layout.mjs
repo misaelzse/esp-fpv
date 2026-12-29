@@ -170,7 +170,7 @@ export function layout() {
   open.before(tabs);
   deck.insertAdjacentHTML('afterbegin',`
     <header id="benchHeader">
-      <b class="benchBrand"><svg aria-hidden="true"><use href="#radio"/></svg>esp-fpv</b>
+      <b class="benchBrand"><svg aria-hidden="true"><use href="#fpv-mark"/></svg>esp-fpv</b>
       <div id="benchSwitch"></div>
       <div id="benchLinks">
         <button id="benchVideoLink"><span></span><small></small></button>

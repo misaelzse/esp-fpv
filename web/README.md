@@ -37,7 +37,7 @@ The viewer starts with **Fast** on usbvideo14 or later to keep color available. 
 
 ### Control or monitor
 
-Use a second USB port for radio. To combine it with video, start live video first. Open **Radio**, select the board and click **Connect**.
+Open [Controls](http://127.0.0.1:8785/?mode=controls&lang=en) to see the video above the sticks. Without a board, the sticks are a local preview. For both functions connect video first, then select a radio board on a separate USB port.
 
 | Board | Role | Evidence |
 | --- | --- | --- |
@@ -47,8 +47,10 @@ Use a second USB port for radio. To combine it with video, start live video firs
 
 1. A new board offers **Link**. Enter your own ExpressLRS binding phrase. For ESP8266 hold **FLASH** while saving. The board retains a profile in flash. **Profile saved** alone does not indicate a live link.
 2. For the C6, use your remote and watch the four switches, two sticks and channel values. The C6 only receives.
-3. For bench control, turn the physical remote off, secure the drone without propellers and confirm the conditions. Press **Start disarmed**. Wait for the reply before using the sticks. With the ESP32-C3, the **ARM** switch or **R** in **Controls** arms the drone, with 20 % of throttle at most. In every other session the browser keeps it disarmed.
-4. Release the sticks to center them and lower the throttle. Use **Stop** to finish. Leaving the tab or losing focus interrupts control.
+3. For bench control, turn the physical remote off, secure the drone without propellers and confirm the conditions. Press **Start disarmed**. Wait for the reply before using the sticks. Only a C3 with DRIVE65 in **Controls** accepts arming requests, with throttle capped at 20%. **ARM** or **R** requests arming. Wait for **ARMED** from the drone. An older board requires a second confirmation for a disarmed session.
+4. **When armed, throttle stays where you leave it.** Space centers the sticks and lowers the throttle without disarming. Use **Stop** or Esc to end control. Leaving the tab or losing focus interrupts control.
+
+Choose **Telemetry** to see the running graphs next to the image. Once disconnected, use **Save CSV** or **Review**. **Open CSV** reads a saved session offline.
 
 ### Read the indicators
 
@@ -89,7 +91,7 @@ Con usbvideo14 o posterior, el visor inicia en **Rápido** para conservar la pos
 
 ### Controlar o monitorear
 
-Usá otro puerto USB para la radio. Para combinarla con el video, iniciá primero el video en vivo. Abrí **Radio**, elegí la placa y tocá **Conectar**.
+Abrí [Controles](http://127.0.0.1:8785/?mode=controls&lang=es) para ver el video arriba de los mandos. Sin placa, los sticks funcionan como simulación local. Para usar ambos, conectá primero el video y después la radio por otro puerto USB.
 
 | Placa | Función | Pruebas |
 | --- | --- | --- |
@@ -99,8 +101,10 @@ Usá otro puerto USB para la radio. Para combinarla con el video, iniciá primer
 
 1. Una placa nueva ofrece **Enlazar**. Escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar. La placa conserva el perfil en la memoria flash. **Perfil guardado** por sí solo no confirma una conexión.
 2. Con la C6 usá el mando y mirá las cuatro llaves, los dos sticks y los canales. La C6 solo recibe.
-3. Para el control en banco, apagá el mando físico, sujetá el dron sin hélices y confirmá las condiciones. Tocá **Iniciar desarmado**. Esperá la respuesta antes de usar los sticks. Con la ESP32-C3, la llave **ARM** o la tecla **R** en **Controles** arma el dron, con 20 % de gas como máximo. En cualquier otra sesión el navegador lo mantiene desarmado.
-4. Soltá los sticks para centrarlos y bajar el gas. Usá **Detener** para terminar. El control se interrumpe si cambiás de pestaña o la ventana pierde el foco.
+3. Para el control en banco, apagá el mando físico, sujetá el dron sin hélices y confirmá las condiciones. Tocá **Iniciar desarmado**. Esperá la respuesta antes de usar los sticks. Solo la C3 con DRIVE65 en **Controles** admite pedidos de armado, con el gas limitado al 20 %. **ARM** o **R** solicita el armado. Esperá la confirmación **ARMADO** del dron. Una placa anterior requiere otra confirmación para la sesión desarmada.
+4. **Con el dron armado, el gas queda donde lo soltás.** Espacio centra los sticks y baja el gas sin desarmar. Usá **Detener** o Esc para terminar. El control se interrumpe si cambiás de pestaña o la ventana pierde el foco.
+
+Abrí **Telemetría** para ver los gráficos junto a la imagen. Después de desconectar, elegí **Guardar CSV** o **Revisar**. **Abrir CSV** permite revisar una sesión local.
 
 ### Leer los indicadores
 

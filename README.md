@@ -86,9 +86,9 @@ Use **Fast** for 160 × 120. For NTSC color, open **Image** and enable **Signal 
 
 1. Remove the propellers, secure the drone and switch off its remote. Use one transmitter at a time. Follow the [Betaflight bench precautions](https://betaflight.com/docs/wiki/guides/current/Safety).
 2. Follow the [radio firmware guide](docs/usb-radio.md#firmware) for the C3 or ESP8266. Keep the video port separate. For both functions, connect live video first.
-3. Open **Radio**. Choose the board, click **Connect** and select its USB port. For a new profile, choose **Link** and enter your equipment’s ExpressLRS binding phrase. On the ESP8266 hold **FLASH** while saving.
-4. **Profile saved** means the radio is still off. Confirm the bench conditions and press **Start disarmed**. The sticks unlock when the drone replies. With the ESP32-C3, the **ARM** switch or **R** in **Controls** arms the drone, with 20 % of throttle at most. In every other session the browser keeps it disarmed.
-5. **Stop** ends the session. The session also ends 0.28 seconds after the last command. [Radio limits](docs/usb-radio.md#limits)
+3. Open **Controls**. Choose the board, click **Connect** and select its USB port. For a new profile, choose **Link** and enter your equipment’s ExpressLRS binding phrase. On the ESP8266 hold **FLASH** while saving.
+4. **Profile saved** means the radio is still off. Confirm the bench conditions and press **Start disarmed**. The sticks unlock when the drone replies. Only a C3 with DRIVE65 in **Controls** accepts arming requests, with throttle capped at 20%. **ARM** or **R** requests arming. Wait for **ARMED** from the drone. An older board requires a second confirmation for a disarmed session.
+5. With the drone armed, throttle holds its last value. Space returns to minimum throttle and keeps it armed. **Stop** or Esc ends the session. The session also ends 0.28 seconds after the last command. [Radio limits](docs/usb-radio.md#limits)
 
 ![Bench sticks and telemetry with a simulated C3 and drone](docs/media/control-en.png)
 
@@ -260,9 +260,9 @@ Usá **Rápido** para 160 × 120. Para ver NTSC en color, abrí **Imagen** y act
 
 1. Sacá las hélices, sujetá el dron y apagá su mando. Usá un solo transmisor a la vez. Seguí las [precauciones de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
 2. Seguí la [guía del firmware de radio](docs/usb-radio.md#grabar-el-firmware) para la C3 o la ESP8266. Dejá el puerto de video separado. Para usar las dos funciones, conectá primero el video en vivo.
-3. Abrí **Radio**. Elegí la placa, tocá **Conectar** y seleccioná su puerto USB. Para crear un perfil, elegí **Enlazar** y escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar.
-4. **Perfil guardado** indica que la radio sigue apagada. Confirmá las condiciones del banco y tocá **Iniciar desarmado**. Los sticks se habilitan cuando el dron responde. Con la ESP32-C3, la llave **ARM** o la tecla **R** en **Controles** arma el dron, con 20 % de gas como máximo. En cualquier otra sesión el navegador lo mantiene desarmado.
-5. **Detener** termina la sesión. La sesión también termina 0,28 segundos después del último comando. [Límites de la radio](docs/usb-radio.md#límites)
+3. Abrí **Controles**. Elegí la placa, tocá **Conectar** y seleccioná su puerto USB. Para crear un perfil, elegí **Enlazar** y escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar.
+4. **Perfil guardado** indica que la radio sigue apagada. Confirmá las condiciones del banco y tocá **Iniciar desarmado**. Los sticks se habilitan cuando el dron responde. Solo la C3 con DRIVE65 en **Controles** admite pedidos de armado, con el gas limitado al 20 %. **ARM** o **R** solicita el armado. Esperá la confirmación **ARMADO** del dron. Una placa anterior requiere otra confirmación para la sesión desarmada.
+5. Con el dron armado, el gas conserva su último valor. Espacio lo baja al mínimo y sigue armado. **Detener** o Esc termina la sesión. La sesión también termina 0,28 segundos después del último comando. [Límites de la radio](docs/usb-radio.md#límites)
 
 ![Sticks y telemetría con C3 y dron simulados](docs/media/control-es.png)
 
