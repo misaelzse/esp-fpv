@@ -87,6 +87,20 @@ int main(void)
     STEP(PRESS_NONE,0,0,1,9100);
     assert(STEP(PRESS_CONFIRM,0,0,0,20000)==DEVICE_NONE&&!menu.page);
 
+    // A tap begun while searching cannot become REC when signal arrives.
+    assert(tap_stale(PRESS_SINGLE,SCREEN_LIVE,0,0,SCREEN_LIVE,1,0));
+    assert(tap_stale(PRESS_SINGLE,SCREEN_LIVE,1,0,SCREEN_LIVE,0,0));
+    assert(tap_stale(PRESS_SINGLE,SCREEN_LIVE,1,1,SCREEN_LIVE,1,0));
+    assert(tap_stale(PRESS_SINGLE,SCREEN_FILES,0,0,SCREEN_LIVE,1,0));
+    assert(!tap_stale(PRESS_SINGLE,SCREEN_LIVE,1,1,SCREEN_LIVE,0,1));
+    assert(!tap_stale(PRESS_DOUBLE,SCREEN_LIVE,0,0,SCREEN_LIVE,1,0));
+    panel_go(&menu,SCREEN_FILES,20010);
+    for(int p=PRESS_NONE;p<=PRESS_CONFIRM;p++){
+        assert(STEP(p,1,0,1,60000)==DEVICE_NONE&&menu.page==SCREEN_FILES);
+    }
+    panel_go(&menu,SCREEN_ERASE,UINT32_MAX-1499);
+    STEP(PRESS_NONE,0,0,1,500);
+    assert(STEP(PRESS_CONFIRM,0,0,0,8501)==DEVICE_NONE&&menu.page==SCREEN_LIVE);
     gesture_t g={0};
     assert(gesture_read(&g,false,1000,0)==PRESS_NONE);
     gesture_read(&g,true,1100,0);gesture_read(&g,true,1130,0);

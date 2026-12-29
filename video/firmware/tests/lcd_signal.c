@@ -27,24 +27,51 @@ static void run(const made_standard_t *standard,bool wide)
     lcd_layout_t layout;
     uint8_t gray[320],color[40];
     uint16_t pixels[320];
-    unsigned rows=0,miss=0,wrong=0,burst=0;
+    unsigned rows=0,miss=0,wrong=0,burst=0,recovered=0,lost=0;
+    unsigned valid=0,colored=0;
+    int16_t reference[MAX_LINES];
+    bool have=false,field_color=false;
+    unsigned stable=0;
+    uint32_t previous=0;
+    bool started=false;
     double error=0;
     uint32_t field=UINT32_MAX,slept=UINT32_MAX;
     bool active=false;
-    while(made_now_us<260000){
+    while(made_now_us<(standard==&made_ntsc?1040000:260000)){
         int line=vc_next_line(&t);
         if(line>=0){
             if(t.field!=field){
                 field=t.field;
-                active=!(field&1);
                 CHECK(vc_height(&t)==(standard==&made_ntsc?240:288));
-                if(!layout_make(&layout,vc_height(&t),wide,field>>1))break;
+                active=field_due(field,previous,started,wide,0)&&field_start_ok(line,vc_height(&t),wide);
+                if(active){
+                    previous=field;
+                    started=true;
+                    field_color=false;
+                    if(!layout_make(&layout,vc_height(&t),wide))break;
+                    if(t.interlaced){
+                        if(have){
+                            CHECK(!memcmp(reference,layout.row,sizeof layout.row));
+                            stable++;
+                        }
+                        memcpy(reference,layout.row,sizeof layout.row);
+                        have=true;
+                    }
+                }
             }
             if(active&&line<layout.height&&layout.row[line]>=0){
+                unsigned i=layout.row[line]%8, cell=1u<<(i/4);
+                if(!i)valid=colored=0;
                 if(vc_row_fits(&t,t.at)&&vc_demod_row(&t,t.at,layout.source,false,gray)==0){
-                    bool colored=(layout.row[line]&3)==0&&vc_color_line(&t,t.at,color);
-                    burst+=colored;
-                    video_row(pixels,&layout,gray,colored?color:NULL);
+                    if(t.std==VC_STD_NTSC&&try_color_row(i,valid,colored,field_color)&&vc_color_line(&t,t.at,color)){
+                        recovered+=!!(valid&(15u<<((i/4)*4)));
+                        field_color=true;
+                        colored|=cell;
+                        burst++;
+                    }
+                    valid|=1u<<i;
+                    if((i&3)==3&&!(colored&cell))lost++;
+                    video_row(pixels,&layout,gray,(colored&cell)?color:NULL);
                     unsigned number=0;
                     for(unsigned k=0;k<8;k++)number=number*2+(square(pixels,layout.pixels,k)>50);
                     if(((number-standard->first)&255u)!=(line&255u))wrong++;
@@ -65,6 +92,10 @@ static void run(const made_standard_t *standard,bool wide)
     double rms=sqrt(error/(8*(rows?rows:1)));
     printf("LCD signal %s %s %u decoded, %u late, %u displaced, %u bursts, %.2f IRE RMS\n",
         standard==&made_ntsc?"NTSC":"PAL",wide?"wide":"fit",rows,miss,wrong,burst,rms);
+    if(standard==&made_ntsc)
+        printf("    %u stable grids, %u bursts recovered, %u groups without color\n",stable,recovered,lost);
+    CHECK(stable>=2);
+    if(standard==&made_ntsc)CHECK(recovered>0&&lost==0);
     CHECK(rows>=700);
     CHECK(wrong==0);
     CHECK(rms<3);

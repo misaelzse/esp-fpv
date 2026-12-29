@@ -3,6 +3,7 @@
 #include "panel.h"
 #include "drawing.h"
 #include "lcd_rows.h"
+#include "lcd_detail.h"
 #include "lcd_repair.h"
 #include "lcd_clip.h"
 #include "lcd_stream.h"
@@ -12,7 +13,7 @@
 #include <string.h>
 
 // No full framebuffer on this 4 MB board. The producer never waits for SPI.
-enum { BATCH=8, BUFFERS=21, WAKE_US=100, REST_US=400, FLAGS=255 };
+enum { BATCH=8, BUFFERS=21, WAKE_US=100, REST_US=400, FLAGS=511 };
 typedef struct {
     uint32_t view, frame;
     uint16_t x,y,w,h;
@@ -32,7 +33,7 @@ static lcd_layout_t output;
 void stream_set(unsigned mode)
 {
     if((view&FLAGS)==mode)return;
-    if(mode&STREAM_ON)layout_make(&output,240,mode&STREAM_WIDE,0);
+    if(mode&STREAM_ON)layout_make(&output,240,mode&STREAM_WIDE);
     view=((view&~FLAGS)+FLAGS+1)|mode;
 }
 
@@ -94,7 +95,8 @@ static void flush(strip_t **slot)
 static volatile bool decoding;
 static volatile int strength=-1;
 static bool io_error;
-static uint8_t edge[VIEW_WIDTH];
+static uint8_t edge[VIEW_WIDTH],edge_uv[COLOR_GROUPS];
+static bool edge_has_uv,contiguous;
 static unsigned which,next;
 static uint32_t frame,version;
 static int last_meter=-2;
@@ -181,35 +183,83 @@ static void submit(unsigned y,unsigned h,unsigned elapsed)
         while(lcd_finish()!=ESP_OK)vTaskDelay(pdMS_TO_TICKS(50));
     }else{
         stats.rows+=h;
-        if(y==next){
-            next+=h;
-            if(next==LCD_HEIGHT)stats.frames++;
-        }
+        // Resume local repairs after a long hole, while keeping the
+        // damaged frame out of the completed-frame count.
+        if(y!=next)contiguous=false;
+        next=y+h;
+        if(next==LCD_HEIGHT&&contiguous)stats.frames++;
         if(y+h==LCD_HEIGHT)sidebar(p);
     }
 }
 
-// Fill short holes that span an entire strip with an edge of this same
-// field. Long gaps remain visible in the drop counters and skip the frame.
-static void gap(unsigned end,const uint8_t *fallback,const uint8_t *chroma,unsigned elapsed)
+// Interpolate only within this field. A missing tail uses its last row
+// and color. A missing head uses the new field, never the old screen.
+static void gap(unsigned end,const uint8_t *after,const uint8_t *uv,unsigned ahead,unsigned elapsed)
 {
     const lcd_layout_t *p=&output;
-    if(next>=end||end-next>16||!fallback)return;
+    if(next>=end||end-next>16||(!next&&!after))return;
+    const unsigned start=next,span=end-start+ahead+1;
+    const uint8_t *before=start?edge:NULL,*before_uv=start&&edge_has_uv?edge_uv:NULL;
     while(next<end){
         unsigned h=end-next>BATCH?BATCH:end-next;
         unsigned y=next;
+        // Only on a whole missing strip. The opposite tile may still be
+        // on its way to SPI. Drain it before borrowing its unused memory.
+        if(lcd_finish()!=ESP_OK){stats.faults++;return;}
         uint16_t *dst=tile[which];
-        video_row(dst,p,fallback,chroma);
-        for(unsigned k=1;k<h;k++)memcpy(dst+k*p->width,dst,p->width*2);
+        uint8_t *tmp=(uint8_t*)tile[which^1],*tint=tmp+BATCH*VIEW_WIDTH;
+        unsigned colored=0;
+        for(unsigned i=0;i<h;i++){
+            unsigned k=y-start+i+1,g=i/4;
+            uint8_t *row=tmp+i*p->source,*color=tint+g*COLOR_GROUPS;
+            mix_rows(row,p->source,before,after,k,span);
+            if(!(i&3))colored|=mix_tint(color,COLOR_GROUPS,before_uv,uv,(k-1)/4+1,(end-start+ahead)/4+1)<<g;
+            video_row(dst+i*p->width,p,row,colored&(1u<<g)?color:NULL);
+        }
         submit(y,h,elapsed);
         if(next==y)break;
-        if((version&STREAM_RECORD)&&h==BATCH){
-            // The other tile is now free and has room for eight luma lines.
-            uint8_t *tmp=(uint8_t*)tile[which];
-            for(unsigned i=0;i<BATCH;i++)memcpy(tmp+i*240,fallback,240);
-            if(!clip_feed(frame,y,tmp,NULL,0,stamp()))io_error=true;
+        if((version&(STREAM_RECORD|STREAM_USB))&&h==BATCH&&
+           !clip_feed(frame,y,tmp,tint,colored,stamp()))io_error=true;
+        if(next==end&&end<LCD_HEIGHT){
+            memcpy(edge,tmp+(h-1)*p->source,p->source);
+            edge_has_uv=colored&(1u<<((h-1)/4));
+            if(edge_has_uv)memcpy(edge_uv,tint+((h-1)/4)*COLOR_GROUPS,COLOR_GROUPS);
         }
         stats.repaired+=h;
+    }
+}
+
+static const uint8_t *uv_at(const strip_t *s,unsigned i)
+{
+    return s->colored&(1u<<(i/4))?s->tint[i/4]:NULL;
+}
+
+// The producer cannot modify a queued strip. Only a lost bottom row
+// justifies waiting for the next strip, bounded even if the signal dies.
+static void repair_strip(strip_t *s,const lcd_layout_t *p)
+{
+    const uint8_t *following=NULL,*after_uv=NULL;
+    unsigned ahead=0;
+    strip_t *look;
+    if(s->y+s->h<LCD_HEIGHT&&!(s->valid&(1u<<(s->h-1)))&&
+       xQueuePeek(pending,&look,pdMS_TO_TICKS(2))==pdTRUE&&
+       look->view==s->view&&look->frame==s->frame&&look->valid&&
+       look->y>=s->y+s->h&&look->y<=s->y+s->h+16){
+        unsigned first=__builtin_ctz((unsigned)look->valid);
+        following=look->gray+first*p->source;
+        after_uv=uv_at(look,first);
+        ahead=look->y-s->y-s->h+first;
+    }
+    bool prev=next&&next==s->y;
+    stats.repaired+=fill_rows_between(s->gray,p->source,s->h,s->valid,
+                                      prev?edge:NULL,following,ahead);
+    // A missing four-row group has no local burst to recover. Fill its
+    // chroma alongside its luma. Never color an intact group by inference.
+    for(unsigned i=0;i<s->h;i+=4){
+        if(s->valid&(15u<<i))continue;
+        const uint8_t *a=i?uv_at(s,i-4):prev&&edge_has_uv?edge_uv:NULL;
+        const uint8_t *b=i+4<s->h?uv_at(s,i+4):after_uv;
+        s->colored|=mix_tint(s->tint[i/4],COLOR_GROUPS,a,b,1,2+(i+4<s->h?0:ahead/4))<<(i/4);
     }
 }
 
@@ -221,36 +271,39 @@ void stream_paint(void)
         const lcd_layout_t *p=&output;
         unsigned elapsed=(view&STREAM_RECORD)?(stamp()-clip_status().started)/1000:0;
         if(version!=view||s->frame!=frame){
-            if(version==view&&next&&next<LCD_HEIGHT)gap(LCD_HEIGHT,edge,NULL,elapsed);
-            version=view;frame=s->frame;next=0;
+            if(version==view&&next&&next<LCD_HEIGHT)gap(LCD_HEIGHT,NULL,NULL,0,elapsed);
+            version=view;frame=s->frame;next=0;contiguous=true;
         }
         if(s->y>next){
             unsigned first=__builtin_ctz((unsigned)s->valid);
-            const uint8_t *c=s->colored&(1<<(first/4))?s->tint[first/4]:NULL;
-            gap(s->y,s->gray+first*p->source,c,elapsed);
+            gap(s->y,s->gray+first*p->source,uv_at(s,first),first,elapsed);
         }
-        if(s->valid!=((1u<<s->h)-1))
-            stats.repaired+=fill_rows(s->gray,p->source,s->h,s->valid,next&&next==s->y?edge:NULL);
+        if(s->valid!=((1u<<s->h)-1))repair_strip(s,p);
         memcpy(edge,s->gray+(s->h-1)*p->source,p->source);
+        const uint8_t *last_uv=uv_at(s,s->h-1);
+        edge_has_uv=last_uv!=NULL;
+        if(last_uv)memcpy(edge_uv,last_uv,COLOR_GROUPS);
         uint16_t *buf=tile[which];
         for(unsigned i=0;i<s->h;i++){
             const uint8_t *tint=s->colored&(1<<(i/4))?s->tint[i/4]:NULL;
             video_row(buf+i*s->w,p,s->gray+i*p->source,tint);
         }
         submit(s->y,s->h,elapsed);
-        if((version&STREAM_RECORD)&&s->h==BATCH&&
+        if((version&(STREAM_RECORD|STREAM_USB))&&s->h==BATCH&&
            !clip_feed(frame,s->y,s->gray,&s->tint[0][0],s->colored,stamp()))io_error=true;
     }
     release(s);
 }
 
 static vc_tracker_t tracker;
-static lcd_layout_t layout[2];
+static lcd_layout_t layout;
 
 
 static void produce(uint32_t mode)
 {
     static uint32_t frame;
+    static lcd_detail_t detail;
+    const bool direct=!(mode&(STREAM_WIDE|STREAM_RECORD|STREAM_USB|STREAM_TEST|STREAM_MUTE));
     const bool test=mode&STREAM_TEST, wide=mode&STREAM_WIDE;
     const uint32_t epoch=s_control_epoch;
     vc_source_t src={.idle=wait_dma};
@@ -265,7 +318,8 @@ static void produce(uint32_t mode)
     uint32_t field=UINT32_MAX,slept=UINT32_MAX;
     unsigned rows=0;
     uint32_t previous=0;
-    bool started=false;
+    bool started=false,field_color=false;
+    int rescue_at=-1,last_y=-1;
     rested=esp_timer_get_time();
     while(mode==view && epoch==s_control_epoch){
         const int line=vc_next_line(t);
@@ -274,25 +328,37 @@ static void produce(uint32_t mode)
                 flush(&batch);
                 if(p)stats.missed+=VIEW_HEIGHT-rows;
                 field=t->field;
+                detail.top=detail.hole=-1;
+                rescue_at=last_y=-1;
+                field_color=false;
                 rows=0;
                 p=NULL;
                 unsigned backlog=BUFFERS-uxQueueMessagesWaiting(spare);
                 bool due=field_due(field,previous,started,wide,backlog);
+                // USB compression touches only the reserved tails of the
+                // 4:3 strips. Keep capturing while a short USB flush finishes.
+                // SD writes have no such latency bound.
                 if(mode&STREAM_RECORD)due=due&&!backlog;
                 unsigned height=vc_height(t);
                 if(due&&field_start_ok((unsigned)line,height,wide)){
                     started=true;
                     previous=field;
-                    lcd_layout_t *candidate=&layout[frame&1];
-                    if(candidate->height!=height||candidate->source!=(wide?320:240)){
-                        if(!layout_make(candidate,height,wide,frame))break;
+                    if(layout.height!=height||layout.source!=(wide?320:240)){
+                        if(!layout_make(&layout,height,wide))break;
                     }
-                    p=candidate;
+                    p=&layout;
                     frame++;
                     stats.attempts++;
                 }else if(started&&field-previous>=2u)stats.deferred++;
             }
             int y=p&&line<p->height?p->row[line]:-1;
+            // After a late row the next source line may be unused by the
+            // scaler. Prefer that neighbor to a duplicate or a blank.
+            bool retry=p&&line==rescue_at&&line>0&&line<p->height;
+            if(retry)y=p->row[line-1];
+            rescue_at=-1;
+            if(direct&&p&&t->std==VC_STD_NTSC&&y<0)detail_skip(&detail,line,t->at);
+            if(y>=0&&y<=last_y){stats.stale++;y=-1;}
             if(y>=0){
                 if(batch&&y>=batch->y+batch->h)flush(&batch);
                 if(!batch&&xQueueReceive(spare,&batch,0)==pdTRUE){
@@ -301,21 +367,29 @@ static void produce(uint32_t mode)
                     batch->view=mode;batch->frame=frame;
                     batch->valid=batch->colored=0;
                 }
-                if(!batch){
+                if(batch&&y<batch->y){
+                    // A tracker resync can revisit an earlier row. Never index backwards.
+                    stats.stale++;
+                }else if(!batch){
                     stats.full++;
                 }else{
                     unsigned i=y-batch->y;
                     uint8_t *gray=batch->gray+i*p->source,*color=batch->tint[i/4];
                     if(!vc_row_fits(t,t->at)||vc_demod_row(t,t->at,p->source,false,gray)!=0){
                         stats.stale++;
+                        if(!retry&&line+1<p->height&&p->row[line+1]<0)rescue_at=line+1;
                     }else{
+                        last_y=y;
                         unsigned cell=1<<(i/4);
-                        if(!(mode&STREAM_GRAY)&&!(batch->valid&(15u<<((i/4)*4)))){
+                        if(!(mode&STREAM_GRAY)&&t->std==VC_STD_NTSC&&
+                           try_color_row(i,batch->valid,batch->colored,field_color)){
                             if(vc_color_line(t,t->at,color)){
                                 batch->colored|=cell;
+                                field_color=true;
                                 stats.color++;
                             }
                         }
+                        if(!retry&&direct&&t->std==VC_STD_NTSC)detail_apply(&detail,t,p,line,gray);
                         if(test){
                             demo_row(gray,color,p->source,y,frame);
                             if(!(mode&STREAM_GRAY))batch->colored|=cell;
@@ -323,12 +397,12 @@ static void produce(uint32_t mode)
                         batch->valid|=1<<i;
                         rows++;
                     }
-                    if(i+1==batch->h)flush(&batch);
+                    if(i+1==batch->h&&rescue_at<0)flush(&batch);
                 }
             }
         }
         if(line==VC_ERR_OVERRUN)stats.overruns++;
-        rest(t,&src,line,&slept,(!(mode&STREAM_RECORD)&&!wide)||p!=NULL);
+        rest(t,&src,line,&slept,(!(mode&(STREAM_RECORD|STREAM_USB))&&!wide)||p!=NULL);
     }
     if(batch)release(batch);
     vTaskPrioritySet(NULL,1);

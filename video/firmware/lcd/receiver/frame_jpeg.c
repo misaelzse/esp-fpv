@@ -53,7 +53,7 @@ static inline void put(jpeg_t *j,uint8_t byte)
 
 static inline void bits(jpeg_t *j,unsigned value,unsigned len)
 {
-    j->bits=(j->bits<<len)|(value&((1u<<len)-1));
+    j->bits=(j->bits<<len)|value;
     j->count+=len;
     while(j->count>=8){
         j->count-=8;
@@ -67,12 +67,11 @@ static inline void coefficient(jpeg_t *j,int v,int zeros)
 {
     unsigned a=v<0?-v:v;
     unsigned n=a?32-__builtin_clz(a):0;
-    if(zeros<0)bits(j,n,4);
-    else{
-        unsigned h=huff[zeros*16+n];
-        bits(j,h>>4,h&15);
-    }
-    if(n)bits(j,v<0?v-1:v,n);
+    // Combine the prefix and magnitude before flushing. With at most 7
+    // pending bits, 12 prefix bits and 8 AC bits fit in a 32-bit word.
+    unsigned h=zeros<0?(n<<4)|4:huff[zeros*16+n];
+    unsigned magnitude=(unsigned)(v<0?v-1:v)&((1u<<n)-1);
+    bits(j,((h>>4)<<n)|magnitude,(h&15)+n);
 }
 
 static inline void dc(jpeg_t *j,unsigned i,int d)
@@ -85,17 +84,18 @@ static const uint8_t order[64]={
     7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,44,51,58,59,52,45,38,
     31,39,46,53,60,61,54,47,55,62,63
 };
-static inline unsigned shift(unsigned i){return i<8?3:i<20?4:i<36?5:6;}
+// Exclusive zigzag limits for quantization steps 8, 16, 32 and 64.
+static const uint8_t band_end[4]={8,20,36,64};
 
 // Two scaled, separable 8-point transforms. Coefficients approximate
 // 128 times the orthonormal basis. The first pass drops one guard bit.
-static inline void dct(const int *x,int *y)
+static inline void dct(const int16_t *x,int *y)
 {
     int a=x[0]+x[7],b=x[1]+x[6],c=x[2]+x[5],d=x[3]+x[4];
     int e=x[0]-x[7],f=x[1]-x[6],g=x[2]-x[5],h=x[3]-x[4];
-    y[0]=45*(a+b+c+d);
+    y[0]=45*((a+d)+(b+c));
     y[2]=59*(a-d)+24*(b-c);
-    y[4]=45*(a-b-c+d);
+    y[4]=45*((a+d)-(b+c));
     y[6]=24*(a-d)-59*(b-c);
     y[1]=63*e+53*f+36*g+12*h;
     y[3]=53*e-12*f-63*g-36*h;
@@ -105,28 +105,41 @@ static inline void dct(const int *x,int *y)
 
 static void luma(jpeg_t *j,const uint8_t *gray,unsigned start,unsigned end)
 {
-    int x[8],y[8],m[64],z[64];
+    // The largest first-pass result after the shift is 45*8*128/2.
+    int16_t x[8],m[64];
+    int y[8],z[64];
+    // Constant offsets let the compiler hoist the sample positions out
+    // of the row loop and keep both 8-point transposes in registers.
     for(unsigned i=0;i<8;i++){
-        for(unsigned k=0;k<8;k++)x[k]=(int)gray[(2*(start+k)+1)*15/28]-128;
+        #pragma GCC unroll 8
+        for(unsigned k=0;k<8;k++)x[k]=gray[(2*(start+k)+1)*15/28];
         dct(x,y);
+        y[0]-=45*8*128; // The level shift affects only DC.
+        #pragma GCC unroll 8
         for(unsigned k=0;k<8;k++)m[k*8+i]=y[k]>>1;
         gray+=240;
     }
     for(unsigned k=0;k<8;k++){
         dct(m+k*8,y);
+        #pragma GCC unroll 8
         for(unsigned i=0;i<8;i++)z[i*8+k]=y[i];
     }
     dc(j,0,(z[0]+32768)>>16);
-    unsigned zeros=0;
-    for(unsigned i=1;i<64;i++){
-        int r=13+shift(i),v=(z[order[i]]+(1<<(r-1)))>>r;
-        if(!v){zeros++;continue;}
-        if(j->used+8>end){j->clipped++;break;}
-        while(zeros>=16){coefficient(j,0,15);zeros-=16;}
-        coefficient(j,v,zeros);
-        zeros=0;
-        if(i==63)return;
+    unsigned zeros=0,i=1;
+    for(unsigned band=0;band<4;band++){
+        unsigned r=16+band;
+        int round=1<<(r-1);
+        for(;i<band_end[band];i++){
+            int v=(z[order[i]]+round)>>r;
+            if(!v){zeros++;continue;}
+            if(j->used+8>end){j->clipped++;goto eob;}
+            while(zeros>=16){coefficient(j,0,15);zeros-=16;}
+            coefficient(j,v,zeros);
+            zeros=0;
+            if(i==63)return;
+        }
     }
+eob:
     bits(j,0,2);
 }
 
@@ -142,7 +155,8 @@ void jpeg_begin(jpeg_t *j)
     // SOI, AVI1 application marker, one quantizer shared by Y, Cb and Cr.
     const uint8_t intro[]={255,216,255,224,0,16,'A','V','I','1',0,0,0,0,0,0,0,0,0,0,255,219,0,67,0};
     sequence(j,intro,sizeof intro);
-    for(unsigned k=0;k<64;k++)put(j,1u<<shift(k));
+    for(unsigned band=0,k=0;band<4;band++)
+        for(;k<band_end[band];k++)put(j,8u<<band);
     const uint8_t frame[]={255,192,0,17,8,0,AVI_H,0,AVI_W,3,1,0x21,0,2,0x11,0,3,0x11,0,
         255,196,0,2+17+12+17+sizeof(symbols),0};
     sequence(j,frame,sizeof frame);
@@ -184,7 +198,7 @@ void jpeg_strip(jpeg_t *j,const uint8_t *gray,const uint8_t *tint,unsigned color
 unsigned jpeg_end(jpeg_t *j)
 {
     if(j->rows!=AVI_H||j->failed)return 0;
-    if(j->count)bits(j,255,8-j->count);
+    if(j->count)bits(j,255u>>j->count,8-j->count);
     unsigned length=(j->used+2+511)&~511u;
     if(length>AVI_MAX_FRAME)return 0;
     // JPEG permits FF fill bytes before a marker. This allows sector

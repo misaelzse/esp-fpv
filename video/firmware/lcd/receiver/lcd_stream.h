@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-enum { STREAM_ON=1, STREAM_WIDE=2, STREAM_TEST=4, STREAM_GRAY=8, STREAM_RECORD=16, STREAM_MUTE=32, STREAM_METER=64, STREAM_MANUAL=128 };
+enum { STREAM_ON=1, STREAM_WIDE=2, STREAM_TEST=4, STREAM_GRAY=8, STREAM_RECORD=16, STREAM_MUTE=32, STREAM_METER=64, STREAM_MANUAL=128, STREAM_USB=256 };
 typedef struct {
     uint32_t frames, rows, attempts, missed, stale, full, overruns, faults, color, repaired, deferred;
 } lcd_counts_t;

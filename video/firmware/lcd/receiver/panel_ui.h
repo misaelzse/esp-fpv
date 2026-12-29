@@ -11,6 +11,16 @@ typedef struct {
     bool released;
 } panel_menu_t;
 
+// A tap which starts without video must never secretly become a record
+// request on release, or vice versa. Ignore stale taps across state changes.
+static inline bool tap_stale(press_t key,unsigned start_page,bool start_video,bool start_record,
+                             unsigned page,bool video,bool recording)
+{
+    if(key!=PRESS_SINGLE)return false;
+    if(start_page!=page||start_record!=recording)return true;
+    return page==SCREEN_LIVE&&!recording&&start_video!=video;
+}
+
 static inline void panel_go(panel_menu_t *m,unsigned page,uint32_t now)
 {
     m->page=page;
@@ -21,7 +31,7 @@ static inline void panel_go(panel_menu_t *m,unsigned page,uint32_t now)
 static inline operation_t panel_action(panel_menu_t *m,lcd_prefs_t *cfg,press_t key,
         bool video,bool recording,bool released,uint32_t now)
 {
-    if(m->page==SCREEN_FORMATTING||m->page==SCREEN_SAVING)return DEVICE_NONE;
+    if(m->page==SCREEN_FORMATTING||m->page==SCREEN_SAVING||m->page==SCREEN_FILES)return DEVICE_NONE;
     if(released)m->released=true;
     uint32_t life=m->page==SCREEN_ERASE?10000:m->page>=SCREEN_CARD_READY?2200:30000;
     if(m->page&&m->page!=SCREEN_MANUAL&&now-m->since>life){panel_go(m,SCREEN_LIVE,now);return DEVICE_NONE;}

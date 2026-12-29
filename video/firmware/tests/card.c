@@ -1,92 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "card_check.h"
-#include "ff.h"
-#include "lcd_clip.h"
-#include "lcd_settings.h"
-#include "lcd_repair.h"
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "card/memory.h"
 
-static file_t files[20];
-static unsigned count,opens;
-static bool short_write,bad_read,bad_sync,same=true;
-sd_status_t sd_status={.mounted=true,.drive="0:"};
-bool sd_same_card(void){return same;}
-void sd_write_counters(void){}
-
-FRESULT f_open(FIL *f,const char *path,unsigned mode)
+static unsigned previews;
+static void preview(const jpeg_t *jpg,unsigned len)
 {
-    unsigned i;
-    for(i=0;i<count;i++)if(!strcmp(path,files[i].name))break;
-    if(i==count){
-        if(!(mode&FA_CREATE_NEW))return FR_MISSING;
-        assert(count<20 && strlen(path)<sizeof files[i].name);
-        strcpy(files[count++].name,path);
-    }else if(mode&FA_CREATE_NEW)return FR_EXIST;
-    opens++;
-    *f=(FIL){&files[i],0,mode};
-    return FR_OK;
+    assert(len>=512&&len<=AVI_MAX_FRAME&&len%512==0);
+    assert(!memcmp(jpg->page[0],"00dc",4)&&get32(jpg->page[0]+4)==len-8);
+    assert(jpg->page[0][8]==255&&jpg->page[0][9]==216);
+    assert(jpg->page[len/512-1][510]==255&&jpg->page[len/512-1][511]==217);
+    previews++;
 }
-FRESULT f_lseek(FIL *f,unsigned target)
-{
-    assert(f->slot);
-    if(target>f->slot->size)return FR_IO;
-    f->cursor=target;
-    return FR_OK;
-}
-FRESULT f_write(FIL *f,const void *p,unsigned n,UINT *done)
-{
-    file_t *s=f->slot;
-    assert(s&&(f->mode&FA_WRITE)&&n>0);
-    if(short_write){n--;short_write=false;}
-    unsigned end=f->cursor+n;
-    if(end>s->space){
-        s->space=end*2;
-        s->data=realloc(s->data,s->space);
-        assert(s->data);
-    }
-    memcpy(s->data+f->cursor,p,n);
-    f->cursor=end;
-    if(end>s->size)s->size=end;
-    *done=n;return FR_OK;
-}
-FRESULT f_read(FIL *f,void *p,unsigned n,UINT *done)
-{
-    file_t *s=f->slot;
-    assert(s&&(f->mode&FA_READ));
-    if(n>s->size-f->cursor)n=s->size-f->cursor;
-    if(n)memcpy(p,s->data+f->cursor,n);
-    if(bad_read&&f->cursor==512&&n==512)((uint8_t*)p)[0]^=1;
-    f->cursor+=n;
-    *done=n;return FR_OK;
-}
-FRESULT f_sync(FIL *f){assert(f->slot);return bad_sync?FR_IO:FR_OK;}
-FRESULT f_close(FIL *f){assert(f->slot&&opens);f->slot=NULL;opens--;return FR_OK;}
-
 static bool frame(unsigned id)
 {
     uint8_t gray[240*8];memset(gray,40+id%180,sizeof gray);
     for(unsigned y=0;y<AVI_H;y+=8)
         if(!clip_feed(id,y,gray,NULL,0,id*66))return false;
     return true;
-}
-static void check_index(const file_t *s,unsigned frames)
-{
-    const uint8_t *p=s->data;
-    unsigned end=get32(p+504)+508,at=512;
-    assert(s->size==get32(p+4)+8&&end+8+16*frames==s->size);
-    assert(!memcmp(p+end,"idx1",4)&&get32(p+end+4)==16*frames&&get32(p+48)==frames);
-    for(unsigned i=0;i<frames;i++){
-        const uint8_t *e=p+end+8+16*i;
-        assert(!memcmp(e,"00dc",4)&&!memcmp(p+at,e,4));
-        assert(at==508+get32(e+8)&&get32(p+at+4)==get32(e+12));
-        assert(at%512==0&&p[at+8]==255&&p[at+9]==216);
-        at+=get32(e+12)+8;
-        assert(at<=end&&p[at-2]==255&&p[at-1]==217);
-    }
-    assert(at==end);
 }
 
 int main(void)
@@ -109,6 +38,18 @@ int main(void)
     static uint8_t pages[JPEG_PAGES][JPEG_SPARE];
     assert(!clip_start(0,true));
     for(unsigned i=0;i<JPEG_PAGES;i++)clip_page(i,pages[i]);
+    // Mirroring without a card, including a restarted preview mid-frame.
+    unsigned initial=count;
+    same=sd_status.mounted=false;
+    clip_preview(preview,false);
+    uint8_t head[240*8]={0};
+    assert(clip_feed(1,0,head,NULL,0,1));
+    clip_preview(preview,false);
+    assert(clip_feed(1,8,head,NULL,0,2)&&!previews);
+    assert(frame(2)&&frame(3)&&previews==2);
+    assert(count==initial&&!opens&&!clip_status().open);
+    same=sd_status.mounted=true;
+    clip_preview(preview,true);
     FIL occupied;UINT written;
     assert(f_open(&occupied,"0:/FPV00001.AVI",FA_WRITE|FA_CREATE_NEW)==FR_OK);
     assert(f_write(&occupied,"untouched",9,&written)==FR_OK&&f_close(&occupied)==FR_OK);
@@ -116,6 +57,8 @@ int main(void)
     for(unsigned i=1;i<=83;i++)assert(frame(i));
     assert(clip_finish(83*66));
     check_index(files+3,83);
+    assert(previews==85);
+    clip_preview(NULL,false);
     assert(files[2].size==9&&!memcmp(files[2].data,"untouched",9));
 
     assert(clip_start(0,true));short_write=true;
@@ -132,6 +75,9 @@ int main(void)
     assert(frame(CLIP_FRAMES+1)&&count==n+1);
     assert(clip_finish(CLIP_FRAMES*66+150)&&!opens);
     check_index(files+n,1);
+    clip_preview(preview,false);
+    assert(frame(1)&&previews==86&&!opens&&count==n+1);
+    clip_preview(NULL,false);
     for(unsigned i=0;i<count;i++)free(files[i].data);
     puts("ok   card, profiles, bad sectors, file protection, MJPEG index and rollover");
 }

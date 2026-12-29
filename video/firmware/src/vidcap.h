@@ -150,6 +150,15 @@ const uint8_t *vc_phase_table(void);
  * line parity is not tracked, or when the DMA was faster. */
 bool vc_color_line(vc_tracker_t *t, uint32_t at, uint8_t *dst);
 
+#if !defined(ESP_PLATFORM) || defined(LCD_LOCAL_STORAGE)
+/* Optional NTSC 4:3 white stroke probes after a successful 240-pixel row.
+ * at must be the previous line of this field, omitted by the scaler.
+ * upper and lower are its two decoded 240-byte neighbors. A true result
+ * returns 80 sparse center values; only use adjacent values >= 180.
+ * Never waits for an old row or changes sync tracking. */
+bool vc_thin_strokes(vc_tracker_t *t, uint32_t at, const uint8_t *upper, const uint8_t *lower, uint8_t *value);
+#endif
+
 /* CPU cost since boot in pair lookups, about 21 instructions each: the host
  * test clocks the DMA by it. */
 extern volatile uint32_t vc_lookups;

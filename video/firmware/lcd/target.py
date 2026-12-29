@@ -30,7 +30,7 @@ change(modules,'idf_component_register(', 'set(C5VRX_HWX lcd147)\nidf_component_
 change(modules,'"menu.c" "menu_ui.c" "menu_raster.c"','"lcd_menu.c"')
 interval(modules,'        # USB video','        "board_temperature.c"', '''        "usb_port.c" "ring_source.c" "vidcap.c" "chroma.c" "vidrow.c"
         "panel.c" "drawing.c" "key.c" "light.c" "card_check.c"
-        "lcd_receiver.c" "lcd_clock.c" "lcd_rows.c" "lcd_stream.c" "lcd_settings.c" "lcd_clip.c" "frame_jpeg.c"
+        "lcd_receiver.c" "lcd_packet.c" "lcd_files.c" "lcd_media_tx.c" "lcd_clock.c" "lcd_rows.c" "lcd_stream.c" "lcd_settings.c" "lcd_clip.c" "frame_jpeg.c"
 ''')
 change(modules,'esp_driver_tsens esp_timer','esp_driver_spi esp_driver_rmt esp_lcd sdmmc esp_driver_sdspi fatfs vfs esp_driver_tsens esp_timer')
 
@@ -39,6 +39,12 @@ with modules.open('a') as f:
     f.write('target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,__wrap_spi_bus_add_device" "-Wl,--wrap=spi_bus_add_device" "-Wl,--wrap=spi_device_polling_transmit" "-Wl,--wrap=spi_device_transmit")\n')
 with conf.open('a') as f:
     f.write('CONFIG_FATFS_LFN_NONE=y\nCONFIG_WL_SECTOR_SIZE_512=y\nCONFIG_FATFS_PER_FILE_CACHE=n\n')
+
+# The no-PSRAM display only needs to queue a few atomic media packets.
+# A stalled host may drop preview frames. It must never stall the panel.
+change(main/'usb_port.c','#define TX_RING_BYTES 4096u','#define TX_RING_BYTES 2048u')
+change(main/'usb_port.c','    if (!s_open) return __real_usb_serial_jtag_write_bytes(text, bytes, ticks);',
+       '    if (!s_open) return __real_usb_serial_jtag_write_bytes(text, bytes, ticks);\n    if(ticks>4)ticks=4;')
 
 # Do not erase factory NVS on a version mismatch or write receiver preferences.
 interval(main/'rf.c','    esp_err_t err = nvs_flash_init();','    /* No esp_netif_init','    esp_err_t err;\n')

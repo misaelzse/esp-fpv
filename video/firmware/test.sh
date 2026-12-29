@@ -53,13 +53,31 @@ stand_in made_usb driver/usb_serial_jtag.h driver/usb_serial_jtag_vfs.h esp_attr
 # Exercise the real receiver copies without compiling the peripheral setup.
 sed -n '/^static uint32_t rx_.*addr(void)/,/^\/\* Sampling phase:/{ /^\/\* Sampling phase:/!p; }' \
     "$main/transport.c" > "$tmp/observer_copy.inc"
+# Compile the production painter against a fake DMA queue. Its first tile
+# stays in flight until drained. A premature reuse changes the saved bytes.
+sed -n -e '/^enum { BATCH/,/^static QueueHandle_t pending/{ /^static QueueHandle_t pending/!p; }' \
+       -e '/^static bool io_error;/,/^static char manual_label/{ /^static char manual_label/!p; }' \
+       -e '/^static void submit(/,/^static vc_tracker_t tracker;/{ /^static vc_tracker_t tracker;/!p; }' \
+       "$here/lcd/receiver/lcd_stream.c" > "$tmp/stream.inc"
+# Repeat with real JPEG pages and a FAT filesystem in memory. Include
+# switch/flush logic, late strips and display overlays in this build.
+sed -n -e '/^enum { BATCH/,/^static QueueHandle_t pending/{ /^static QueueHandle_t pending/!p; }' \
+       -e '/^static volatile uint32_t view;/,/^static void wake(/{ /^static void wake(/!p; }' \
+       -e '/^static volatile bool decoding;/,/^static uint32_t stamp(/{ /^static uint32_t stamp(/!p; }' \
+       -e '/^static void sidebar(/,/^static vc_tracker_t tracker;/{ /^static vc_tracker_t tracker;/!p; }' \
+       "$here/lcd/receiver/lcd_stream.c" > "$tmp/paint.inc"
+run_test lcd_modes -DLCD_LOCAL_STORAGE -I"$tmp" -I"$here/tests/card" -I"$here/lcd/main" -I"$here/lcd/receiver" "$here"/lcd/receiver/{frame_jpeg,lcd_rows,lcd_clip}.c "$here/lcd/main/drawing.c"
+run_test lcd_edge -I"$tmp" -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/receiver/lcd_rows.c"
 run_test layout -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/receiver/lcd_rows.c"
 run_test lcd_signal -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/receiver/lcd_rows.c" "$main"/{vidcap,vidrow,chroma}.c
+run_test lcd_detail -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/receiver/lcd_rows.c" "$main"/{vidcap,vidrow,chroma}.c
 run_test mjpeg -I"$here/lcd/main" -I"$here/lcd/receiver" "$here"/lcd/receiver/{frame_jpeg,lcd_rows}.c -- "$tmp/card.avi"
 if command -v ffmpeg >/dev/null; then
     ffmpeg -xerror -v error -threads 1 -i "$tmp/card.avi" -f null - || failed+=(mjpeg_playback)
 fi
 run_test card -DLCD_LOCAL_STORAGE -I"$here/tests/card" -I"$here/lcd/main" -I"$here/lcd/receiver" "$here"/lcd/receiver/{frame_jpeg,lcd_clip,lcd_settings}.c
+run_test lcd_tx -I"$tmp/made_usb" -I"$here/lcd/main" -I"$here/lcd/receiver" "$here"/lcd/receiver/{lcd_media_tx,lcd_packet}.c
+run_test lcd_files -DLCD_LOCAL_STORAGE -I"$here/tests/card" -I"$here/lcd/main" -I"$here/lcd/receiver" "$here"/lcd/receiver/{lcd_files,lcd_packet}.c
 run_test panel -I"$here/lcd/main" -I"$here/lcd/receiver" "$here/lcd/main/key.c"
 run_test display -I"$here/lcd/main" "$here"/lcd/main/{drawing,key}.c
 run_test observer -I"$tmp"

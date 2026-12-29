@@ -11,6 +11,16 @@ static char path[24];
 static uint32_t last_sync,sequence,next_id=1,hash;
 static bool diagnostic,failed;
 static unsigned expected;
+static clip_preview_t preview;
+static bool preview_only;
+
+void clip_preview(clip_preview_t send,bool recording)
+{
+    // Called by the panel task only, between generations of the stream.
+    preview=send;
+    preview_only=send&&!recording;
+    expected=0;
+}
 
 clip_status_t clip_status(void){return stats;}
 void clip_page(unsigned n,uint8_t *p){if(n<JPEG_PAGES)jpg.page[n]=p;}
@@ -123,16 +133,20 @@ bool clip_finish(uint32_t now)
 bool clip_feed(uint32_t frame,unsigned y,const uint8_t *gray,const uint8_t *tint,
                unsigned color,uint32_t now)
 {
-    if(failed)return false;
+    // Mirror mode encodes directly from the same strips. Only a recording
+    // owns a file. A preview must never open an AVI, even after a rollover.
+    bool recording=!preview_only;
+    if(failed&&recording)return false;
+    if(preview_only&&stats.open)return false;
     // Between segments, defer creating a new file until the first row.
-    if(!stats.open){
+    if(recording&&!stats.open){
         if(stats.frames!=CLIP_FRAMES)return false;
         if(y!=0)return true;
         if(!clip_start(now,diagnostic))return false;
     }
     if(y>=AVI_H)return true;
     if(y==0){
-        if(expected)stats.skipped++;
+        if(recording&&expected)stats.skipped++;
         sequence=frame;expected=0;
         jpeg_begin(&jpg);
     }
@@ -142,7 +156,9 @@ bool clip_feed(uint32_t frame,unsigned y,const uint8_t *gray,const uint8_t *tint
     if(expected<AVI_H)return true;
     expected=0;
     unsigned len=jpeg_end(&jpg);
-    if(!len){stats.skipped++;return true;}
+    if(!len){if(recording)stats.skipped++;return true;}
+    if(preview)preview(&jpg,len);
+    if(!recording)return true;
     for(unsigned i=0;i<len/512;i++){
         const uint8_t *p=jpg.page[i];
         if(!put_bytes(p,512)){failed=true;return false;}

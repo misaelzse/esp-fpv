@@ -294,6 +294,13 @@ static void options(uint16_t *r,int y,const lcd_info_t *info)
         hints(r,y,UI_channel,UI_band,UI_fix);
         return;
     }
+    if(info->page==SCREEN_FILES){
+        text_row(r,320,y,76,58,2,"USB / ARCHIVOS",gold(255));
+        text_row(r,320,y,88,88,2,"SOLO LECTURA",white(255));
+        word(r,y,164,141,UI_back,0);
+        dot(r,y,124,141);
+        return;
+    }
     if(info->page==SCREEN_ERASE){
         word(r,y,160,61,UI_warn,1);
         word(r,y,160,91,UI_accept,0);

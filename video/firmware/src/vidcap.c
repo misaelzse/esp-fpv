@@ -567,3 +567,52 @@ bool vc_color_line(vc_tracker_t *t, uint32_t at, uint8_t *dst)
     vc_lookups += COLOR_LOOKUPS;
     return found && src->write_pos(src->ctx) - at <= src->safe_bytes;
 }
+
+#if !defined(ESP_PLATFORM) || defined(LCD_LOCAL_STORAGE)
+/* Center sample of each 3-pixel group. Same 11-sample carrier notch and
+ * unwrap distances as the middle pixel of row_240(). */
+static inline unsigned center240(const uint8_t *iq, const uint8_t *gray)
+{
+    const int a = s_phase[iq[9]], b = s_phase[iq[11]], c = s_phase[iq[13]];
+    const int d = s_phase[iq[15]], e = s_phase[iq[18]], f = s_phase[iq[20]];
+    return gray[(int8_t)(b-a) + (int8_t)(c-b) + (int8_t)(d-c) + (int8_t)(e-d) + (int8_t)(f-e)];
+}
+
+VC_HOT bool vc_thin_strokes(vc_tracker_t *t, uint32_t at, const uint8_t *upper, const uint8_t *lower, uint8_t *value)
+{
+    if (!t->locked || t->free_run || t->std != VC_STD_NTSC || t->tone.width != 240 || t->tone.four_bit ||
+        t->at - at < 2400u || t->at - at > 2700u || !vc_row_fits(t, at)) return false;
+    if (!pulse_present(t, at + (t->period_q8 >> 8))) return false;
+    const uint8_t *iq = whole_line(t, at + ACTIVE_NTSC - 1u);
+    const uint8_t *gray = t->tone.value + VR_TONES/2;
+    /* Every qualifying pair contains one odd probe. In a flat or dark
+     * picture this avoids examining the other 40 groups altogether.
+     * A full white impulse on a dark row must not become a new stripe. */
+    unsigned high = 0, steps = 0, run = 0;
+    memset(value, 0, 80);
+    for (unsigned i = 1; i < 80; i += 2) {
+        unsigned x = i*3+1;
+        if (upper[x] < 96 && lower[x] < 96) {
+            value[i] = center240(iq + i*26, gray);
+            ++steps;
+        }
+        if (value[i] >= 180) {
+            if (++high > 20 || ++run > 6) { high = 0; break; }
+        } else run = 0;
+    }
+    /* Host timing model, including the saved row and application below. */
+    vc_lookups += 68 + steps*2;
+    if (!high) return false;
+    steps = 0;
+    for (unsigned i = 0; i < 80; i += 2) {
+        if (value[i+1] < 180 && (!i || value[i-1] < 180)) continue;
+        unsigned x = i*3+1;
+        if (upper[x] < 96 && lower[x] < 96) {
+            value[i] = center240(iq + i*26, gray);
+            ++steps;
+        }
+    }
+    vc_lookups += 82 + steps*2 + high*4;
+    return t->src->write_pos(t->src->ctx) - at <= t->src->safe_bytes;
+}
+#endif

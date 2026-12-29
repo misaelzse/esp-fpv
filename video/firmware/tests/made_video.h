@@ -54,9 +54,13 @@ static double made_ire(double sample)
     if (at < 188.0) return -40.0;
     if (m == &made_ntsc && at >= 212.0 && at < 312.0) return MADE_BURST * sin(2 * M_PI * MADE_SUBCARRIER * sample);
     if (at < m->active - 10.0 || at > m->active + 16.0 * MADE_SQUARE + 12.0) return 0.0;
+#ifdef MADE_ACTIVE_IRE
+    return MADE_ACTIVE_IRE((int)made_line_number(sample) - (int)m->first, (at - m->active) * 3.0 / 26.0);
+#else
     const int square = (int)((at - m->active) / MADE_SQUARE);
     if (square < 8) return made_line_number(sample) >> (7 - square) & 1u ? MADE_WHITE : MADE_BLACK;
     return (square - 8) * 100.0 / 7.0;
+#endif
 }
 
 /* One frame of the transmitter as phase steps, 65536 = one turn, so that a second of signal takes no minute to make. */
