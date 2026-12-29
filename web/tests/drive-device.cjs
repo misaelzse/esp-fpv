@@ -12,9 +12,11 @@ function fakeDrive() {
     if (refused || state.objection) return refused || state.objection;
     return restAt===null || now-restAt<restMs ? 'center' : '';
   }
+  const extended=()=>rig.modesAnswer==='MODES 3';
   function report(horizon) {
     rig.send('BL '+(++count)+' 48 0 92 2 1');
-    if (state.tellsMode) rig.send('BF '+(horizon==='1' && !state.asking ? 'HOR' : 'ANGL')+(state.armed ? '' : '*'));
+    const flight=extended() ? ['ANGL','HOR',state.airName||'AIR'][horizon] : horizon==='1' && !state.asking ? 'HOR' : 'ANGL';
+    if (state.tellsMode) rig.send('BF '+(state.modeOverride || flight)+(state.armed ? '' : '*'));
     rig.send('BV 1 381 '+(state.armed ? 240 : 6)+' 12');
     if (state.armed) rig.send('BI 300 -200 9000');
   }
@@ -35,10 +37,12 @@ function fakeDrive() {
   function command(line) {
     const now=performance.now(), [,number,...values]=line.trim().split(' ');
     const sticks=values.slice(0,5).join(' '), arm=values[5]==='1';
-    if (Number(number)!==last+1 || arm && !state.armed && !refused && sticks!==rest) throw Error('unsafe frame '+line);
+    if (values.length!==6 || !(extended()?/^[012]$/:/^[01]$/).test(values[4])) throw Error('bad mode '+line);
+    const centered=extended() ? values.slice(0,4).join(' ')==='1500 1500 1500 1000' : sticks===rest;
+    if (Number(number)!==last+1 || arm && !state.armed && !refused && !centered) throw Error('unsafe frame '+line);
     last++;
     state.commands.push({sticks,arm});
-    restAt=sticks===rest ? restAt ?? now : null;
+    restAt=centered ? restAt ?? now : null;
     const reason=arm ? raise(now) : lower(now);
     if (state.linked) report(values[4]);
     const held=Number(state.asking), high=Number(state.asking && now-askedAt>restMs);

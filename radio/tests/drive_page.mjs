@@ -85,6 +85,30 @@ class Desk {
 }
 
 const scenarios = {
+  async 'extended modes repeat real BF reports, HORIZON and AIR arm, mode changes keep throttle'(desk) {
+    desk.page=driveSession().open(0,3);
+    await desk.linked();
+    for(const [index,report] of [[1,'HOR'],[2,'AIR']]){
+      const page=desk.page;
+      await desk.until(p=>p.objection==='ready');
+      assert.ok(page.setMode(index));
+      await desk.until(p=>p.view(desk.now).confirmation==='confirmed' && p.objection==='ready');
+      assert.equal(page.mode,report+'*');
+      desk.flick();
+      await desk.until(p=>p.arm==='armed');
+      await desk.droneIs('ARMED');
+      page.demand.throttle=1100;
+      await desk.pass(200);
+      assert.ok(page.setMode(0));
+      await desk.until(p=>p.mode==='ANGL');
+      assert.equal(desk.last(1)[0],'B2 # 1500 1500 1500 1100 0 1');
+      await desk.droneIs('ARMED');
+      desk.flick();
+      await desk.disarmed();
+      await desk.pass(1000);
+    }
+  },
+
   async 'the switch arms, the sticks are free and stay below the limit, and the switch disarms'(desk) {
     await desk.armed();
     const asked = desk.sent.findIndex(line => line.endsWith(' 1'));

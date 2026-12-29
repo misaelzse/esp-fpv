@@ -850,3 +850,63 @@ body[data-history] #benchSensors section:nth-child(n+4) canvas {display:none}
   #benchRecovery {gap:2px}
   #benchWhy,#benchNext {font-size:10px}
 }
+
+/* The selected mode and the aircraft report have independent sources. */
+#flightDeck[data-console] #flightButtons #flightModes {
+  flex:1 1 auto;display:flex;gap:0;align-items:stretch;min-width:0;max-width:100%;
+  isolation:isolate
+}
+#flightDeck[data-console] #flightButtons #flightModes button {
+  border-radius:0;min-width:0;min-height:var(--button-h);height:auto;width:auto;flex:1 1 auto;
+  font-size:12px;font-weight:550;padding:0 6px;white-space:nowrap;gap:4px;line-height:1.15;
+  box-shadow:none;color:var(--dim)
+}
+#flightDeck[data-console] #flightButtons #flightModes button+button {margin-left:-1px}
+#flightDeck[data-console] #flightButtons #flightModes button::before {content:none}
+#flightDeck[data-console] #flightButtons #flightModes [aria-pressed=true] {
+  position:relative;z-index:1;color:#fff7e9;background:#463626;border-color:#d79b51;
+  box-shadow:inset 0 2px 0 var(--hot)
+}
+#flightDeck[data-console] #flightButtons #flightModes button:focus-visible {z-index:2;outline-offset:-3px;outline-color:#fff}
+#flightDeck[data-console][data-phase=live] #flightButtons #flightModes button {
+  padding:0 5px 14px;min-height:44px
+}
+#flightDeck[data-console][data-phase=live] #flightButtons #flightModes #flightConfirm {
+  display:block;position:absolute;bottom:2px;left:1px;right:1px;z-index:3;
+  color:#e1e6ed;background:#15181c;white-space:nowrap;font-size:10.5px;line-height:14px;
+  text-align:center;max-width:none
+}
+#flightDeck[data-console][data-phase=live] #flightButtons #flightModes #flightConfirm:is([data-value=requested],[data-value=unconfirmed]) {color:var(--hot)}
+#flightDeck[data-console] #flightButtons #flightNeutral {
+  flex:0 0 auto;min-width:62px;width:auto;padding:0 9px;min-height:var(--button-h)
+}
+#flightDeck[data-console][data-phase=live] #flightButtons #flightNeutral {
+  height:44px;flex-direction:column;align-items:center;gap:1px
+}
+@media(min-width:1100px) and (min-height:640px) {
+  body[data-side]:not([data-history]) #flightDeck[data-console] #flightButtons #flightNeutral {
+    width:72px;flex:none;padding-inline:3px
+  }
+}
+@media(max-width:720px),(max-height:510px) {
+  #flightDeck[data-console] #flightButtons #flightModes button,
+  #flightDeck[data-console] #flightButtons #flightNeutral {min-height:44px}
+  #flightDeck[data-console] #flightButtons #flightModes button {padding-inline:3px;font-size:11px}
+  #flightDeck[data-console] #flightButtons #flightNeutral {padding-inline:5px;min-width:49px;font-size:11px}
+}
+@media(min-width:1350px) {
+  #flightDeck[data-console][data-input=keys][data-phase=live] #flightButtons #flightModes::after {
+    position:absolute;left:6px;bottom:3px;z-index:4;color:var(--dim);line-height:1;pointer-events:none;
+    content:'M';font:600 9px/1 var(--meter);padding:0 3px;border:1px solid #ffffff5c;border-radius:1px
+  }
+}
+
+body #flightDeck[data-console] #flightButtons #flightModes button:is(#flightAngle,#flightHorizon,#flightAir) {
+  order:0;flex:1 1 0%;width:auto;min-width:0;padding-inline:2px
+}
+@media(min-width:765px) and (max-width:1099px) {
+  #flightDeck[data-console] #flightButtons #flightModes button {font-size:11px}
+  #flightDeck[data-console] #armSlot :is(#armNote,#armWarning,#armLimit) {font-size:10.5px;line-height:1.12}
+  #flightDeck[data-console] #flightCenter {gap:4px}
+  #flightDeck[data-console] #flightButtons #flightNeutral {width:53px;min-width:53px}
+}

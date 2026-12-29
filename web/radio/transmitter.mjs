@@ -25,7 +25,7 @@ export class Transmitter {
   }
   get bench() { return this.session?.bench; }
   get active() { return Boolean(this.session?.asked && !this.session?.closing); }
-  async open(serial, kind, {manual=false,previous=null}={}) {
+  async open(serial, kind, {manual=false,previous=null,probeModes=false}={}) {
     const board = transmitters[kind];
     if (this.session || !board) return;
     const transport = serial.requestPort ? serialTransport(serial,kind) : serial;
@@ -37,7 +37,7 @@ export class Transmitter {
       transport.list=async()=> (await list()).filter(candidate=>candidate===previous);
       transport.choose=()=>{throw new DOMException('Not available','NotFoundError');};
     }
-    const s = this.session = {kind, board, phase:'select', cancel:new AbortController()};
+    const s = this.session = {kind, board, modes:2, phase:'select', cancel:new AbortController()};
     this.notify('select');
     try {
       const {port}=await discover(transport,kind,{
@@ -59,11 +59,24 @@ export class Transmitter {
         clearTimeout(s.limit);
         if (state === 'saving') this.timeout(s,'timeout');
         this.notify(state);
-      }, saved => {
+      }, async saved => {
         clearTimeout(s.limit);
-        s.phase = 'ready';
         s.saved = saved;
-        this.notify('ready');
+        // Only DRIVE65 on the verified C3 has an extension. An unsupported
+        // query on the original firmware returns one exact error line.
+        if (kind==='c3' && probeModes) {
+          s.phase='modes';
+          await s.send('MODES?\n');
+          if(this.session===s && !s.closing && s.phase==='modes') {
+            // Some older programs silently ignore an unknown command.
+            // After this deadline a late capability reply cannot enable Air.
+            s.limit=setTimeout(()=>{
+              if(this.session===s && !s.closing && s.phase==='modes') this.ready(s);
+            },650);
+          }
+          return;
+        }
+        this.ready(s);
       }, reason => this.fail(s,reason));
       await s.profile.check();
       const decoder = new TextDecoder();
@@ -96,8 +109,17 @@ export class Transmitter {
     clearTimeout(s.limit);
     s.limit=setTimeout(() => this.fail(s,reason),ms);
   }
+  ready(s) {
+    clearTimeout(s.limit);
+    s.phase='ready';
+    this.notify('ready');
+  }
   async handle(s,line) {
     switch (s.phase) {
+      case 'modes':
+        if (line==='MODES 3') s.modes=3;
+        else if (line!=='ERR command' && line!=='MODES 2') return this.close('wrong');
+        return this.ready(s);
       case 'profile':
         return s.profile.line(line);
       case 'start':
@@ -105,7 +127,7 @@ export class Transmitter {
         if (line !== s.plan.ready) return this.close(line === 'ERR bench' ? 'refused' : 'wrong');
         clearTimeout(s.limit);
         s.phase='search';
-        s.bench=s.plan.open(performance.now());
+        s.bench=s.plan.open(performance.now(),s.modes);
         this.observe('start',s.bench.began,s.board.title);
         this.notify('search');
         s.clock=setInterval(() => this.tick(s),10);
@@ -174,7 +196,7 @@ export class Transmitter {
       else if (line) {
         // Store only acknowledged channel requests, never a command or binding data.
         const [,,roll,pitch,yaw,throttle,mode,aux]=line.trim().split(' ');
-        s.axes=[+roll,+pitch,+yaw,+throttle,+aux?2000:1000,+mode?1500:1000];
+        s.axes=[+roll,+pitch,+yaw,+throttle,+aux?2000:1000,1000+500*Number(mode)];
         s.send(line).catch(() => this.fail(s,'removed'));
       }
     } catch { this.close('invalid'); }

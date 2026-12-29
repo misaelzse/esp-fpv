@@ -1,6 +1,6 @@
 // A control session in which the drone can arm: DRIVE65 of radio/firmware/src/drive_protocol.h. Arm is a switch. The page
 // asks with it, the board checks, and only a report of the drone makes it armed. Telemetry is read as in the bench session.
-import {Bench, neutral} from './bench.mjs';
+import {Bench, neutral, modeNumber, modeMatches} from './bench.mjs';
 
 export const benchLimit = 1200; // highest throttle, 20 % of the way
 const lastNumber = 99999;       // 1 follows
@@ -16,12 +16,13 @@ const acknowledgement =
 const armedReport = /^BF [A-Z]{2,8}$/;
 const disarmedMode = /[!*?]$/;
 
-export function driveLine(sequence, value, limit, arm) {
+export function driveLine(sequence, value, limit, arm, modes = 2) {
   const {roll, pitch, yaw, throttle, horizon} = value;
   const within = (number, lowest, highest) => Number.isInteger(number) && number >= lowest && number <= highest;
-  if (!within(sequence, 1, lastNumber) || ![roll, pitch, yaw].every(us => within(us, 1000, 2000)) ||
+  if ((modes!==2 && modes!==3) || (value.air!==undefined && typeof value.air!=='boolean') ||
+      (value.air && (modes!==3 || horizon)) || !within(sequence, 1, lastNumber) || ![roll, pitch, yaw].every(us => within(us, 1000, 2000)) ||
       !within(throttle, 1000, limit) || typeof horizon !== 'boolean' || typeof arm !== 'boolean') throw Error('frame');
-  return ['B2', String(sequence).padStart(5, '0'), roll, pitch, yaw, throttle, Number(horizon), Number(arm)].join(' ') + '\n';
+  return ['B2', String(sequence).padStart(5, '0'), roll, pitch, yaw, throttle, modeNumber(value), Number(arm)].join(' ') + '\n';
 }
 
 const sticksRest = value => ['roll', 'pitch', 'yaw', 'throttle'].every(axis => value[axis] === neutral[axis]);
@@ -30,9 +31,10 @@ export class Drive extends Bench {
   #sentArm = false; // in the command that waits for its answer
   #loweredAt = -Infinity;
 
-  constructor(now, limit = benchLimit) {
+  constructor(now, limit = benchLimit, modes = 2) {
     super(now);
     this.limit = limit;
+    this.modes = modes===3 ? 3 : 2;
     this.arm = 'disarmed'; // or asking, armed, disarming, refused
     this.refusal = '';
     this.objection = 'link'; // what the board waits for before it would arm
@@ -41,6 +43,20 @@ export class Drive extends Bench {
 
   get switchUp() { return this.arm === 'asking' || this.arm === 'armed'; }
 
+  setMode(index) {
+    if (!this.moving || this.reason || !Number.isInteger(index) || index<0 || index>=this.modes ||
+        this.arm==='asking' || this.arm==='disarming' || index===modeNumber(this.demand)) return false;
+    if (this.arm!=='armed') this.demand={...neutral};
+    this.demand.horizon=index===1;
+    this.demand.air=index===2;
+    this.requested=undefined;
+    if (this.arm==='refused' && this.refusal==='mode') {
+      this.arm='disarmed';
+      this.refusal='';
+    }
+    return true;
+  }
+
   flick(now) {
     if (this.switchUp) this.#lower(now, 'disarming');
     else if (this.moving) this.#ask(now);
@@ -48,8 +64,17 @@ export class Drive extends Bench {
   #ask(now) {
     this.refusal = '';
     if (!sticksRest(this.demand)) this.#refuse(now, 'center');
-    else if (this.demand.horizon) this.#refuse(now, 'mode');
+    else if (!this.#readyMode(now)) this.#refuse(now, 'mode');
     else this.arm = 'asking';
+  }
+  // Only a fresh matching BF report after the command counts on new
+  // firmware. An ACK, a local click or a report from the previous mode cannot.
+  #readyMode(now) {
+    const selected=modeNumber(this.demand);
+    if(this.modes!==3) return selected===0;
+    return this.requested===selected && this.modeAt>=this.askedAt &&
+      now>=this.modeAt && now-this.modeAt<1600 && this.mode?.endsWith('*') &&
+      modeMatches(selected,this.mode);
   }
   #refuse(now, reason) {
     this.#lower(now, 'refused');
@@ -59,7 +84,7 @@ export class Drive extends Bench {
     if (this.raised) this.#loweredAt = now;
     this.raised = false;
     this.arm = state;
-    this.demand = {...neutral, horizon: this.demand.horizon};
+    this.demand = {...neutral, horizon:this.demand.horizon, air:this.demand.air};
   }
   stop(reason) {
     super.stop(reason);
@@ -81,23 +106,27 @@ export class Drive extends Bench {
     this.lastStep = now;
     if (this.waiting || now - this.sentAt < commandMs) return;
     if (this.arm === 'asking' && !sticksRest(this.demand)) this.#refuse(now, 'center');
+    else if (this.arm==='asking' && !this.#sentArm && !this.#readyMode(now)) this.#refuse(now,'mode');
     this.sentAt = now;
     this.waiting = true;
     this.#sentArm = this.raised;
     const sticks = this.#sticks();
-    if (this.moving && this.requested !== sticks.horizon) {
-      this.requested = sticks.horizon;
+    if (this.moving && this.requested !== modeNumber(sticks)) {
+      this.requested = modeNumber(sticks);
       this.askedAt = now;
     }
     return this.#command(sticks, this.raised);
   }
   // At rest while the drone has not confirmed yet what the switch asks for.
   #sticks() {
-    return this.moving && this.arm !== 'asking' && this.arm !== 'disarming' ? this.demand : neutral;
+    if (!this.moving) return neutral;
+    if (this.arm!=='asking' && this.arm!=='disarming') return this.demand;
+    if (this.modes!==3) return neutral;
+    return {...neutral, horizon:this.demand.horizon, air:this.demand.air};
   }
   #command(sticks, arm) {
     this.sequence = this.sequence % lastNumber + 1;
-    return driveLine(this.sequence, sticks, this.limit, arm);
+    return driveLine(this.sequence, sticks, this.limit, arm, this.modes);
   }
   // Goes out before STOP when the page ends the session. Without a command before it there is nothing to take back.
   lastLine() { return this.sequence ? this.#command(neutral, false) : ''; }
@@ -135,7 +164,8 @@ export class Drive extends Bench {
   #readiness(now, answer) {
     if (this.arm === 'disarming' && this.#obeyed(answer)) this.arm = 'disarmed';
     if (this.arm !== 'asking' || answer === 'center') return;
-    if (answer === 'ready') this.raised = true;
+    if (answer === 'ready' && this.#readyMode(now)) this.raised = true;
+    else if (answer === 'ready') this.#refuse(now,'mode');
     else this.#refuse(now, answer);
   }
 
@@ -154,8 +184,11 @@ export class Drive extends Bench {
 
   view(now) {
     const view = super.view(now);
-    return {...view, arm: this.arm, drone: this.#drone(view.mode), switchUp: this.switchUp, refusal: this.refusal,
-      objection: this.objection, limit: this.limit};
+    const atRest=sticksRest(this.demand);
+    const objection=atRest && ['ready','center'].includes(this.objection) && !this.#readyMode(now) ?
+      'mode' : this.objection;
+    return {...view, atRest, modes:this.modes, arm: this.arm, drone: this.#drone(view.mode), switchUp: this.switchUp, refusal: this.refusal,
+      objection, limit: this.limit};
   }
 }
 
@@ -163,5 +196,5 @@ export class Drive extends Bench {
 export const driveSession = (limit = benchLimit) => ({
   command: 'DRIVE65 ' + limit,
   ready: 'DRIVE65 READY 1',
-  open: now => new Drive(now, limit),
+  open: (now,modes) => new Drive(now, limit, modes),
 });

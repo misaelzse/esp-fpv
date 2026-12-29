@@ -3,7 +3,7 @@ import {Monitor} from './link.mjs';
 import {accept, freshState, live} from './protocol.mjs';
 import {Transmitter, transmitters} from './transmitter.mjs';
 import {layout, receiverView} from './layout.mjs';
-import {neutral} from './bench.mjs';
+import {neutral,modeNumber} from './bench.mjs';
 import {telemetryView} from './telemetry-view.mjs';
 import {bindInputs} from './sticks.mjs';
 import {driveSession} from './drive.mjs';
@@ -65,7 +65,7 @@ export function setupFlight(videoMeasurements) {
   const simulate=()=>consoleOn && !historyView.reviewing && !exiting && !tx.session && !receiver.session && !isRx();
   const target=()=>simulate()?preview:tx.bench;
   const inputs=bindInputs({current:target,active:()=>tx.active || simulate(),deck,
-    toggle:()=> $('flightHorizon').click(),stop:reason=>{
+    toggle:cycleMode,stop:reason=>{
       if (tx.session) tx.close(reason);
       else if (simulate()) leaveConsole();
     }});
@@ -89,7 +89,7 @@ export function setupFlight(videoMeasurements) {
       previous=null;
       if(!ports.includes(same) || !consoleOn || exiting || kind!=='c3' || playback ||
           document.hidden || !document.hasFocus() || tx.session || historyView.reviewing) return;
-      tx.open(navigator.serial,kind,{previous:same});
+      tx.open(navigator.serial,kind,{previous:same,probeModes:true});
     } catch { previous=null; }
   }
   window.addEventListener('focus',preparePrevious);
@@ -102,14 +102,50 @@ export function setupFlight(videoMeasurements) {
   const age=ms => ms == null ? '—' : ms<1000 ? tr('ahora','now') :
       tr('hace '+Math.floor(ms/1000)+' s',Math.floor(ms/1000)+' s ago');
 
-  // Only localize the switch. Telemetry keeps the exact mode sent by the board.
-  function showMode(horizon) {
-    const button=$('flightHorizon');
-    const mode=horizon ? 'Horizon' : 'Angle';
-    const label=tr(horizon ? 'Horizonte' : 'Ángulo', mode);
-    put(button,label);
-    button.title=button.ariaLabel=tr('Modo '+label+' ('+mode+')',mode+' mode');
-    button.setAttribute('aria-pressed',String(horizon));
+  const modeButtons=['flightAngle','flightHorizon','flightAir'].map($);
+  const choices=()=>canArm() && (simulate() || tx.bench?.modes===3) ? 3 : 2;
+  const selectedMode=()=>modeNumber(target()?.demand ?? neutral);
+  function showMode() {
+    const index=selectedMode();
+    const names=['Angle','Horizon','Air'];
+    const labels=[tr('Ángulo','Angle'),tr('Horizonte','Horizon'),'Air'];
+    const row=$('flightModes');
+    row.ariaLabel=tr('Modo de vuelo · M','Flight mode · M');
+    for(const [i,b] of modeButtons.entries()) {
+      const item=consoleOn ? i : index;
+      b.hidden=consoleOn ? i>=choices() : i!==1;
+      put(b,labels[item]);
+      b.title=b.ariaLabel=tr('Modo '+labels[item]+' ('+names[item]+')',names[item]+' mode');
+      b.setAttribute('aria-pressed',String(index===i));
+    }
+  }
+  function enableModes(enabled) {
+    const blocked=!enabled || ['asking','disarming'].includes(tx.bench?.arm);
+    for(const button of modeButtons) {
+      if(button.disabled!==blocked) button.disabled=blocked;
+    }
+  }
+  function chooseMode(index) {
+    const b=target();
+    if(!b?.moving || !Number.isInteger(index) || index<0 || index>=choices() ||
+       modeButtons[index].disabled || selectedMode()===index) return;
+    // Drop held keys, pad acquisition and touches before a new disarmed
+    // request. Never turn a mode change into an arm request or throttle cut.
+    if (b.arm!=='armed') inputs.center();
+    if (b.setMode) {
+      if (!b.setMode(index)) return;
+    } else {
+      b.demand.horizon=index===1;
+      b.demand.air=index===2;
+      b.requested=undefined;
+    }
+    inputs.update();
+    showMode();
+  }
+  function cycleMode() {
+    const focused=modeButtons.includes(document.activeElement);
+    chooseMode((selectedMode()+1)%choices());
+    if(consoleOn && focused) modeButtons[selectedMode()].focus({preventScroll:true});
   }
   function change(next) {
     phase=next;
@@ -119,7 +155,7 @@ export function setupFlight(videoMeasurements) {
     if (next!=='live') {
       Object.assign(preview.demand,neutral);
       inputs.reset();
-      showMode(false);
+      showMode();
     }
     if (next!=='watch') state=freshState();
     refresh();
@@ -194,7 +230,9 @@ export function setupFlight(videoMeasurements) {
     $('flightPair').hidden=!linking;
     $('flightSave').disabled=phase==='saving';
     $('flightSecret').disabled=phase==='saving';
-    $('flightLeft').disabled=$('flightRight').disabled=$('flightHorizon').disabled=!canMove;
+    $('flightLeft').disabled=$('flightRight').disabled=!canMove;
+    showMode();
+    enableModes(canMove);
     put($('flightStart'),consoleOn && desk.ended ? tr('Iniciar otra vez','Start again') : tr('Iniciar desarmado','Start disarmed'));
     $('flightSafety').hidden=$('flightStart').hidden=phase!=='ready';
     $('flightConnect').hidden=connected;
@@ -358,7 +396,7 @@ export function setupFlight(videoMeasurements) {
       put(out,text);
       out.parentNode.querySelector('.meter b').style.width=(d[channel]-1000)/10+'%';
     }
-    put($('benchAux'),'AUX1  '+(v?.switchUp?'2000':'1000')+'  ·  AUX2  '+(d.horizon?'1500':'1000')+'  µs');
+    put($('benchAux'),'AUX1  '+(v?.switchUp?'2000':'1000')+'  ·  AUX2  '+(1000+modeNumber(d)*500)+'  µs');
     paintFeedback(v,local);
   }
   function driveView(on) {
@@ -420,8 +458,11 @@ export function setupFlight(videoMeasurements) {
   function paintFeedback(v,local) {
     const state=v?.confirmation;
     $('flightConfirm').dataset.value=state||'';
-    put($('flightConfirm'),local ? tr('Simulación','Simulation') : state==='confirmed' ? tr('Confirmado','Confirmed') :
-      state==='requested' ? tr('Pedido…','Requested…') : state==='unconfirmed' ? tr('Sin confirmar','Not confirmed') : '—');
+    enableModes(local || phase==='live' && tx.active);
+    const label=local ? tr('Simulación','Simulation') : state==='confirmed' ? tr('Confirmado','Confirmed') :
+      state==='requested' ? tr('Pedido…','Requested…') : state==='unconfirmed' ? tr('Sin confirmar','Not confirmed') : '—';
+    const report=tr('Dron ','Drone ')+(v?.mode || '—');
+    put($('flightConfirm'),consoleOn && v ? report+' · '+label : label);
     if (phase==='search') put($('flightHelp'),tr('Buscando · Desarmado · ','Searching · Disarmed · ')+v.searchSeconds+' s');
     if (phase==='live' || local) {
       const pad=deck.dataset.input==='pad';
@@ -454,7 +495,7 @@ export function setupFlight(videoMeasurements) {
     previous=null;
     inputs.center();
     if (isRx()) receiver.open(navigator.serial,{allowSetup:true,manual});
-    else tx.open(navigator.serial,kind,{manual});
+    else tx.open(navigator.serial,kind,{manual,probeModes:canArm()});
   }
   $('flightConnect').onclick=()=>connectBoard(false);
   $('flightChoose').onclick=async()=>{
@@ -485,13 +526,9 @@ export function setupFlight(videoMeasurements) {
       $('flightSave').click();
     }
   };
-  $('flightHorizon').onclick=() => {
-    if (!target()?.moving) return;
-    const demand=target().demand;
-    demand.horizon=!demand.horizon;
-    inputs.update();
-    showMode(demand.horizon);
-  };
+  for(const [i,button] of modeButtons.entries()) {
+    button.onclick=()=>consoleOn ? chooseMode(i) : cycleMode();
+  }
   const stop=() => device().close(tx.active?'stopped':'idle');
   $('flightStop').onclick=stop;
   $('flightClose').onclick=() => consoleOn ? leaveConsole() : panel.close();
@@ -528,7 +565,7 @@ export function setupFlight(videoMeasurements) {
       badge.hidden=playback;
       if (playback && device().session) device().close('idle');
       translate(tr);
-      showMode($('flightHorizon').getAttribute('aria-pressed')==='true');
+      showMode();
       refresh();
     }
     if (initial && q.get('mode')==='controls') enterConsole();

@@ -1,14 +1,21 @@
 // One B2 session. RX-only observations from the C6 never enter this state.
 // A command is generated only after a verified BENCH65 READY 2 response.
-export const neutral = Object.freeze({roll:1500, pitch:1500, yaw:1500, throttle:1000, horizon:false});
+export const neutral = Object.freeze({roll:1500, pitch:1500, yaw:1500, throttle:1000, horizon:false, air:false});
 const searchMs = 60000;
+
+export const modeNumber = value => value.air ? 2 : Number(value.horizon);
+export function modeMatches(number, reported) {
+  const name=reported.replace(/[!*?]$/,'');
+  return number===0 ? name==='ANGL' : number===1 ? name==='HOR' :
+    number===2 && (name==='AIR' || name==='ACRO');
+}
 
 export function controlLine(sequence, value) {
   const {roll, pitch, yaw, throttle, horizon} = value;
   if (!Number.isInteger(sequence) || sequence < 1 || sequence > 99999 ||
       ![roll,pitch,yaw].every(v => Number.isInteger(v) && v >= 1300 && v <= 1700) ||
       !Number.isInteger(throttle) || throttle < 1000 || throttle > 1193 ||
-      typeof horizon !== 'boolean' || value.arm ||
+      typeof horizon !== 'boolean' || value.air || value.arm ||
       (sequence === 1 && (roll !== 1500 || pitch !== 1500 || yaw !== 1500 || throttle !== 1000 || horizon)))
     throw Error('frame');
   // ARM is always low on both transmitters in the browser.
@@ -82,8 +89,8 @@ export class Bench {
     if (this.reason || this.waiting || now - this.sentAt < 40) return;
     this.sentAt = now;
     this.waiting = true;
-    if (this.moving && this.requested !== this.demand.horizon) {
-      this.requested = this.demand.horizon;
+    if (this.moving && this.requested !== modeNumber(this.demand)) {
+      this.requested = modeNumber(this.demand);
       this.askedAt = now;
     }
     return controlLine(++this.sequence, this.moving ? this.demand : neutral);
@@ -175,12 +182,12 @@ export class Bench {
     const mode = !this.reason && now - this.modeAt < 1600 ? this.mode : '';
     const link = !this.reason && now - this.linkAt < 1660;
     const power = !this.reason && now - this.batteryAt < 2400;
-    const expected = this.demand.horizon ? 'HOR' : 'ANGL';
-    const sent = this.requested === this.demand.horizon;
+    const expected=modeNumber(this.demand);
+    const sent=this.requested===expected;
     // Neither the local switch nor the board's USB acknowledgement is an
     // answer from the aircraft. Require fresh telemetry after sending.
     const confirmation = !this.moving ? '' :
-      sent && this.modeAt >= this.askedAt && mode.replace(/[!*?]$/,'') === expected ? 'confirmed' :
+      sent && this.modeAt >= this.askedAt && modeMatches(expected,mode) ? 'confirmed' :
       !sent || now - this.askedAt < 1600 ? 'requested' : 'unconfirmed';
     return {
       confirmation,

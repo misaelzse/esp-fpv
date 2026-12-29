@@ -47,8 +47,8 @@ async function hold(page,key,ms) {
 
 async function switchAndSticks(page) {
   await start(page);
-  assert.equal(await text(page,'armWarning'),'The motors turn. Hold the drone and remove the propellers.');
-  assert.match(await text(page,'armLimit'),/bench 20 %/);
+  assert.equal(await text(page,'armWarning'),'Bench only, propellers off. Motors may turn.');
+  assert.match(await text(page,'armLimit'),/Max throttle 20 %/);
   await shot(page,'disarmed');
   await hold(page,'w',250);
   assert.equal(await throttle(page),1000,'disarmed throttle returns to rest');

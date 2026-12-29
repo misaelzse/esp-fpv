@@ -1,8 +1,8 @@
 // Language file of the arm switch. `reasons` has a sentence for every reason of the board and of the page.
 export const armTexts = {
   es: {
-    name: 'Llave de armado', warning: 'Los motores giran. Sujetá el dron y sacá las hélices.',
-    limit: 'Límite de gas: banco {percent} %',
+    name: 'Llave de armado', warning: 'Solo banco sin hélices. Los motores pueden girar.',
+    limit: 'Gas máx. {percent} %',
     states: {disarmed: 'Desarmado', asking: 'Pidiendo…', armed: 'ARMADO', silent: 'Sin informe', disarming: 'Desarmando…',
       refused: 'Rechazado', closed: 'Sin sesión'},
     notes: {
@@ -11,8 +11,9 @@ export const armTexts = {
       ended: 'Desarmado sin confirmar. Esperá a que paren los motores.',
       search: 'Ahora conectá la batería del dron.',
       ready: 'Listo para armar.',
+      resting: 'Esperá la confirmación de reposo.',
       asking: 'Dejá los sticks en reposo.',
-      armed: 'Reposo mantiene el armado. R desarma. Esc detiene.',
+      armed: 'R desarma. Reposo deja ARM activo.',
       silent: 'El dron estaba armado y dejó de informarlo. R o la llave desarman.',
       disarming: 'Esperando que el dron lo confirme.',
     },
@@ -21,7 +22,8 @@ export const armTexts = {
       disarm: 'El dron todavía no informó que está desarmado.',
       settle: 'El dron descansa después del último intento.',
       center: 'Centrá los sticks y bajá el gas.',
-      mode: 'El dron tiene que informar modo Ángulo, desarmado y listo.',
+      mode: 'Elegí Ángulo. Esperá Listo y volvé a pulsar ARM.',
+      reportedMode: 'Esperá que el dron confirme el modo y esté listo.',
       power: 'Faltan dos lecturas válidas de la batería.',
       slow: 'Los comandos llegaron tarde. Cerrá otras pestañas y probá de nuevo.',
       limit: 'El dron no armó en 2 segundos.',
@@ -46,8 +48,8 @@ export const armTexts = {
     capacity: 'Porcentaje informado por el dron',
   },
   en: {
-    name: 'Arm switch', warning: 'The motors turn. Hold the drone and remove the propellers.',
-    limit: 'Throttle limit: bench {percent} %',
+    name: 'Arm switch', warning: 'Bench only, propellers off. Motors may turn.',
+    limit: 'Max throttle {percent} %',
     states: {disarmed: 'Disarmed', asking: 'Asking…', armed: 'ARMED', silent: 'No report', disarming: 'Disarming…',
       refused: 'Refused', closed: 'No session'},
     notes: {
@@ -56,8 +58,9 @@ export const armTexts = {
       ended: 'Disarm not confirmed. Wait until the motors stop.',
       search: 'Now connect the drone’s battery.',
       ready: 'Ready to arm.',
+      resting: 'Waiting for neutral confirmation.',
       asking: 'Leave the sticks at rest.',
-      armed: 'Neutral stays armed. R disarms. Esc stops control.',
+      armed: 'R disarms. Neutral stays armed.',
       silent: 'The drone was armed and stopped reporting it. R or the switch disarms.',
       disarming: 'Waiting for the drone to confirm it.',
     },
@@ -66,7 +69,8 @@ export const armTexts = {
       disarm: 'The drone has not reported yet that it is disarmed.',
       settle: 'The drone rests after the last try.',
       center: 'Center the sticks and lower the throttle.',
-      mode: 'The drone has to report Angle mode, disarmed and ready.',
+      mode: 'Select Angle. Wait for Ready and press ARM again.',
+      reportedMode: 'Wait for the drone to confirm the selected mode and be ready.',
       power: 'Two valid battery readings are missing.',
       slow: 'The commands arrived late. Close other tabs and try again.',
       limit: 'The drone did not arm within 2 seconds.',

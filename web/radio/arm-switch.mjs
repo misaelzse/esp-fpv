@@ -10,6 +10,10 @@ export function armLook(view, older, lang, unconfirmed = false) {
     if (older) return notes.older;
     if (!view) return unconfirmed ? notes.ended : notes.closed;
     if (!view.ready) return notes.search;
+    const objection=state==='refused' ? view.refusal : view.objection;
+    if (state==='disarmed' && objection==='center' && view.atRest) return notes.resting;
+    if ((state==='disarmed' || state==='refused') && objection==='mode' && view.modes===3)
+      return reasons.reportedMode;
     if (state === 'refused') return reasons[view.refusal];
     if (state === 'disarmed') return notes[view.objection] ?? reasons[view.objection];
     return notes[state];
