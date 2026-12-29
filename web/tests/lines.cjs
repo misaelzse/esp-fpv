@@ -5,29 +5,11 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {once}=require('node:events');
-const {promisify}=require('node:util');
-const run=promisify(require('node:child_process').execFile);
 const {chromium,webkit}=require('playwright');
 const {fakeDevices}=require('./video-device.cjs');
-const out=path.resolve(__dirname,'../../build/web-tests');
-const root=path.resolve(__dirname,'../../video/firmware');
+const {out,version,make,file}=require('./line-fixture.cjs');
 const engine=process.argv[2]||'chromium', portable=process.env.PORTABLE==='1';
-const {readFileSync}=require('node:fs');
-const version=Number(process.env.SIGNAL_VERSION||readFileSync(path.join(root,'version.txt'),'utf8').trim().replace('usbvideo',''));
 const speed=Number(process.env.SIGNAL_SLOW||1);
-const controlled=!!process.env.SIGNAL_DIR;
-
-async function make() {
-  if (controlled) return;
-  const script=path.join(out,'line-source');
-  await run(process.env.CC||'cc',['-std=gnu11','-O2','-I'+root+'/src','-I'+root+'/tests',
-    path.join(__dirname,'line-source.c'),...['vstream','vidcap','vidrow','chroma','vidmode','testcard','rawline','phase_code'].map(x=>root+'/src/'+x+'.c'),'-lm','-o',script]);
-  for (const std of ['ntsc','pal']) for (const mode of ['coded','fine','samples']) {
-    const {stdout}=await run(script,[std,mode,'2000','24','950'],{encoding:'buffer',maxBuffer:3000000});
-    await fs.writeFile(file(std,mode),stdout);
-  }
-}
-const file=(std,mode)=>path.join(process.env.SIGNAL_DIR||out,version+'-'+std+'-'+mode+'-24.stream');
 const shot=(page,name)=>page.screenshot({path:path.join(out,'lines-'+engine+'-'+name+'.png')});
 const read=async(page)=>page.evaluate(()=>{
   const ids=['state','notice','dimensions','videoMode','lineHint','rows','damaged','signalRate','signalDrops','lineHealth','rate'];

@@ -208,6 +208,8 @@ export function setupFlight(videoMeasurements) {
     open.hidden=!connected && !playback;
     $('flightVideo').disabled=!consoleOn || exiting || phase==='closing';
     $('flightTab').disabled=consoleOn;
+    $('flightWithVideo').hidden=consoleOn || connected || playback || exiting ||
+      !document.body.hasAttribute('data-picture') || !['idle','stopped','wrong','busy'].includes(phase);
     for (const role of roles) {
       role.setAttribute('aria-pressed',String(role.dataset.board===kind));
       role.disabled=connected && role.dataset.board!==kind;
@@ -383,6 +385,14 @@ export function setupFlight(videoMeasurements) {
     $('flightTab').focus({preventScroll:true});
   }
   $('flightTab').onclick=enterConsole;
+  $('flightWithVideo').onclick=()=>{
+    if (consoleOn || !panel.open || device().session || playback || exiting || $('flightWithVideo').hidden) return;
+    // Once video fills the screen the home tabs are hidden. Move the
+    // existing panel to Controls without opening or writing either port.
+    switching=true;
+    panel.close();
+    enterConsole();
+  };
   $('flightVideo').onclick=leaveConsole;
   function paintConsole(v) {
     const local=simulate();

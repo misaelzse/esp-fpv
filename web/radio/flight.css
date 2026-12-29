@@ -29,6 +29,9 @@ body:not([data-picture]):not([data-radio]) #flightBadge,[data-quiet] #flightBadg
 .flightTop h2 {font-size:20px; letter-spacing:-.4px}
 .flightTop span {margin-left:auto; color:var(--muted); font-size:13px}
 #flightClose {margin-left:0}
+#flightWithVideo {width:100%;min-height:44px;margin-bottom:12px;padding:8px 10px;
+  font-size:15px;font-weight:600;background:var(--button);color:var(--control);border:1px solid var(--edge)}
+#flightWithVideo:hover {border-color:var(--control)}
 #flightRoles {
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
   background:#02070c; border:1px solid #ffffff0d; border-radius:16px; padding:4px;

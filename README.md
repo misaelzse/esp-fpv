@@ -46,7 +46,7 @@ Download the repository as a ZIP and extract it. With Node.js 20 or newer, run `
 | Try the controls | ESP32-C3, 2 MiB layout, or ESP8266EX, 160 MHz and 4 MiB | Native USB for C3, CH340 for ESP8266 |
 | Watch an existing remote | ESP32-C6, 4 MiB | Native USB, receiver only |
 
-For video and radio together on a computer, connect **two boards** with separate USB data cables. Connect only the C5 the first time. Select its USB port, then plug in the C3. Chrome can show the same name for both. Use a USB OTG data cable for a compatible Android phone.
+For video and radio together on a computer, connect **two boards** with separate USB data cables. Connect only the C5 the first time. Select its USB port, then plug in the C3. Chrome can show the same name for both. Once you see live video, choose **Radio → Open Controls with video** and select the radio port. Use a USB OTG data cable for a compatible Android phone.
 
 **Video compatibility** covers analog 5.8 GHz, including the BETAFPV Air75. The viewer lists 48 channels in bands R, A, B, E, F and L. DJI, HDZero and Walksnail digital video use incompatible signals. **Radio compatibility** targets ExpressLRS 3.x at 2.4 GHz and 250 Hz.
 
@@ -232,7 +232,7 @@ Descargá el ZIP del repositorio y descomprimilo. Con Node.js 20 o posterior, ej
 | Probar el control | ESP32-C3 con distribución de 2 MiB o ESP8266EX de 160 MHz y 4 MiB | USB nativo en C3, CH340 en ESP8266 |
 | Ver un mando existente | ESP32-C6 de 4 MiB | USB nativo, solo recepción |
 
-Para usar video y radio juntos en una computadora, conectá **dos placas** con cables USB de datos separados. La primera vez conectá solo la C5. Elegí su puerto USB y después enchufá la C3. Chrome puede mostrar el mismo nombre para ambas. Para un teléfono Android compatible usá un cable USB OTG de datos.
+Para usar video y radio juntos en una computadora, conectá **dos placas** con cables USB de datos separados. La primera vez conectá solo la C5. Elegí su puerto USB y después enchufá la C3. Chrome puede mostrar el mismo nombre para ambas. Con imagen en vivo, elegí **Radio → Abrir Controles con video** y seleccioná el puerto de la radio. Para un teléfono Android compatible usá un cable USB OTG de datos.
 
 **Video compatible** con señales analógicas de 5,8 GHz, como la del BETAFPV Air75. El visor ofrece 48 canales en las bandas R, A, B, E, F y L. Las señales digitales de DJI, HDZero y Walksnail son incompatibles. **Radio** para ExpressLRS 3.x a 2,4 GHz y 250 Hz.
 

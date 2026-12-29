@@ -70,6 +70,7 @@ export function layout() {
       <span>ELRS · 250 Hz</span>
       <button class="icon" id="flightClose" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
     </div>
+    <button id="flightWithVideo" type="button" hidden data-alt="Open Controls with video">Abrir Controles con video</button>
     <div id="flightRoles" role="group">
       <button data-board="c3"><small data-alt="Control · TX">Mando · TX</small>ESP32-C3</button>
       <button data-board="c6"><small data-alt="Listen · RX">Escuchar · RX</small>ESP32-C6</button>

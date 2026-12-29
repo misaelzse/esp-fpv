@@ -47,7 +47,7 @@ Select **Rows** to return. The viewer starts each connection in rows and request
 
 ### Control or monitor
 
-Open [Controls](http://127.0.0.1:8785/?mode=controls&lang=en) to see the video above the sticks. Without a board, the sticks are a local preview. Connect only the C5 the first time. Select its USB port, then plug in the C3. Chrome can show the same name for both.
+Open [Controls](http://127.0.0.1:8785/?mode=controls&lang=en) to see the video above the sticks. Without a board, the sticks are a local preview. Connect only the C5 the first time. Select its USB port, then plug in the C3. Chrome can show the same name for both. Once you see live video, choose **Radio → Open Controls with video** and select the radio port.
 
 The six readings move to the right when they fit beside the picture. The stick values are your inputs. **Throttle** in the readings is the last command acknowledged by the radio board over USB. **Mode** comes from the aircraft. A dash means there is no current report. Dimmed measurements include their age and disappear after 12 seconds. The traces start at 5 seconds and grow to one minute, leaving gaps for missing samples. On a wide display the mode moves to the top. Its space in the column shows video strength from the C5. If the C5 stops reporting strength, the gauge clears even when pictures continue over USB. Open the chart button for the history and CSV export.
 
@@ -126,7 +126,7 @@ Para volver elegí **Filas de la C5**. Cada conexión empieza en filas y el viso
 
 ### Controlar o monitorear
 
-Abrí [Controles](http://127.0.0.1:8785/?mode=controls&lang=es) para ver el video arriba de los mandos. Sin placa, los sticks funcionan como simulación local. La primera vez conectá solo la C5. Elegí su puerto USB y después enchufá la C3. Chrome puede mostrar el mismo nombre para ambas.
+Abrí [Controles](http://127.0.0.1:8785/?mode=controls&lang=es) para ver el video arriba de los mandos. Sin placa, los sticks funcionan como simulación local. La primera vez conectá solo la C5. Elegí su puerto USB y después enchufá la C3. Chrome puede mostrar el mismo nombre para ambas. Con imagen en vivo, elegí **Radio → Abrir Controles con video** y seleccioná el puerto de la radio.
 
 Las seis lecturas pasan a la derecha cuando entran al lado de la imagen. Los valores debajo de los mandos son tus entradas. **Gas** en la telemetría muestra la última orden que confirmó la placa por USB. **Modo** viene del dron. Un guion indica que falta la lectura. Los valores en gris muestran hace cuánto se midieron y desaparecen a los 12 segundos. Los gráficos empiezan con 5 segundos y llegan a un minuto. Si faltan muestras, la línea se interrumpe. En pantalla ancha, el modo pasa a la cabecera y deja su lugar a la señal de video de la C5. Si la C5 deja de informar la intensidad, el instrumento se apaga aunque sigan llegando imágenes por USB. El botón del gráfico abre el historial y la exportación CSV.
 
@@ -177,6 +177,9 @@ node --test web/tests/*.test.mjs
 node web/tests/recording.mjs web/sample.stream
 node web/tests/colors.cjs chromium
 node web/tests/modes.cjs chromium
+# C compiler required / Requiere compilador de C
+node web/tests/lines.cjs chromium
+node web/tests/line-recovery.cjs chromium
 for test in arm aux console control-sizes reopen station telemetry; do
   node "web/tests/$test.cjs" chromium
 done
