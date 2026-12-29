@@ -1,0 +1,60 @@
+{
+  "terminal": {
+    "description": "Muestra el video de la C5 en los teléfonos de la red local.",
+    "help_file": "un archivo .stream grabado en lugar de la placa",
+    "help_port": "el puerto de la placa, si hay más de una",
+    "help_address": "la dirección de esta computadora en la red, si se eligió otra",
+    "help_no_browser": "no abre la página con el código",
+    "wrong_file": "No hay ninguna imagen en {file}.",
+    "several_boards": "Hay más de una placa. Elegí el receptor de video:",
+    "wrong_address": "Esta computadora no tiene la dirección {address}.",
+    "no_network": "Esta computadora no está en una red local. Conectala a un Wi-Fi o a la zona Wi-Fi del teléfono.",
+    "started": "El código está en esta página: {panel}\nCtrl+C deja de compartir.",
+    "unplugged": "Se desconectó la placa. Ya no se comparte.",
+    "ended": "Ya no se comparte."
+  },
+  "panel": {
+    "title": "Mirá en tu teléfono",
+    "scan": "Escaneá el código con la cámara del teléfono. Los dos tienen que estar en el mismo Wi-Fi, o la computadora en la zona Wi-Fi del teléfono.",
+    "code": "Código QR de la dirección",
+    "name": "Nombre en la app del iPhone",
+    "search": "Buscar mi dron",
+    "stop": "Dejar de compartir",
+    "ended": "Ya no se comparte. Podés cerrar esta página.",
+    "warning": "Imagen lenta · No volar"
+  },
+  "panel_state": {
+    "recording": "Se reproduce una grabación. No es tu dron.",
+    "picture": "Llega la imagen.",
+    "picture_on_channel": "Llega la imagen en {channel}.",
+    "no_picture": "Sin señal. ¿El dron está encendido?",
+    "no_picture_on_channel": "Sin señal en {channel}. ¿El dron está encendido?",
+    "searching": "Buscando el dron…",
+    "no_board": "Conectá el receptor con el cable.",
+    "busy": "Otro programa usa el receptor. Cerralo.",
+    "not_allowed": "Esta computadora no permite usar el puerto. El README dice cómo cambiarlo.",
+    "several_boards": "Hay más de una placa. Dejá conectado solo el receptor.",
+    "unknown_board": "Esta placa no respondió como receptor de video.",
+    "video_refused": "El receptor no pudo encender el video. Desconectalo y volvé a conectarlo.",
+    "no_usb_video": "Este receptor no envía video por cable.",
+    "nobody": "Nadie está mirando.",
+    "one": "1 dispositivo está mirando.",
+    "several": "{count} dispositivos están mirando."
+  },
+  "page": {
+    "waiting": "Esperando la imagen…",
+    "no_picture": "Sin señal",
+    "searching": "Buscando el dron…",
+    "no_board": "El receptor no está conectado",
+    "lost": "Se cortó la conexión. Probando de nuevo…",
+    "ended": "Ya no se comparte. Escaneá el código nuevo.",
+    "unsupported": "Este navegador no puede mostrar la imagen. Actualizalo.",
+    "warning": "Imagen lenta · No volar",
+    "signal": "Señal",
+    "fill": "Llenar",
+    "fit": "Ver todo"
+  },
+  "refusal": {
+    "refused": "Ese código ya no sirve. Escaneá el código que se muestra ahora."
+  }
+}

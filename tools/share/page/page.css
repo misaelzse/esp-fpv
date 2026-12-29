@@ -1,0 +1,98 @@
+html, body {
+  height: 100%;
+  margin: 0;
+  background: #030507;
+  color: #f7fafc;
+  font: 16px/1.4 system-ui, sans-serif;
+  overflow: hidden;
+}
+[hidden] { display: none !important; }
+
+/* Always 4:3 on the screen: a PAL picture of 160x144 has pixels that are not square. */
+#picture {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(100vw, 100vh * 4 / 3);
+  width: min(100vw, 100dvh * 4 / 3);
+  aspect-ratio: 4 / 3;
+  transform: translate(-50%, -50%);
+}
+#picture.fill {
+  width: max(100vw, 100vh * 4 / 3);
+  width: max(100vw, 100dvh * 4 / 3);
+}
+
+/* Covers the whole picture, so that an old one is never taken for the present one. */
+#state {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  margin: 0;
+  padding: 22px 22px 72px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(18px, 3vw, 22px);
+  background: radial-gradient(ellipse at center, #162738, #091018 65%);
+}
+#state::before {
+  content: "";
+  width: 44px;
+  height: 44px;
+  border: 3px solid #394957;
+  border-top-color: #ffc45a;
+  border-radius: 50%;
+}
+#state.final::before { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #state::before { animation: turn 1.4s linear infinite; }
+}
+@keyframes turn { to { transform: rotate(1turn); } }
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid #dceaff3b;
+  border-radius: 22px;
+  background: #08121cde;
+  color: inherit;
+  font: 600 13px/1.3 system-ui, sans-serif;
+}
+.chip svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  fill: none;
+  stroke: #ffc45a;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#signal {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+}
+#signal svg { stroke-width: 3; }
+#signal path:not(.on) { stroke: #5c6b7b; }
+footer {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#warning svg { stroke: #ff8a4c; }
+#fit { cursor: pointer; min-height: 44px; white-space: nowrap; touch-action: manipulation; }
+#fit:focus-visible { outline: 3px solid #ffc45a; outline-offset: 2px; }
+#picture.fill ~ footer #fit span:first-of-type,
+#picture:not(.fill) ~ footer #fit span:last-of-type { display: none; }

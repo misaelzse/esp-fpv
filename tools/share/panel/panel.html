@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="{{language}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>esp-fpv</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.mjs"></script>
+</head>
+<body>
+  <main>
+    <h1>{{title}}</h1>
+    <div id="sharing">
+      <p>{{scan}}</p>
+      <img id="code" src="code.svg" alt="{{code}}">
+      <a id="address" target="_blank" rel="noreferrer"></a>
+      <p class="quiet">{{name}}: <strong id="name"></strong></p>
+      <div id="now">
+        <p id="state" role="status"></p>
+        <p id="watching" class="quiet"></p>
+      </div>
+      <div id="actions">
+        <button id="search" class="main" disabled>{{search}}</button>
+        <button id="stop">{{stop}}</button>
+      </div>
+      <p id="warning">{{warning}}</p>
+    </div>
+    <p id="ended" hidden>{{ended}}</p>
+  </main>
+</body>
+</html>

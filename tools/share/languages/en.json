@@ -1,0 +1,60 @@
+{
+  "terminal": {
+    "description": "Shows the video of the C5 on the phones of the local network.",
+    "help_file": "a recorded .stream file instead of the board",
+    "help_port": "the port of the board, if there is more than one",
+    "help_address": "the address of this computer in the network, if the wrong one is chosen",
+    "help_no_browser": "does not open the page with the code",
+    "wrong_file": "There is no picture in {file}.",
+    "several_boards": "There is more than one board. Choose the video receiver:",
+    "wrong_address": "This computer does not have the address {address}.",
+    "no_network": "This computer is not in a local network. Connect it to a Wi-Fi network or to the hotspot of the phone.",
+    "started": "The code is on this page: {panel}\nCtrl+C ends the sharing.",
+    "unplugged": "The board was unplugged. Sharing has ended.",
+    "ended": "Sharing has ended."
+  },
+  "panel": {
+    "title": "Watch on your phone",
+    "scan": "Scan the code with the camera of the phone. Both have to be on the same Wi-Fi, or the computer on the hotspot of the phone.",
+    "code": "QR code of the address",
+    "name": "Name in the iPhone app",
+    "search": "Find my drone",
+    "stop": "Stop sharing",
+    "ended": "Sharing has ended. You can close this page.",
+    "warning": "Slow video · Do not fly"
+  },
+  "panel_state": {
+    "recording": "Playing a recording. This is not your drone.",
+    "picture": "The picture arrives.",
+    "picture_on_channel": "The picture arrives on {channel}.",
+    "no_picture": "No signal. Is the drone on?",
+    "no_picture_on_channel": "No signal on {channel}. Is the drone on?",
+    "searching": "Searching for the drone…",
+    "no_board": "Connect the receiver by cable.",
+    "busy": "Another program uses the receiver. Close it.",
+    "not_allowed": "This computer does not allow the port. The README says how to change that.",
+    "several_boards": "There is more than one board. Leave only the receiver connected.",
+    "unknown_board": "This board did not answer as a video receiver.",
+    "video_refused": "The receiver could not start the video. Unplug it and plug it in again.",
+    "no_usb_video": "This receiver does not send video by cable.",
+    "nobody": "Nobody is watching.",
+    "one": "1 device is watching.",
+    "several": "{count} devices are watching."
+  },
+  "page": {
+    "waiting": "Waiting for the picture…",
+    "no_picture": "No signal",
+    "searching": "Searching for the drone…",
+    "no_board": "The receiver is not connected",
+    "lost": "Connection lost. Trying again…",
+    "ended": "Sharing has ended. Scan the new code.",
+    "unsupported": "This browser cannot show the picture. Update it.",
+    "warning": "Slow video · Do not fly",
+    "signal": "Signal",
+    "fill": "Fill",
+    "fit": "Fit"
+  },
+  "refusal": {
+    "refused": "That code no longer works. Scan the code that is shown now."
+  }
+}
