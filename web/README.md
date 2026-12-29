@@ -11,7 +11,7 @@
 
 ### Open the viewer
 
-Run `node web/server.mjs` from the repository root with Node.js 20 or newer. Open [esp-fpv in English](http://127.0.0.1:8785/?lang=en) in desktop Chrome or Edge. On macOS, `web/Abrir.command` starts the viewer. With the portable ZIP, extract the files together and open `index.html`. Keep `capturadora.html` beside it.
+Run `node web/server.mjs` from the repository root with Node.js 20 or newer. Open [esp-fpv in English](http://127.0.0.1:8785/?lang=en) in desktop Chrome or Edge. On macOS, `web/Abrir.command` starts the viewer. If macOS blocks it, run the same Node.js command in Terminal. With the portable ZIP, extract the files together and open `index.html`. Keep `capturadora.html` beside it.
 
 Choose **Try without a board** for a [test card with channels](http://127.0.0.1:8785/?lang=en&demo=channels) or **Open .stream** to play a file up to 64 MiB on a simulated clock. Stop playback to use a board. **EN** or **ES** changes language.
 
@@ -37,7 +37,7 @@ In **Controls**, use the three buttons by the channel. On usbvideo23 and later, 
 
 ### Control or monitor
 
-Open [Controls](http://127.0.0.1:8785/?mode=controls&lang=en) to see the video above the sticks. Without a board, the sticks are a local preview. For both functions connect video first, then select a radio board on a separate USB port.
+Open [Controls](http://127.0.0.1:8785/?mode=controls&lang=en) to see the video above the sticks. Without a board, the sticks are a local preview. Connect only the C5 the first time. Select its USB port, then plug in the C3. Chrome can show the same name for both.
 
 The six readings move to the right when they fit beside the picture. The stick values are your inputs. **Throttle** in the readings is the last command acknowledged by the radio board over USB. **Mode** comes from the aircraft. A dash means there is no current report. Dimmed measurements include their age and disappear after 12 seconds. The traces start at 5 seconds and grow to one minute, leaving gaps for missing samples. On a wide display the mode moves to the top. Its space in the column shows video strength from the C5. If the C5 stops reporting strength, the gauge clears even when pictures continue over USB. Open the chart button for the history and CSV export.
 
@@ -51,8 +51,11 @@ The instruments show measured roll, pitch and relative heading. Heading is relat
 
 1. A new board offers **Link**. Enter your own ExpressLRS binding phrase. For ESP8266 hold **FLASH** while saving. The board retains a profile in flash. **Profile saved** alone does not indicate a live link.
 2. For the C6, use your remote and watch the four switches, two sticks and channel values. The C6 only receives.
-3. For bench control, turn the physical remote off, secure the drone without propellers and confirm the conditions. Press **Start disarmed**. Wait for the reply before using the sticks. Only a C3 with DRIVE65 in **Controls** accepts arming requests, with throttle capped at 20%. **ARM** or **R** requests arming. Wait for **ARMED** from the drone. An older board requires a second confirmation for a disarmed session.
-4. **When armed, throttle stays where you leave it.** Space centers the sticks and lowers the throttle without disarming. Use **Stop** or Esc to end control. Leaving the tab or losing focus interrupts control.
+3. For bench control, use one transmitter at a time. Remove the propellers, secure the drone and switch off its remote. Leave the battery disconnected until prompted. Point a fan at the drone and keep its video antenna attached. Set up and check the [Betaflight failsafe](https://betaflight.com/docs/wiki/guides/current/Failsafe).
+4. Confirm the bench conditions and press **Start disarmed**. Wait for the drone’s reply. Older firmware needs a second confirmation for a disarmed session.
+5. Only a C3 with DRIVE65 in **Controls** accepts arming requests. The page limits throttle to 20%. Other software can request more. Press **ARM** or **R** and wait for the drone to report **ARMED**. Press it again to disarm.
+6. **Throttle stays where you leave it.** Space centers the sticks and lowers throttle without disarming. Motors can keep spinning at minimum throttle. DRIVE65 has no fixed time limit. Leaving the tab or losing focus interrupts control.
+7. Disarm and wait for confirmation. Press **Stop** or Esc, wait for the motors to stop and disconnect the battery. Unplugging the board sends no disarm command. On signal loss the drone follows its failsafe settings.
 
 Select a mode directly or press **M**. The highlight is the request. The label below it is the latest mode from the drone. A C3 answering `MODES 3` offers Angle, Horizon and Air. The drone may report Air as `AIR` or `ACRO`. A mode change resets both sticks while disarmed. Once armed it preserves the throttle. Changing modes never arms the drone. **L&R** is reserved. A two-mode board accepts an arm request only in Angle.
 
@@ -77,7 +80,7 @@ Choose **Telemetry** to see the running graphs next to the image. Once disconnec
 
 ### Abrir el visor
 
-Ejecutá `node web/server.mjs` desde la raíz del repositorio con Node.js 20 o posterior. Abrí [esp-fpv en español](http://127.0.0.1:8785/?lang=es) en Chrome o Edge de escritorio. En macOS, `web/Abrir.command` inicia el visor. Si usás el ZIP portátil, extraé todos los archivos juntos y abrí `index.html`. Conservá `capturadora.html` a su lado.
+Ejecutá `node web/server.mjs` desde la raíz del repositorio con Node.js 20 o posterior. Abrí [esp-fpv en español](http://127.0.0.1:8785/?lang=es) en Chrome o Edge de escritorio. En macOS, `web/Abrir.command` inicia el visor. Si macOS no lo abre, usá el mismo comando de Node.js en Terminal. Si usás el ZIP portátil, extraé todos los archivos juntos y abrí `index.html`. Conservá `capturadora.html` a su lado.
 
 Elegí **Probar sin placa** para ver la [carta de ajuste con canales](http://127.0.0.1:8785/?lang=es&demo=channels) o **Abrir .stream** para reproducir un archivo de hasta 64 MiB con reloj simulado. Detené la reproducción para usar una placa. **EN** o **ES** cambia el idioma.
 
@@ -103,7 +106,7 @@ En **Controles** elegí el ancho junto al canal. Desde usbvideo23 las computador
 
 ### Controlar o monitorear
 
-Abrí [Controles](http://127.0.0.1:8785/?mode=controls&lang=es) para ver el video arriba de los mandos. Sin placa, los sticks funcionan como simulación local. Para usar ambos, conectá primero el video y después la radio por otro puerto USB.
+Abrí [Controles](http://127.0.0.1:8785/?mode=controls&lang=es) para ver el video arriba de los mandos. Sin placa, los sticks funcionan como simulación local. La primera vez conectá solo la C5. Elegí su puerto USB y después enchufá la C3. Chrome puede mostrar el mismo nombre para ambas.
 
 Las seis lecturas pasan a la derecha cuando entran al lado de la imagen. Los valores debajo de los mandos son tus entradas. **Gas** en la telemetría muestra la última orden que confirmó la placa por USB. **Modo** viene del dron. Un guion indica que falta la lectura. Los valores en gris muestran hace cuánto se midieron y desaparecen a los 12 segundos. Los gráficos empiezan con 5 segundos y llegan a un minuto. Si faltan muestras, la línea se interrumpe. En pantalla ancha, el modo pasa a la cabecera y deja su lugar a la señal de video de la C5. Si la C5 deja de informar la intensidad, el instrumento se apaga aunque sigan llegando imágenes por USB. El botón del gráfico abre el historial y la exportación CSV.
 
@@ -117,8 +120,11 @@ Los instrumentos muestran alabeo, cabeceo y rumbo relativo a la referencia del d
 
 1. Una placa nueva ofrece **Enlazar**. Escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar. La placa conserva el perfil en la memoria flash. **Perfil guardado** por sí solo no confirma una conexión.
 2. Con la C6 usá el mando y mirá las cuatro llaves, los dos sticks y los canales. La C6 solo recibe.
-3. Para el control en banco, apagá el mando físico, sujetá el dron sin hélices y confirmá las condiciones. Tocá **Iniciar desarmado**. Esperá la respuesta antes de usar los sticks. Solo la C3 con DRIVE65 en **Controles** admite pedidos de armado, con el gas limitado al 20 %. **ARM** o **R** solicita el armado. Esperá la confirmación **ARMADO** del dron. Una placa anterior requiere otra confirmación para la sesión desarmada.
-4. **Con el dron armado, el gas queda donde lo soltás.** Espacio centra los sticks y baja el gas sin desarmar. Usá **Detener** o Esc para terminar. El control se interrumpe si cambiás de pestaña o la ventana pierde el foco.
+3. Para controlar en banco, usá un solo transmisor a la vez. Sacá las hélices, sujetá el dron y apagá su control remoto. Dejá la batería desconectada hasta que la pantalla te la pida. Apuntá un ventilador al dron y dejá la antena de video conectada. Configurá y comprobá el [failsafe de Betaflight](https://betaflight.com/docs/wiki/guides/current/Failsafe).
+4. Confirmá las condiciones del banco y tocá **Iniciar desarmado**. Esperá la respuesta del dron. El firmware anterior requiere otra confirmación para la sesión desarmada.
+5. Solo una C3 con DRIVE65 en **Controles** admite pedidos de armado. La página limita el gas al 20 %. Otro programa puede pedir más. Tocá **ARM** o **R** y esperá que el dron informe **ARMADO**. Volvé a pulsar **ARM** o **R** para desarmar.
+6. **El gas queda donde lo soltás.** Espacio centra los sticks y baja el gas sin desarmar. Los motores pueden seguir girando con el gas al mínimo. DRIVE65 no tiene un plazo fijo. Cambiar de pestaña o perder el foco interrumpe el control.
+7. Desarmá y esperá la confirmación. Pulsá **Detener** o Esc, esperá a que paren los motores y desconectá la batería. Desenchufar la placa no envía la orden de desarmar. Al perder señal, el dron sigue su configuración de failsafe.
 
 Elegí un modo o presioná **M**. El botón iluminado muestra el pedido y la línea inferior muestra el último informe del dron. Una C3 que responde `MODES 3` admite Ángulo, Horizonte y Air. El dron puede informar Air como `AIR` o `ACRO`. Al cambiar de modo con el dron desarmado, ambos sticks vuelven a reposo. Una vez armado, el gas conserva su valor. Cambiar de modo nunca arma el dron. **L&R** queda reservado. Con dos modos, la placa solo permite pedir el armado en Ángulo.
 

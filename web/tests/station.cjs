@@ -26,6 +26,17 @@ async function run(browser,base) {
         const header=box('benchHeader'),footer=box('benchDock'),picture=box('picture');
         const issues=[];
         const summary=box('benchSummary'),controls=box('benchReadout'),left=box('flightLeft'),right=box('flightRight');
+        if (document.getElementById('flightDeck').dataset.phase==='ready' &&
+            !document.getElementById('flightSafety').hidden) {
+          const group=box('flightCenter');
+          let top=group.top;
+          for(const id of ['flightHeat','flightSafety','flightStart']) {
+            const b=box(id);
+            if(!b.width || !b.height || b.top<top-1 || b.bottom>group.bottom+1 ||
+               b.left<group.left-1 || b.right>group.right+1) issues.push(id+' hidden or clipped');
+            top=b.bottom;
+          }
+        }
         const sidebar=summary.top<footer.top-1;
         if (sidebar) {
           const meters=Array.from(document.querySelectorAll('.instrument')).map(el=>el.getBoundingClientRect()).filter(r=>r.width);
@@ -116,6 +127,9 @@ async function run(browser,base) {
     await click('flightConnect');
     await page.locator('#flightSafe').waitFor();
     await check('ready');
+    assert.match(await page.locator('#flightHeat').innerText(),/ventilador.*antena/);
+    assert.match(await page.locator('#flightSafety').innerText(),/control remoto apagado/);
+    assert.equal(await page.locator('#flightSafe').getAttribute('aria-describedby'),'flightHeat');
     await page.setViewportSize({width:1440,height:790});
     await page.locator('#flightSafe').check();
     await click('flightStart');

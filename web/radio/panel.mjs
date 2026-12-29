@@ -30,7 +30,7 @@ const labels = {
   setup:['Enlazar','Link'],
   retrySetup:['No se guardó la frase','Phrase was not saved'],
   saving:['Guardando en la placa…','Saving to the board…'],
-  ready:['Perfil guardado · Radio apagada','Profile saved · Radio off'],
+  ready:['Perfil guardado · Sin transmitir','Profile saved · Not transmitting'],
   start:['Preparando el enlace…','Preparing link…'],
   search:['Ahora conectá la batería del dron','Now connect the drone’s battery'],
   live:['Mando desarmado','Disarmed controls'],
@@ -180,13 +180,13 @@ export function setupFlight(videoMeasurements) {
       (kind==='esp8266' ? tr(' Mantené FLASH presionado al tocar Enlazar y soltalo al terminar.',
                             ' Hold FLASH while tapping Link, then release it when done.') : '');
     if (which==='ready' && kind==='esp8266' && tx.session?.saved)
-      return tr('Soltá FLASH. Podés iniciar la prueba cuando el banco esté listo.',
-                'Release FLASH. Start the test when your bench is ready.');
+      return tr('Soltá FLASH. Esperá el aviso para conectar la batería.',
+                'Release FLASH. Connect the battery only when prompted.');
     if (which==='ready' && consoleOn && desk.ended) return tr(
-      'Sacá la batería del dron. Tocá Iniciar otra vez y conectala cuando se indique.',
-      'Unplug the drone battery. Press Start again and reconnect it when prompted.');
-    if (which==='ready') return tr('Dejá el dron sin batería. Iniciá la búsqueda y conectala cuando te lo indique.',
-        'Leave the drone battery disconnected. Start the search and connect it when prompted.');
+      'Desconectá la batería hasta el próximo aviso.',
+      'Disconnect the battery until prompted again.');
+    if (which==='ready') return tr('Esperá el aviso para conectar la batería.',
+        'Connect the drone battery only when prompted.');
     if (which==='search') return tr('Esperando el retorno. Mando en reposo y desarmado.','Waiting for a reply. Controls neutral and disarmed.');
     if (which==='live') return tr('Cambiá el modo para comprobar el retorno del dron.',
       'Change modes to check the aircraft reply.');

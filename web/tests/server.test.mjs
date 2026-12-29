@@ -1,4 +1,9 @@
 import {test, before, after} from 'node:test';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync,rmSync,symlinkSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {once} from 'node:events';
 import {request} from 'node:http';
 import assert from 'node:assert/strict';
@@ -63,4 +68,21 @@ test('old monitor bookmarks redirect to the shared radio panel on loopback', asy
     assert.equal((await read('/app.mjs','GET',{},p)).status,404);
     assert.equal((await read('/','POST',{},p)).status,405);
   } finally { legacy.close(); }
+});
+
+test('a link to the server reaches the command-line entry point', {skip:process.platform==='win32'}, () => {
+  const temp=mkdtempSync(join(tmpdir(),'esp-fpv-'));
+  try {
+    const linked=join(temp,'Launch viewer.mjs');
+    symlinkSync(fileURLToPath(new URL('../server.mjs',import.meta.url)), linked);
+    // A bad port exercises CLI validation without binding a second server.
+    const result=spawnSync(process.execPath,[linked], {
+      env:{...process.env, ESP_FPV_PORT:'0'}, encoding:'utf8',timeout:5000
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status,1);
+    assert.match(result.stderr,/Invalid ESP_FPV_PORT/);
+  } finally {
+    rmSync(temp,{force:true,recursive:true});
+  }
 });

@@ -1,5 +1,6 @@
 // Serve only the static viewer on IPv4 loopback. Nothing here opens USB.
 import {createServer} from 'node:http';
+import {existsSync,realpathSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 
@@ -64,7 +65,9 @@ export function radioRedirect(port=8785) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+const entry=process.argv[1];
+if (entry && (import.meta.url===pathToFileURL(entry).href ||
+              (existsSync(entry) && import.meta.url===pathToFileURL(realpathSync(entry)).href))) {
   const port = Number(process.env.ESP_FPV_PORT || process.env.ESP_DROID_PORT || 8785);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid ESP_FPV_PORT');
   const app = server();

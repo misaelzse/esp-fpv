@@ -98,13 +98,13 @@ export function layout() {
         <p id="flightCount"></p>
       </div>
     </div>
-    <p id="flightHeat" data-alt="Use a fan on the bench. Disconnect the battery if the drone gets hot.">Usá un ventilador en el banco. Si el dron se calienta, desconectá la batería.</p>
+    <p id="flightHeat"><span data-alt="Point a fan at the drone. Keep the video antenna attached.">Apuntá un ventilador al dron. Dejá la antena de video conectada.</span> <span data-alt="Stop if the drone gets hot.">Detené la prueba si se calienta.</span></p>
     <div id="flightPair" hidden>
       <label for="flightSecret" data-alt="ELRS binding phrase">Frase de enlace ELRS</label>
       <input type="password" id="flightSecret" autocomplete="off" aria-describedby="flightHelp" enterkeyhint="done" minlength="1" autocorrect="off" spellcheck="false" autocapitalize="off">
       <button id="flightSave" data-alt="Link">Enlazar</button>
     </div>
-    <label id="flightSafety" hidden><input type="checkbox" id="flightSafe"><span data-alt="Bench only. Propellers removed, radio off, drone secured.">Solo banco. Hélices retiradas, radio apagada y dron sujeto.</span></label>
+    <label id="flightSafety" hidden><input type="checkbox" id="flightSafe" aria-describedby="flightHeat"><span data-alt="Bench only. Propellers off, drone secured, its own remote control turned off.">Solo banco. Hélices retiradas, dron sujeto y su control remoto apagado.</span></label>
     <div id="flightActions">
       <button class="action primary" id="flightConnect"></button>
       <button class="action" id="flightChoose" hidden data-alt="Choose another board">Elegir otra placa</button>

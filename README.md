@@ -30,7 +30,7 @@ An **ESP32-C5** receives the drone’s analog video. A second board handles **Ex
 
 ### Try it without hardware
 
-Download the repository as a ZIP and extract it. With Node.js 20 or newer, run `node web/server.mjs` from the extracted folder. On macOS, you can also open `web/Abrir.command`.
+Download the repository as a ZIP and extract it. With Node.js 20 or newer, run `node web/server.mjs` from the extracted folder. On macOS, you can also open `web/Abrir.command`. If macOS blocks it, run the same Node.js command in Terminal.
 
 [Open the local viewer](http://127.0.0.1:8785/?lang=en) in Chrome or Edge. Choose **Try without a board** to see a test card and explore the channels. **Stop test** returns to the connection screen.
 
@@ -46,7 +46,7 @@ Download the repository as a ZIP and extract it. With Node.js 20 or newer, run `
 | Try the controls | ESP32-C3, 2 MiB layout, or ESP8266EX, 160 MHz and 4 MiB | Native USB for C3, CH340 for ESP8266 |
 | Watch an existing remote | ESP32-C6, 4 MiB | Native USB, receiver only |
 
-For video and radio together on a computer, connect **two boards** with separate USB data cables. Use a USB OTG data cable for a compatible Android phone.
+For video and radio together on a computer, connect **two boards** with separate USB data cables. Connect only the C5 the first time. Select its USB port, then plug in the C3. Chrome can show the same name for both. Use a USB OTG data cable for a compatible Android phone.
 
 **Video compatibility** covers analog 5.8 GHz, including the BETAFPV Air75. The viewer lists 48 channels in bands R, A, B, E, F and L. DJI, HDZero and Walksnail digital video use incompatible signals. **Radio compatibility** targets ExpressLRS 3.x at 2.4 GHz and 250 Hz.
 
@@ -56,7 +56,7 @@ For video and radio together on a computer, connect **two boards** with separate
 | --- | --- | --- |
 | Computer, Chrome or Edge | Working in Chrome | C3 control and C6 monitor experimental · ESP8266 preview |
 | Android, Chrome over OTG | WebUSB in development | — |
-| [Android app](docs/phone-apps.md) over OTG | Grayscale preview | Control and monitor preview |
+| [Android app](docs/phone-apps.md) over OTG | Color preview on simulated boards | Control and monitor preview |
 | [iPhone app](ios/README.md) | Shared view over Wi-Fi in development | — |
 
 **Working** means observed on hardware. **Experimental** covers a limited hardware test. **Preview** means the test used a simulator. An em dash means the platform does not offer that function.
@@ -90,12 +90,14 @@ With usbvideo23 or later, choose **Fast** for motion at 160 × 240, **Detail** f
 
 ### Set up control
 
-1. Remove the propellers, secure the drone and switch off its remote. Use one transmitter at a time. Follow the [Betaflight bench precautions](https://betaflight.com/docs/wiki/guides/current/Safety).
+1. Remove the propellers, secure the drone and switch off its remote. Leave the battery disconnected until prompted. Point a fan at the drone and keep its video antenna attached. Set up and check the [Betaflight failsafe](https://betaflight.com/docs/wiki/guides/current/Failsafe). Use one transmitter at a time. Follow the [Betaflight bench precautions](https://betaflight.com/docs/wiki/guides/current/Safety).
 2. Only the C5 includes a ready-to-flash image. [Build the radio firmware](docs/usb-radio.md#build-and-test) with ESP-IDF for the C3 or Arduino CLI for the ESP8266, then [install it](docs/usb-radio.md#firmware). Keep the video port separate. For both functions, connect live video first.
 3. Open **Controls**. Choose the board, click **Connect** and select its USB port. For a new profile, choose **Link** and enter your equipment’s ExpressLRS binding phrase. On the ESP8266 hold **FLASH** while saving.
-4. **Profile saved** means the radio is still off. Confirm the bench conditions and press **Start disarmed**. The sticks unlock when the drone replies. Only a C3 with DRIVE65 in **Controls** accepts arming requests, with throttle capped at 20%. **ARM** or **R** requests arming. Wait for **ARMED** from the drone. An older board requires a second confirmation for a disarmed session.
-5. Select a mode with its button or **M**. The selected mode lights up. The line below it shows the actual reply from the aircraft. **Air** requires a C3 that reports three modes. **L&R** is reserved.
-6. With the drone armed, throttle holds its last value. Space returns to minimum throttle and keeps it armed. **Stop** or Esc ends the session. The session also ends 0.28 seconds after the last command. [Radio limits](docs/usb-radio.md#limits)
+4. **Profile saved** means the board is not transmitting yet. Confirm the bench conditions and press **Start disarmed**. Wait for the drone’s reply. Older firmware needs a second confirmation for a disarmed session.
+5. Only a C3 with DRIVE65 in **Controls** accepts arming requests. The page limits throttle to 20%. Other software can request more. Press **ARM** or **R** and wait for the drone to report **ARMED**. Press it again to disarm.
+6. Select a mode with its button or **M**. The selected mode lights up. The line below it shows the actual reply from the aircraft. **Air** requires a C3 that reports three modes. **L&R** is reserved.
+7. **Throttle stays where you leave it.** Space centers the sticks and lowers throttle without disarming. Motors can keep spinning at minimum throttle. DRIVE65 has no fixed time limit. The board ends the session after 0.28 seconds without a command.
+8. Disarm and wait for confirmation. Press **Stop** or Esc, wait for the motors to stop and disconnect the battery. Unplugging the board sends no disarm command. On signal loss the drone follows its failsafe settings. [Radio limits](docs/usb-radio.md#limits)
 
 ![Bench sticks and telemetry with a simulated C3 and drone](docs/media/control-en.png)
 
@@ -171,7 +173,7 @@ Manufacturer prices in USD on December 28, 2026. The C5 price covers the board. 
 
 ### Next steps
 
-Improve row coverage, bring color to Android, share the picture with an iPhone and validate two boards on one phone.
+Improve row coverage, validate color on Android hardware, share the picture with an iPhone and validate two boards on one phone.
 
 ### Components
 
@@ -213,7 +215,7 @@ La **ESP32-C5** recibe el video del dron. Una segunda placa se encarga del contr
 
 ### Probar sin placa
 
-Descargá el ZIP del repositorio y descomprimilo. Con Node.js 20 o posterior, ejecutá `node web/server.mjs` desde la carpeta extraída. En macOS también podés abrir `web/Abrir.command`.
+Descargá el ZIP del repositorio y descomprimilo. Con Node.js 20 o posterior, ejecutá `node web/server.mjs` desde la carpeta extraída. En macOS también podés abrir `web/Abrir.command`. Si macOS no lo abre, usá el mismo comando de Node.js en Terminal.
 
 [Abrí el visor local](http://127.0.0.1:8785/?lang=es) en Chrome o Edge. Elegí **Probar sin placa** para ver una carta de ajuste y explorar los canales. **Detener prueba** vuelve a la pantalla de conexión.
 
@@ -229,7 +231,7 @@ Descargá el ZIP del repositorio y descomprimilo. Con Node.js 20 o posterior, ej
 | Probar el control | ESP32-C3 con distribución de 2 MiB o ESP8266EX de 160 MHz y 4 MiB | USB nativo en C3, CH340 en ESP8266 |
 | Ver un mando existente | ESP32-C6 de 4 MiB | USB nativo, solo recepción |
 
-Para usar video y radio juntos en una computadora, conectá **dos placas** con cables USB de datos separados. Para un teléfono Android compatible usá un cable USB OTG de datos.
+Para usar video y radio juntos en una computadora, conectá **dos placas** con cables USB de datos separados. La primera vez conectá solo la C5. Elegí su puerto USB y después enchufá la C3. Chrome puede mostrar el mismo nombre para ambas. Para un teléfono Android compatible usá un cable USB OTG de datos.
 
 **Video compatible** con señales analógicas de 5,8 GHz, como la del BETAFPV Air75. El visor ofrece 48 canales en las bandas R, A, B, E, F y L. Las señales digitales de DJI, HDZero y Walksnail son incompatibles. **Radio** para ExpressLRS 3.x a 2,4 GHz y 250 Hz.
 
@@ -239,7 +241,7 @@ Para usar video y radio juntos en una computadora, conectá **dos placas** con c
 | --- | --- | --- |
 | PC o Mac | Funciona en Chrome | Mando C3 y monitor C6 experimentales · ESP8266 en vista previa |
 | Android, Chrome por OTG | WebUSB en desarrollo | — |
-| [App Android](docs/phone-apps.md#español) por OTG | Vista previa en gris | Vista previa del control y del monitor |
+| [App Android](docs/phone-apps.md#español) por OTG | Vista previa en color con placas simuladas | Vista previa del control y del monitor |
 | [App iPhone](ios/README.md) | Imagen compartida por Wi-Fi en desarrollo | — |
 
 **Funciona** indica una prueba en equipo real. **Experimental** indica una prueba limitada en equipo real. **Vista previa** indica una prueba en simulador. Un guion largo indica que la plataforma no ofrece esa función.
@@ -273,12 +275,14 @@ Desde usbvideo23, elegí **Rápido** para movimiento a 160 × 240, **Detalle** p
 
 ### Configurar el control
 
-1. Sacá las hélices, sujetá el dron y apagá su mando. Usá un solo transmisor a la vez. Seguí las [precauciones de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
+1. Sacá las hélices, sujetá el dron y apagá su control remoto. Dejá la batería desconectada hasta que la pantalla te la pida. Apuntá un ventilador al dron y dejá la antena de video conectada. Configurá y comprobá el [failsafe de Betaflight](https://betaflight.com/docs/wiki/guides/current/Failsafe). Usá un solo transmisor a la vez. Seguí las [precauciones de Betaflight](https://betaflight.com/docs/wiki/guides/current/Safety).
 2. Solo la C5 incluye una imagen lista para grabar. [Compilá el firmware de radio](docs/usb-radio.md#compilar-y-probar) con ESP-IDF para la C3 o Arduino CLI para la ESP8266 y [grabalo en la placa](docs/usb-radio.md#grabar-el-firmware). Dejá el puerto de video separado. Para usar las dos funciones, conectá primero el video en vivo.
 3. Abrí **Controles**. Elegí la placa, tocá **Conectar** y seleccioná su puerto USB. Para crear un perfil, elegí **Enlazar** y escribí la frase de enlace ExpressLRS de tu equipo. En la ESP8266 mantené pulsado **FLASH** al guardar.
-4. **Perfil guardado** indica que la radio sigue apagada. Confirmá las condiciones del banco y tocá **Iniciar desarmado**. Los sticks se habilitan cuando el dron responde. Solo la C3 con DRIVE65 en **Controles** admite pedidos de armado, con el gas limitado al 20 %. **ARM** o **R** solicita el armado. Esperá la confirmación **ARMADO** del dron. Una placa anterior requiere otra confirmación para la sesión desarmada.
-5. Elegí el modo con su botón o con **M**. Se ilumina el elegido y debajo aparece lo que informa el dron. **Air** requiere una C3 que anuncie tres modos. **L&R** queda reservado.
-6. Con el dron armado, el gas conserva su último valor. Espacio lo baja al mínimo y sigue armado. **Detener** o Esc termina la sesión. La sesión también termina 0,28 segundos después del último comando. [Límites de la radio](docs/usb-radio.md#límites)
+4. **Perfil guardado** indica que la placa aún no transmite. Confirmá las condiciones del banco y tocá **Iniciar desarmado**. Esperá la respuesta del dron. El firmware anterior requiere otra confirmación para la sesión desarmada.
+5. Solo una C3 con DRIVE65 en **Controles** admite pedidos de armado. La página limita el gas al 20 %. Otro programa puede pedir más. Tocá **ARM** o **R** y esperá que el dron informe **ARMADO**. Volvé a pulsar **ARM** o **R** para desarmar.
+6. Elegí el modo con su botón o con **M**. Se ilumina el elegido y debajo aparece lo que informa el dron. **Air** requiere una C3 que anuncie tres modos. **L&R** queda reservado.
+7. **El gas queda donde lo soltás.** Espacio centra los sticks y baja el gas sin desarmar. Los motores pueden seguir girando con el gas al mínimo. DRIVE65 no tiene un plazo fijo. La placa termina la sesión tras 0,28 segundos sin comandos.
+8. Desarmá y esperá la confirmación. Pulsá **Detener** o Esc, esperá a que paren los motores y desconectá la batería. Desenchufar la placa no envía la orden de desarmar. Al perder señal, el dron sigue su configuración de failsafe. [Límites de la radio](docs/usb-radio.md#límites)
 
 ![Sticks y telemetría con C3 y dron simulados](docs/media/control-es.png)
 
@@ -354,7 +358,7 @@ Precios de los fabricantes en USD al 28 de diciembre de 2026. El precio de la C5
 
 ### Próximos pasos
 
-Mejorar la cantidad de filas recibidas, llevar el color a Android, compartir la imagen con un iPhone y validar dos placas en un teléfono.
+Mejorar la cantidad de filas recibidas, validar el color en un teléfono Android, compartir la imagen con un iPhone y validar dos placas en un teléfono.
 
 ### Componentes
 
