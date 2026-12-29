@@ -49,6 +49,7 @@ run_test sizes "$main"/{vidmode,vidrow}.c
 run_test carrier "$main/vidrow.c"
 run_test packets "${video[@]}"
 run_test sync_lock "${video[@]}"
+run_test signal_loss "${video[@]}"
 run_test signal "${video[@]}" -- "$@"
 run_test gain_table "$main/agc.c"
 run_test afc_measure "$tmp"/afc_{original,changed}.o
