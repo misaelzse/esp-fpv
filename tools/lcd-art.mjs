@@ -28,7 +28,7 @@ for(const [key,w,h] of [['brand',110,29],['splash',144,144]]){
   }
   data('art_'+key,bytes);
 }
-const shared=[['ok','SD OK'],['badge','ESC-FPV',13],['radio','RADIO',12],['video','VIDEO',12],['low','2.4',31],['high','5.8',31],['ghz','GHz',14],['fit','4:3'],['mhz','MHz',20],['auto_short','Auto',13],['mhz_small','MHz',13],['recording','REC']];
+const shared=[['ok','SD OK'],['badge','ESP-FPV',13],['radio','RADIO',12],['video','VIDEO',12],['low','2.4',31],['high','5.8',31],['ghz','GHz',14],['fit','4:3'],['mhz','MHz',20],['auto_short','Auto',13],['mhz_small','MHz',13],['recording','REC']];
 // Words without a size use 16 px.
 const sizes={search:18,review:17,fixed:13,band:16,manual:16,fix:16,listen:17,quiet:19,paused:19};
 const languages=['es','en'];
