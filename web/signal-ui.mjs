@@ -54,8 +54,8 @@ export function setupSignals(tr,state,render,mobile) {
       recording ? tr('Terminá de grabar para cambiar el formato.','Stop recording to change format.') :
       mode==='rows' ? tr('La C5 entrega la imagen. Elegí Fase para reconstruirla en este equipo.',
         'The C5 sends the picture. Choose phase to reconstruct it on this computer.') :
-      mode==='samples' ? tr('I/Q arma una imagen lenta con líneas de distintos momentos. Solo para medir con la escena quieta.',
-        'I/Q builds a slow picture from lines taken at different times. For stationary measurements only.') :
+      mode==='samples' ? tr('I/Q entrega las muestras de la señal para medir. Las líneas son de distintos momentos: dejá la escena quieta.',
+        'I/Q delivers the signal samples for measurements. The lines come from different moments: keep the scene still.') :
       (mode==='coded' ? tr('16 niveles para seguir el movimiento. ','16 steps for motion. '):
         tr('32 niveles para distinguir mejor los grises. ','32 steps for finer gray levels. '))+
       tr('El visor combina campos. El color requiere NTSC.','The viewer combines fields. Color requires NTSC.');
