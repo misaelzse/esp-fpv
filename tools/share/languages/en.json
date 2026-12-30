@@ -20,8 +20,7 @@
     "name": "Name in the iPhone app",
     "search": "Find my drone",
     "stop": "Stop sharing",
-    "ended": "Sharing has ended. You can close this page.",
-    "warning": "Slow video · Do not fly"
+    "ended": "Sharing has ended. You can close this page."
   },
   "panel_state": {
     "recording": "Playing a recording. This is not your drone.",
@@ -49,7 +48,6 @@
     "lost": "Connection lost. Trying again…",
     "ended": "Sharing has ended. Scan the new code.",
     "unsupported": "This browser cannot show the picture. Update it.",
-    "warning": "Slow video · Do not fly",
     "signal": "Signal",
     "fill": "Fill",
     "fit": "Fit"

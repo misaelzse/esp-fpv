@@ -4,7 +4,7 @@
 
 ## English
 
-These screenshots show the ESP-FPV web viewer using a simulated USB port. The signal, picture, counters and recording names are examples. The [bench measurements](../video/firmware/lcd/USB.md#row-loss--pérdida-de-filas) come from separate tests.
+These screenshots show the ESP-FPV web viewer in Chrome. The picture comes from a recorded Air75 session. The port, counters and recording names are examples. The [bench measurements](../video/firmware/lcd/USB.md#row-loss--pérdida-de-filas) come from separate tests.
 
 [Connect](#connect) · [Control](#receiver-settings) · [Scan](#scan) · [Video](#video-test) · [Diagnostics](#diagnostics) · [Record](#record) · [Files](#files) · [BOOT](#boot-button) · [LCD menu](#lcd-menu) · [microSD](#card-setup)
 
@@ -32,9 +32,9 @@ Use the arrows or the channel list. Select **4:3** or **Wide** and toggle color,
 
 ![Video without a signal, with the test button available](media/lcd147-test-en.png)
 
-The test pattern identifies the source and shows where to enter full screen. With a real signal, the browser shows the received picture.
+With a signal, the browser shows the received picture, its channel and the button for full screen. The test picture appears in the same place.
 
-![Test bars and full-screen control](media/lcd147-video-en.png)
+![Picture of the Air75 and full-screen control](media/lcd147-video-en.png)
 
 ### Diagnostics
 
@@ -87,7 +87,7 @@ Double-tap BOOT to open the menu. Tap to advance, hold to select, or double-tap 
 
 ## Español
 
-Estas capturas muestran el visor web de ESP-FPV con un puerto USB simulado. La señal, la imagen, los contadores y los nombres de las grabaciones son de ejemplo. Las [mediciones de banco](../video/firmware/lcd/USB.md#row-loss--pérdida-de-filas) se hicieron por separado.
+Estas capturas muestran el visor web de ESP-FPV en Chrome. La imagen es de una sesión grabada con el Air75. El puerto, los contadores y los nombres de las grabaciones son de ejemplo. Las [mediciones de banco](../video/firmware/lcd/USB.md#row-loss--pérdida-de-filas) se hicieron por separado.
 
 [Conectar](#conectar) · [Control](#ajustes-del-receptor) · [Buscar](#buscar) · [Video](#prueba-de-video) · [Diagnóstico](#diagnóstico) · [Grabar](#grabar) · [Archivos](#archivos) · [BOOT](#botón-boot) · [Menú de la placa](#menú-de-la-placa) · [microSD](#preparar-la-tarjeta)
 
@@ -115,9 +115,9 @@ En **Video** ves la imagen en la pantalla de la C5 y en el navegador a 224 × 16
 
 ![Modo Video sin señal con el botón para probar la imagen](media/lcd147-test-es.png)
 
-La carta de colores muestra el origen de la imagen y el botón de pantalla completa. Cuando hay señal de video, el navegador muestra lo que recibe la placa.
+Con señal, el navegador muestra la imagen que recibe la placa, su canal y el botón de pantalla completa. La carta de prueba aparece en el mismo lugar.
 
-![Carta de colores y botón de pantalla completa](media/lcd147-video-es.png)
+![Imagen del Air75 y botón de pantalla completa](media/lcd147-video-es.png)
 
 ### Diagnóstico
 

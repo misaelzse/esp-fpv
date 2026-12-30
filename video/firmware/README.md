@@ -2,13 +2,11 @@
 
 Receives analog 5.8 GHz FPV video with the radio of an ESP32-C5 and sends the picture over USB, row by row.
 
-**Work in progress · En desarrollo** · Version `usbvideo30` · [English](#english) · [Español](#español)
+Version `usbvideo30` · [English](#english) · [Español](#español)
 
 ## English
 
 The program demodulates the video on the chip, follows its lines and sends each row of the picture as a packet. It is [C5VRX](https://github.com/Twotoz/C5VRX) by Twotoz with video over USB. The [viewer](../../web/README.md) shows the picture, and the [USB protocol](../../docs/usb-video.md) describes the packets.
-
-**For bench use, with the drone secured and the propellers removed. Do not fly with this video.**
 
 ### Board
 
@@ -168,8 +166,6 @@ The image was built with ESP-IDF 6.2-dev at `25fe69f9`. C5VRX specifies ESP-IDF 
 ## Español
 
 El programa demodula el video en el chip, sigue sus líneas y manda cada fila de la imagen en un paquete. Es [C5VRX](https://github.com/Twotoz/C5VRX), de Twotoz, con video por USB. El [visor](../../web/README.md#español) muestra la imagen y el [protocolo USB](../../docs/usb-video.md#español) describe los paquetes.
-
-**Para uso en banco, con el dron sujeto y sin hélices. No vueles con este video.**
 
 ### Placa
 

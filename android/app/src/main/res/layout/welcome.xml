@@ -45,10 +45,6 @@
                 android:layout_marginTop="10dp" android:drawableStart="@drawable/ic_usb" />
             <Button android:id="@+id/demo" style="@style/Key" android:text="@string/demo"
                 android:layout_marginTop="9dp" android:drawableStart="@drawable/ic_play" />
-
-            <TextView style="@style/HudText" android:layout_gravity="center_horizontal"
-                android:drawableStart="@drawable/ic_warning" android:layout_marginTop="12dp"
-                android:textSize="12sp" android:textColor="@color/quiet" android:text="@string/no_flight"/>
         </LinearLayout>
     </org.espdroid.app.ui.WelcomeLayout>
 </ScrollView>

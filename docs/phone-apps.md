@@ -4,10 +4,7 @@ esp-fpv for Android: the analog video and the ExpressLRS radio of the boards, co
 
 **Preview** · **Vista previa** · [English](#english) · [Español](#español)
 
-> [!WARNING]
-> **USE AT YOUR OWN RISK.** For bench use, without warranty of any kind. **Do not fly with this video or with these controls.** Remove the propellers and secure the drone.
->
-> **USALO BAJO TU PROPIO RIESGO.** Para uso en banco, sin garantía de ningún tipo. **No vueles con este video ni con estos mandos.** Sacá las hélices y sujetá el dron.
+<sub>For the bench, propellers off, at your own risk. [Notice](../README.md#safety-and-liability) · Para banco, sin hélices y bajo tu propio riesgo. [Aviso](../README.md#seguridad-y-responsabilidad)</sub>
 
 ## English
 

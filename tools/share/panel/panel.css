@@ -32,4 +32,3 @@ button {
 button.main { background: #ffc45a; color: #1c1407; }
 button:disabled { opacity: .46; cursor: default; }
 :focus-visible { outline: 3px solid #ffc45a; outline-offset: 3px; }
-#warning { color: #ff8a4c; font-weight: 600; font-size: 15px; }

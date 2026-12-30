@@ -4,10 +4,7 @@ ExpressLRS 3.x at 2.4 GHz with the built-in radio of an ESP32-C6, ESP32-C3 or ES
 
 **Experimental** · [English](#english) · [Español](#español)
 
-> [!WARNING]
-> **USE AT YOUR OWN RISK.** For bench use, without warranty of any kind. **Do not fly with it.** Remove the propellers, secure the drone and use one transmitter at a time. You are responsible for your equipment, for the safety of people around you and for the radio rules of your country.
->
-> **USALO BAJO TU PROPIO RIESGO.** Para uso en banco, sin garantía de ningún tipo. **No vueles con esto.** Sacá las hélices, sujetá el dron y usá un solo transmisor a la vez. Sos responsable de tu equipo, de la seguridad de las personas a tu alrededor y de cumplir las normas de radio de tu país.
+<sub>For the bench. The motors can turn: propellers off, drone secured, its own remote off and one transmitter at a time. [Notice](../README.md#safety-and-liability) · Para banco. Los motores pueden girar: sin hélices, dron sujeto, su control remoto apagado y un solo transmisor a la vez. [Aviso](../README.md#seguridad-y-responsabilidad)</sub>
 
 ## English
 

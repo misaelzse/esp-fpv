@@ -183,7 +183,6 @@ public final class ControlScreenTest extends ScreenTest {
             assertFalse(view(R.id.control).isShown());
             assertEquals(withVideo, view(R.id.controls).isShown());
             assertEquals(!withVideo, view(R.id.welcome).isShown());
-            assertEquals(withVideo, view(R.id.caution).isShown());
         } finally {
             for (Step step : steps) step.free();
             steps.clear();

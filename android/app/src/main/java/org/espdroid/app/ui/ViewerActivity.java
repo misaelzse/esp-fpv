@@ -227,7 +227,6 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         closeMonitor();
         closePicker();
         overlay.driving(true);
-        findViewById(R.id.caution).setVisibility(View.GONE);
         control.open(session == null);
     }
 
@@ -240,7 +239,6 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         control.close();
         overlay.driving(false);
         if (session == null) openMonitor();
-        findViewById(R.id.caution).setVisibility(View.VISIBLE);
     }
 
     /** Only offered without a receiver, because new colors need a new screen and that would close it. */
@@ -307,7 +305,6 @@ public final class ViewerActivity extends Activity implements BoardFinder.Listen
         closePicker();
         picker.end();
         overlay.reset();
-        findViewById(R.id.caution).setVisibility(View.VISIBLE);
         notice.removeCallbacks(hideNotice);
         hideNotice.run();
         screen.setVisibility(View.GONE);

@@ -1,11 +1,8 @@
 # esp-fpv · USB video and radio
 
-**Work in progress** · [English](#english) · [Español](#español) · [Tests / Pruebas](#tests--pruebas)
+[English](#english) · [Español](#español) · [Tests / Pruebas](#tests--pruebas)
 
-> [!WARNING]
-> **USE AT YOUR OWN RISK.** Bench use only, provided without warranty. Do not fly with this video or control. Secure the drone, remove the propellers and use one transmitter at a time. You are responsible for your equipment, nearby people and local radio rules.
->
-> **USALO BAJO TU PROPIO RIESGO.** Solo para banco, sin garantía. No vueles con este video ni con este control. Sujetá el dron, sacá las hélices y usá un solo transmisor a la vez. Sos responsable del equipo, de las personas a tu alrededor y de cumplir las normas locales de radio.
+<sub>For the bench, propellers off, at your own risk. [Notice](../README.md#safety-and-liability) · Para banco, sin hélices y bajo tu propio riesgo. [Aviso](../README.md#seguridad-y-responsabilidad)</sub>
 
 ## English
 
@@ -96,7 +93,7 @@ Choose **Telemetry** to see the running graphs next to the image. Once disconnec
 
 ## Español
 
-**En desarrollo.** Video y radio por USB para pruebas de banco.
+Video y radio por USB para pruebas de banco.
 
 ### Abrir el visor
 

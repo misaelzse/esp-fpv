@@ -20,7 +20,6 @@
     <string name="simulation">Simulation</string>
     <string name="live">Live</string>
     <string name="signal">Receiver</string>
-    <string name="no_flight">Slow video · Do not fly</string>
     <string name="record">Record</string>
     <string name="photo">Photo</string>
     <string name="record_label">Start video recording</string>
@@ -60,7 +59,6 @@
     <string name="capture_failed">Could not save. Check available storage.</string>
     <string name="recording_time">%1$02d:%2$02d</string>
     <string name="recording_label">Recording · %1$s</string>
-    <string name="no_flight_vertical">Slow video\nDo not fly</string>
     <string name="finder">Find</string>
     <string name="finder_title">Find my drone</string>
     <string name="image">Image</string>
@@ -128,8 +126,7 @@
     <string name="demo_both">Both, as with two boards</string>
     <string name="control">Control</string>
     <string name="control_title">Control the drone</string>
-    <string name="control_help">For tests on the bench, not for flying. The board limits the throttle and the sticks, and arms for 2 seconds at most.</string>
-    <string name="control_help_video">For tests on the bench, not for flying: the video arrives late. The board limits the throttle and the sticks, and arms for 2 seconds at most.</string>
+    <string name="control_help">For tests on the bench. The board limits the throttle and the sticks, and arms for 2 seconds at most.</string>
     <string name="control_safe">The propellers are off, the drone is held in place and its own radio is turned off.</string>
     <string name="control_start">Look for the drone</string>
     <string name="control_cancel">Not now</string>

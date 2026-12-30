@@ -82,12 +82,6 @@ public final class ViewerOverlay extends FrameLayout {
         int width = MeasureSpec.getSize(widthSpec);
         int height = MeasureSpec.getSize(heightSpec);
         boolean wide = width > height;
-        int margin = Math.round((width - height * Frame.SHAPE) / 2);
-        TextView warning = findViewById(R.id.caution);
-        boolean putAside = margin > 126 * density && height > 325 * density;
-        if (hasShortcut() && width < 330 * density) putAside = true;
-        String label = getResources().getString(putAside ? R.string.no_flight_vertical : R.string.no_flight);
-        if (!label.contentEquals(warning.getText())) warning.setText(label);
         LayoutParams message = (LayoutParams) findViewById(R.id.message).getLayoutParams();
         message.width = Math.min(Math.round(360 * density),
                 Math.max(Math.round(140 * density), width - Math.round((wide ? 212 : 40) * density)));
@@ -101,20 +95,11 @@ public final class ViewerOverlay extends FrameLayout {
         positionPicture();
         int margin = Math.round((getWidth() - getHeight() * Frame.SHAPE) / 2);
         int inset = Math.round(10 * density);
-        TextView warning = findViewById(R.id.caution);
-        if (margin > 126 * density && getHeight() > 325 * density && margin >= warning.getWidth() + inset) {
-            warning.offsetLeftAndRight((margin - warning.getWidth()) / 2 - warning.getLeft());
-        } else if (hasShortcut()) {
-            warning.offsetLeftAndRight(inset - warning.getLeft());
-        }
         View drive = findViewById(R.id.radio_actions);
         if (getWidth() > getHeight()) {
-            int reserve = warning.getBottom() > getHeight() - inset * 2 && warning.getLeft() < drive.getRight()
-                    && warning.getRight() > drive.getLeft() ? warning.getHeight() + inset : 0;
             View quickFit = findViewById(R.id.quick_fit);
-            if (hasShortcut() && drive.getRight() > quickFit.getLeft()) {
-                reserve = Math.max(reserve, quickFit.getHeight() + inset);
-            }
+            boolean meet = hasShortcut() && drive.getRight() > quickFit.getLeft();
+            int reserve = meet ? quickFit.getHeight() + inset : 0;
             drive.offsetTopAndBottom(getHeight() - inset - reserve - drive.getHeight() - drive.getTop());
         }
         View clock = findViewById(R.id.record_clock);

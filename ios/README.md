@@ -2,8 +2,7 @@
 
 [English](#english) · [Español](#español)
 
-> [!WARNING]
-> **For bench use. Do not fly with this video.** · **Para usar en banco. No vueles con este video.**
+<sub>For the bench, propellers off, at your own risk. [Notice](../README.md#safety-and-liability) · Para banco, sin hélices y bajo tu propio riesgo. [Aviso](../README.md#seguridad-y-responsabilidad)</sub>
 
 ## English
 

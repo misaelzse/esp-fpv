@@ -31,7 +31,6 @@ struct ViewerScreen: View {
                 topLine
                 Spacer()
                 if isDemo { Notice("viewer.demo", icon: "wand.and.stars") }
-                Notice("viewer.no_flight", icon: "exclamationmark.triangle")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)

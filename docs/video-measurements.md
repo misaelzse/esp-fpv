@@ -68,6 +68,18 @@ node --test web/tests/recording.test.mjs
 
 The included `sample.stream` is a synthetic test card. The counter uses the same decoder as the viewer. It reads files locally without opening a camera or USB port.
 
+### Refresh by build
+
+**Refresh** counts valid brightness rows per second divided by picture height. Conditions varied between runs.
+
+| XIAO ESP32-C5, Mac, NTSC, 4 bits | Refresh | USB | Median rows |
+| --- | ---: | ---: | ---: |
+| Test card, 160 × 120 | 46.6 Hz | 515 kB/s | 106 of 120 |
+| Test card, 240 × 180 | 28.3 Hz | 673 kB/s | 160 of 180 |
+| Test card, 320 × 240 | 17.1 Hz | 706 kB/s | 169 of 240 |
+| Air75, R3, color, 160 × 120 · v14 | 29.3 Hz | 367 kB/s | 94.5 of 120 |
+| Air75, R3, color, 160 × 120 · v21 Fast | 58.2 Hz | 732 kB/s | 120 of 120 |
+
 [USB format](usb-video.md) · [Receiver measurements](../video/firmware/README.md) · [Back to esp-fpv](../README.md#english)
 
 ## Español
@@ -135,5 +147,17 @@ node --test web/tests/recording.test.mjs
 ```
 
 El archivo `sample.stream` incluido es una carta de ajuste sintética. El contador usa el mismo decodificador que el visor. Lee archivos locales sin abrir la cámara ni el puerto USB.
+
+### Refresco por versión
+
+El **refresco** se calcula dividiendo las filas de brillo válidas por segundo por la altura de la imagen. Las condiciones variaron entre pruebas.
+
+| XIAO ESP32-C5, Mac, NTSC, 4 bits | Refresco | USB | Mediana de filas |
+| --- | ---: | ---: | ---: |
+| Carta de ajuste, 160 × 120 | 46,6 Hz | 515 kB/s | 106 de 120 |
+| Carta de ajuste, 240 × 180 | 28,3 Hz | 673 kB/s | 160 de 180 |
+| Carta de ajuste, 320 × 240 | 17,1 Hz | 706 kB/s | 169 de 240 |
+| Air75, R3, color, 160 × 120 · v14 | 29,3 Hz | 367 kB/s | 94,5 de 120 |
+| Air75, R3, color, 160 × 120 · v21 Rápido | 58,2 Hz | 732 kB/s | 120 de 120 |
 
 [Formato USB](usb-video.md#español) · [Mediciones del receptor](../video/firmware/README.md#español) · [Volver a esp-fpv](../README.md#español)

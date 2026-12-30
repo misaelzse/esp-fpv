@@ -49,7 +49,7 @@ public final class ViewerScreenTest extends ScreenTest {
         assertTrue(view(R.id.screen).getGlobalVisibleRect(frame));
         java.util.List<android.graphics.Rect> areas = new java.util.ArrayList<>();
         for (int id : new int[] {R.id.disconnect, R.id.source, R.id.frequency, R.id.levels, R.id.channel,
-                R.id.scan, R.id.find, R.id.photo, R.id.record, R.id.image, R.id.caution, R.id.quick_fit}) {
+                R.id.scan, R.id.find, R.id.photo, R.id.record, R.id.image, R.id.quick_fit}) {
             android.graphics.Rect area = new android.graphics.Rect();
             View key = view(id);
             assertTrue("visible " + key, key.isShown() && key.getGlobalVisibleRect(area));
@@ -113,7 +113,6 @@ public final class ViewerScreenTest extends ScreenTest {
             assertTrue(view(R.id.picture).getScaleX() > 1f);
             view(R.id.picture).performClick();
             assertFalse(view(R.id.quick_fit).isShown());
-            assertTrue(view(R.id.caution).isShown());
             assertTrue(view(R.id.quiet_source).isShown());
             assertEquals(activity.getString(R.string.simulation), text(R.id.quiet_source));
             view(R.id.picture).performClick();
@@ -211,7 +210,6 @@ public final class ViewerScreenTest extends ScreenTest {
 
             view(R.id.picture).performClick();
             assertFalse(view(R.id.controls).isShown());
-            assertTrue(view(R.id.caution).isShown());
             view(R.id.picture).performClick();
             assertTrue(view(R.id.controls).isShown());
             view(R.id.disconnect).performClick();
@@ -288,7 +286,6 @@ public final class ViewerScreenTest extends ScreenTest {
 
             ShadowSystemClock.advanceBy(Duration.ofSeconds(8));
             waitFor("auto hide", () -> !view(R.id.controls).isShown());
-            assertTrue(view(R.id.caution).isShown());
             view(R.id.picture).performClick();
             assertTrue(view(R.id.controls).isShown());
             view(R.id.picture).performClick();
@@ -383,7 +380,6 @@ public final class ViewerScreenTest extends ScreenTest {
             save("landscape-es-recording");
             if (view(R.id.controls).isShown()) view(R.id.picture).performClick();
             assertTrue(view(R.id.record_clock).isShown());
-            assertTrue(view(R.id.caution).isShown());
             view(R.id.picture).performClick();
             view(R.id.record).performClick();
             assertFalse(video.running);

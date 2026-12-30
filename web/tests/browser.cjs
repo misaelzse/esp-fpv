@@ -33,7 +33,7 @@ async function run(which, url) {
         const errors = [];
         const rect = q => document.querySelector(q).getBoundingClientRect();
         if (document.documentElement.scrollWidth > innerWidth) errors.push('page overflow');
-        const visible = [...document.querySelectorAll('#screen button, #screen a, #warning, .channel, .status, .fps')]
+        const visible = [...document.querySelectorAll('#screen button, #screen a, .channel, .status, .fps')]
           .filter(el => el.getClientRects().length > 0);
         for (const [index,el] of visible.entries()) {
           const {left,right,top,bottom,width,height} = el.getBoundingClientRect();
@@ -161,7 +161,6 @@ async function run(which, url) {
     assert(await page.locator('#gridLines').isHidden());
     assert(await page.locator('#photo').isHidden());
     assert(await page.locator('#quickFit').isHidden());
-    assert(await page.locator('#warning').isVisible());
     assert(await page.locator('#source').isVisible());
     await page.keyboard.press('Escape');
     assert(await page.locator('#settings').isVisible());

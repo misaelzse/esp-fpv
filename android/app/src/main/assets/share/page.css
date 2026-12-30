@@ -46,10 +46,10 @@ footer {
   right: max(10px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
-#warning, #fit {
+#fit {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -75,4 +75,3 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#warning svg { stroke: #ff8a4c; }

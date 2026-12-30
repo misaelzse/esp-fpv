@@ -327,7 +327,7 @@ async function run(engine){
         }
         for(const item of [document.querySelector('#quality>div'),document.getElementById('qualityHint')]) {
           const a=rect(item);
-          for(const id of ['flightBadge','quickFit','warning','channelButton','photo','record','imageButton','scanButton']){
+          for(const id of ['flightBadge','quickFit','channelButton','photo','record','imageButton','scanButton']){
             const el=document.getElementById(id), b=rect(el);
             if(b.width && b.height && a.right>b.left && a.left<b.right && a.top<b.bottom && a.bottom>b.top) {
               issues.push([item.id||'quality',id,Math.round(Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)),Math.round(Math.min(a.right,b.right)-Math.max(a.left,b.left))]);

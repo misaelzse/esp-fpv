@@ -30,7 +30,6 @@
 "viewer.more" = "Más";
 "viewer.demo" = "Demostración · Imagen inventada";
 "viewer.late" = "La imagen se detuvo";
-"viewer.no_flight" = "Imagen lenta · No volar";
 "status.mhz %@" = "%@ MHz";
 "status.rate %@" = "%@ fps";
 "status.signal" = "Señal, de 0 a 100";

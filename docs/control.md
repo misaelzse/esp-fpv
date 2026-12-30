@@ -4,10 +4,7 @@ Reference of the control firmware for the ESP32-C3 and the ESP8266: limits, stat
 
 **Experimental** · [English](#english) · [Español](#español) · [Install and link](usb-radio.md)
 
-> [!WARNING]
-> **USE AT YOUR OWN RISK.** The motors can turn. For bench use, without warranty of any kind. **Do not fly with it.** Remove the propellers, secure the drone, turn its own remote control off and use a single transmitter.
->
-> **USALO BAJO TU PROPIO RIESGO.** Los motores pueden girar. Para uso en banco, sin garantía de ningún tipo. **No vueles con esto.** Sacá las hélices, sujetá el dron, apagá su propio control remoto y usá un solo transmisor.
+<sub>For the bench. The motors can turn: propellers off, drone secured, its own remote off and one transmitter at a time. [Notice](../README.md#safety-and-liability) · Para banco. Los motores pueden girar: sin hélices, dron sujeto, su control remoto apagado y un solo transmisor a la vez. [Aviso](../README.md#seguridad-y-responsabilidad)</sub>
 
 ## English
 

@@ -31,12 +31,10 @@ class TextsTest(unittest.TestCase):
             self.assertEqual(texts.of_browser(header), language)
 
     def test_every_state_of_the_contract_has_its_text(self):
-        page = texts.load("en")["page"]
         document = (SHARE.parents[1] / "docs" / "shared-pictures.md").read_text(encoding="utf-8")
         for name in ("waiting", "no_picture", "searching", "no_board", "lost", "ended"):
             for language in texts.LANGUAGES:
                 self.assertIn(f"| {texts.load(language)['page'][name]} |", document)
-        self.assertIn(page["warning"], document)
 
 
 class SurroundingsTest(unittest.TestCase):

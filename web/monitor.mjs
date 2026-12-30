@@ -197,9 +197,8 @@ export function setupMonitor(videoMeasurements) {
       else if (hasPicture) $('leftRail').prepend($('settings'));
       else $('preferences').append($('settings'));
       if (hasPicture || radio) {
-        $('videoFooter').append($('warning'), $('notice'));
+        $('videoFooter').append($('notice'));
       } else {
-        $('warningSlot').append($('warning'));
         $('noticeSlot').append($('notice'));
       }
       lastPicture = hasPicture;

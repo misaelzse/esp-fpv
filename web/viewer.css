@@ -113,7 +113,7 @@ svg:not(.receiverArt) {
 }
 .receiverArt { display: block; width: 100%; max-height: 76vh; }
 .setup { width: 100%; min-width: 0; }
-.identity,.brand,#steps li,.alternatives,#warning,.setting,.connection,.dialogHeader {
+.identity,.brand,#steps li,.alternatives,.setting,.connection,.dialogHeader {
   display: flex;
   align-items: center;
 }
@@ -202,11 +202,8 @@ button.primary { background: var(--control); color: var(--on-control); }
 .alternatives:has(button) nav { position: relative; }
 .alternatives:has(button) nav::before { position: absolute; inset: 12px auto 12px -5px; width: 1px; background: var(--edge); content: ""; }
 #notice { color: #ffd7ba; background: #38231a; border-radius: 12px; font-size: 14px; padding: 12px 15px; margin: 8px auto; }
-#warning { width: fit-content; margin-inline: auto; justify-content: center; text-align: center; gap: 8px; margin-top: 10px; color: var(--soft); font-size: 14px; font-weight: 550; }
-#warning svg { width: 19px; height: 19px; color: var(--warning); }
 body:not([data-input="idle"]) #actions { display: none; }
 body:not([data-input="idle"]) #stage { padding-top: calc(var(--safe-top) + 54px); }
-body:not([data-input="idle"]) #warningSlot { margin-top: 32px; }
 [data-input="idle"] .sourceInfo,[data-input="idle"] .channel,[data-input="idle"] .fps,
 body:not([data-picture]) :is(.dock,#viewfinder),
 body:not([data-picture]):not([data-radio]) :is(#leftRail,#videoFooter),[data-picture] #stage { display: none; }
@@ -336,7 +333,6 @@ body:not([data-picture]) #leftRail { left: max(var(--safe-left),2vw); }
 #record i::before { content: ""; width: 82%; aspect-ratio: 1; border-radius: 50%; background: var(--recording); }
 #record[aria-pressed="true"] i::before { width: 53%; border-radius: 5px; }
 #videoFooter { left: var(--safe-left); bottom: var(--safe-bottom); }
-#videoFooter #warning { margin: 0; padding: 8px 13px; color: var(--ink); background: #070d14c9; line-height: 1.22; border-radius: 28px; font-size: 13px; }
 #videoFooter #notice { position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 36px); width: max-content; }
 [data-quiet] :is(.rail button:not([aria-pressed="true"]),#leftRail,.metrics,.readout,#stopSlot,#gridLines),
 [data-quiet] #screen::before,[data-quiet] #screen::after { display: none; }
@@ -413,7 +409,6 @@ output { float: right; font-variant-numeric: tabular-nums; font-size: 14px; colo
   #steps li,#help { font-size: 16px; line-height: 1.3; }
   #actions { gap: 9px; margin-top: 22px; }
   .action { min-height: 52px; border-radius: 12px; font-size: 16px; }
-  #warning { margin-top: 4px; font-size: 13px; }
   .alternatives button,.alternatives a { padding: 0 8px; }
   .alternatives { font-size: 13px; gap: 8px; }
   #screen:has(#notice:not([hidden])) .receiverArt { max-height: 18dvh; }
@@ -470,7 +465,6 @@ output { float: right; font-variant-numeric: tabular-nums; font-size: 14px; colo
   .alternatives button,.alternatives a { gap: 5px; padding: 0 6px; }
   .alternatives { font-size: 12px; }
   .alternatives:has(button) nav::before { left: -3px; }
-  #warning { font-size: 12px; }
   #colors { max-width: 185px; }
 }
 @media (min-width: 551px) and (max-height: 539px) {
@@ -489,7 +483,6 @@ output { float: right; font-variant-numeric: tabular-nums; font-size: 14px; colo
   .action,#cameraInput { min-height: 44px; font-size: 15px; }
   .alternatives { font-size: 13px; }
   .alternatives button,.alternatives a { padding: 0 6px; gap: 6px; }
-  #warning { margin-top: 2px; font-size: 12px; }
   #privacy,#notice { font-size: 12px; }
   .rail { --size: clamp(40px,12vh,56px); gap: clamp(9px,3.4vh,21px); }
   .rail button { gap: 3px; width: 76px; font-size: 12px; }
@@ -497,7 +490,6 @@ output { float: right; font-variant-numeric: tabular-nums; font-size: 14px; colo
   .status { font-size: 12px; gap: 6px; }
   .channel { font-size: 14px; }
   #videoFooter { left: 50%; transform: translateX(-50%); }
-  #videoFooter #warning { font-size: 11px; padding: 5px 10px; white-space: nowrap; }
   #videoFooter #notice { bottom: 44px; }
   #screen:has(#notice:not([hidden])) .art { align-self: start; }
   dialog { max-height: 95dvh; }
@@ -509,7 +501,6 @@ output { float: right; font-variant-numeric: tabular-nums; font-size: 14px; colo
   #actions { margin-top: 10px; gap: 5px; }
   .action,#cameraInput { min-height: 44px; font-size: 14px; }
   [data-input="idle"] .welcome { position: relative; }
-  [data-input="idle"] #warningSlot { position: absolute; left: 0; bottom: 2px; width: calc((100% - 20px) / 2.18); max-width: calc(100% - 320px); }
   .receiverArt { max-height: 60dvh; }
   .art::after { bottom: 14%; }
   body:not([data-picture]) .rail { --size: 37px; gap: 8px; }
@@ -947,7 +938,6 @@ body:not([data-picture]) #detectionLayer, [data-quiet] #detectionLayer { display
   [data-radio] .fps svg { display: none; }
   #signalButton { font-size: 14px; gap: 4px; }
   [data-picture][data-radio]:not([data-quiet]) #quickFit { padding-inline: 10px; font-size: 13px; }
-  [data-picture] #videoFooter #warning { padding: 7px 9px; }
 }
 @media (max-width:370px) {
   [data-picture] #signalButton { padding-inline: 0; }
@@ -956,7 +946,6 @@ body:not([data-picture]) #detectionLayer, [data-quiet] #detectionLayer { display
   .channel { font-size: 14px; }
   .hud { column-gap: 3px; }
   [data-picture] .hud .status { letter-spacing: .025em; padding-inline: 6px; }
-  [data-picture] #videoFooter #warning { font-size: 11px; gap: 4px; padding-inline: 6px; }
   [data-picture][data-radio]:not([data-quiet]) #quickFit { gap: 4px; }
 }
 @media (min-width:551px) and (max-width:720px) and (max-height:539px) {
@@ -996,7 +985,6 @@ body:not([data-picture]) #detectionLayer, [data-quiet] #detectionLayer { display
   .c5 #actions { grid-template-columns: 1fr 1fr; }
   .c5 .alternatives { grid-column: 1 / -1; }
   #actions .action { font-size: 14px; gap: 5px; padding: 4px 7px; }
-  #warning { margin-top: 0; }
 }
 @media (max-width:418px) and (max-height:375px) {
   [data-picture] .rail { top: calc(50% + 22px); gap: 7px; }

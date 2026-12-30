@@ -19,7 +19,6 @@
     <string name="simulation">Simulación</string>
     <string name="live">En vivo</string>
     <string name="signal">Receptor</string>
-    <string name="no_flight">Imagen lenta · No volar</string>
     <string name="record">Grabar</string>
     <string name="photo">Foto</string>
     <string name="record_label">Grabar video</string>
@@ -60,7 +59,6 @@
     <string name="capture_failed">No se pudo guardar. Revisá el espacio disponible.</string>
     <string name="recording_time">%1$02d:%2$02d</string>
     <string name="recording_label">Grabando · %1$s</string>
-    <string name="no_flight_vertical">Imagen lenta\nNo volar</string>
     <string name="finder">Localizar</string>
     <string name="finder_title">Localizar mi dron</string>
     <string name="image">Imagen</string>
@@ -129,8 +127,7 @@
     <string name="demo_both">Las dos cosas, como con dos placas</string>
     <string name="control">Manejar</string>
     <string name="control_title">Manejar el dron</string>
-    <string name="control_help">Es para pruebas en el banco, no para volar. La placa limita el gas y los sticks, y arma durante 2 segundos como máximo.</string>
-    <string name="control_help_video">Es para pruebas en el banco, no para volar: el video llega tarde. La placa limita el gas y los sticks, y arma durante 2 segundos como máximo.</string>
+    <string name="control_help">Es para pruebas en el banco. La placa limita el gas y los sticks, y arma durante 2 segundos como máximo.</string>
     <string name="control_safe">Saqué las hélices, el dron está sujeto y su control remoto está apagado.</string>
     <string name="control_start">Buscar el dron</string>
     <string name="control_cancel">Ahora no</string>

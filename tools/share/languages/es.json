@@ -20,8 +20,7 @@
     "name": "Nombre en la app del iPhone",
     "search": "Buscar mi dron",
     "stop": "Dejar de compartir",
-    "ended": "Ya no se comparte. Podés cerrar esta página.",
-    "warning": "Imagen lenta · No volar"
+    "ended": "Ya no se comparte. Podés cerrar esta página."
   },
   "panel_state": {
     "recording": "Se reproduce una grabación. No es tu dron.",
@@ -49,7 +48,6 @@
     "lost": "Se cortó la conexión. Probando de nuevo…",
     "ended": "Ya no se comparte. Escaneá el código nuevo.",
     "unsupported": "Este navegador no puede mostrar la imagen. Actualizalo.",
-    "warning": "Imagen lenta · No volar",
     "signal": "Señal",
     "fill": "Llenar",
     "fit": "Ver todo"

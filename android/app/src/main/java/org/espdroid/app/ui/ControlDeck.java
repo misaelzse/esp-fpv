@@ -110,7 +110,7 @@ final class ControlDeck {
     private void details() {
         ((TextView) panel.findViewById(R.id.tx_title)).setText(experimental ? R.string.tx_8266 : R.string.tx_c3);
         ((TextView) panel.findViewById(R.id.control_note)).setText(experimental ? R.string.tx_experimental
-                : alone ? R.string.control_help : R.string.control_help_video);
+                : R.string.control_help);
         TextView change = panel.findViewById(R.id.switch_tx);
         change.setVisibility(c3 != null && esp8266 != null ? View.VISIBLE : View.GONE);
         change.setText(experimental ? R.string.use_c3 : R.string.use_8266);

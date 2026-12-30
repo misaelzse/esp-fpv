@@ -96,8 +96,6 @@ A new reader gets the whole picture at once. A slow link costs pictures, not del
 | Connection lost | Connection lost. Trying again… |
 | Sharing has ended | Sharing has ended. Scan the new code. |
 
-The warning **Slow video · Do not fly** stays on the screen.
-
 ### Example sessions
 
 [`ios/Fixtures`](../ios/Fixtures) holds sessions made from the test picture of the board. Color, faults and the other sizes are generated.
@@ -211,8 +209,6 @@ Un lector nuevo recibe la imagen entera de una vez. Un enlace lento cuesta imág
 | `no_board` | El receptor no está conectado |
 | Conexión perdida | Se cortó la conexión. Probando de nuevo… |
 | Se dejó de compartir | Ya no se comparte. Escaneá el código nuevo. |
-
-El aviso **Imagen lenta · No volar** queda siempre en pantalla.
 
 ### Sesiones de ejemplo
 

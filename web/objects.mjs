@@ -246,7 +246,7 @@ export function setupObjects() {
   $('fitButton').addEventListener('click', () => requestAnimationFrame(draw));
   if (typeof ResizeObserver === 'function') {
     const observer = new ResizeObserver(draw);
-    for (const el of [layer,$('videoControls'),$('record'),$('warning')]) observer.observe(el);
+    for (const el of [layer,$('videoControls'),$('record')]) observer.observe(el);
   } else window.addEventListener('resize',draw);
   document.addEventListener('visibilitychange', () => {
     if (!worker) return;

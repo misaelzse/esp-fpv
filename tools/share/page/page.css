@@ -88,10 +88,9 @@ footer {
   right: max(10px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
-#warning svg { stroke: #ff8a4c; }
 #fit { cursor: pointer; min-height: 44px; white-space: nowrap; touch-action: manipulation; }
 #fit:focus-visible { outline: 3px solid #ffc45a; outline-offset: 2px; }
 #picture.fill ~ footer #fit span:first-of-type,

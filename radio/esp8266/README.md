@@ -4,10 +4,7 @@ Second bench control of esp-fpv: ExpressLRS 3.x, LoRa at 250 Hz and 2.4 GHz, wit
 
 **Preview** · **Vista previa** · [English](#english) · [Español](#español)
 
-> [!WARNING]
-> **USE AT YOUR OWN RISK.** For bench use, without warranty of any kind. **Do not fly with it.** Remove the propellers, secure the drone, turn its own remote control off and use a single transmitter.
->
-> **USALO BAJO TU PROPIO RIESGO.** Para uso en banco, sin garantía de ningún tipo. **No vueles con esto.** Sacá las hélices, sujetá el dron, apagá su propio control remoto y usá un solo transmisor.
+<sub>For the bench. The motors can turn: propellers off, drone secured, its own remote off and one transmitter at a time. [Notice](../../README.md#safety-and-liability) · Para banco. Los motores pueden girar: sin hélices, dron sujeto, su control remoto apagado y un solo transmisor a la vez. [Aviso](../../README.md#seguridad-y-responsabilidad)</sub>
 
 ## English
 

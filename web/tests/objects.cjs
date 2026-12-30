@@ -67,7 +67,7 @@ async function run(engine, url, rgb) {
       const issues = await page.evaluate(fill=>{
         const bad=[];
         const video=document.querySelector('#picture').getBoundingClientRect();
-        const tools=[...document.querySelectorAll('#videoControls button, .hud button, .hud .status,.hud .channel,.fps,#warning,#quickFit')].filter(e=>e.offsetWidth);
+        const tools=[...document.querySelectorAll('#videoControls button, .hud button, .hud .status,.hud .channel,.fps,#quickFit')].filter(e=>e.offsetWidth);
         const overlap=(a,b)=>a.left<b.right-1 && a.right>b.left+1 && a.top<b.bottom-1 && a.bottom>b.top+1;
         const bounds = {left:0,top:0,right:innerWidth,bottom:innerHeight};
         const docked = !fill && (innerHeight-video.height >= 304 || innerWidth-video.width >= 136);

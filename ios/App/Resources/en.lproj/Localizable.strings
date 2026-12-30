@@ -30,7 +30,6 @@
 "viewer.more" = "More";
 "viewer.demo" = "Demo · Made-up picture";
 "viewer.late" = "The picture has stopped";
-"viewer.no_flight" = "Slow video · Do not fly";
 "status.mhz %@" = "%@ MHz";
 "status.rate %@" = "%@ fps";
 "status.signal" = "Signal, 0 to 100";
