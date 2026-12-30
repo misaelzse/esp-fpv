@@ -40,7 +40,7 @@ Download the repository as a ZIP and extract it. With Node.js 20 or newer, run `
 
 ### Waveshare C5 display
 
-[10 web screenshots](docs/c5-lcd.md#english) · [9 LCD menu options](docs/c5-lcd.md#lcd-menu) · [Install the LCD firmware](video/firmware/lcd/README.md#write-the-ready-program) · [BOOT controls](video/firmware/lcd/README.md#tune-with-boot)
+[10 web screenshots](docs/c5-lcd.md#english) · [10 LCD menu options](docs/c5-lcd.md#lcd-menu) · [Install the LCD firmware](video/firmware/lcd/README.md#write-the-ready-program) · [BOOT controls](video/firmware/lcd/README.md#tune-with-boot)
 
 | Receiver settings | Scan and hold a channel |
 | --- | --- |
@@ -237,7 +237,7 @@ Descargá el ZIP del repositorio y descomprimilo. Con Node.js 20 o posterior, ej
 
 ### Pantalla C5 de Waveshare
 
-[10 capturas del visor](docs/c5-lcd.md#español) · [9 opciones del menú de la placa](docs/c5-lcd.md#menú-de-la-placa) · [Instalar el firmware de la pantalla](video/firmware/lcd/README.md#grabar-el-programa-listo) · [Controles de BOOT](video/firmware/lcd/README.md#sintonizar-con-boot)
+[10 capturas del visor](docs/c5-lcd.md#español) · [10 opciones del menú de la placa](docs/c5-lcd.md#menú-de-la-placa) · [Instalar el firmware de la pantalla](video/firmware/lcd/README.md#grabar-el-programa-listo) · [Controles de BOOT](video/firmware/lcd/README.md#sintonizar-con-boot)
 
 | Ajustes del receptor | Buscar y fijar un canal |
 | --- | --- |

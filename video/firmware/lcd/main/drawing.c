@@ -37,8 +37,20 @@ static void paint(uint16_t *row,int x,int end,uint16_t ink)
 {
     for(int i=x;i<end;++i)row[i]=ink;
 }
-void pattern_row(uint16_t *r,int y,int test,int view)
+#include "lcd_art.h"
+
+// The words of the row being drawn. One task owns the panel at a time.
+static const lcd_label_t *words=labels[LCD_EN];
+static const char *const *lines=plain_lines[LCD_EN];
+static void language(bool english)
 {
+    words=labels[english?LCD_EN:LCD_ES];
+    lines=plain_lines[english?LCD_EN:LCD_ES];
+}
+
+void pattern_row(uint16_t *r,int y,int test,int view,bool english)
+{
+    language(english);
     const uint16_t white=RGB(255,255,255),ice=RGB(255,196,42),dark=0;
     paint(r,0,320,dark);
     if(y==0||y==171) paint(r,0,320,white); else r[0]=r[319]=white;
@@ -60,18 +72,16 @@ void pattern_row(uint16_t *r,int y,int test,int view)
     }
     if(y>=133&&y<159) paint(r,20,24,ice);
     text_row(r,320,y,32,140,2,"USB",ice);
-    text_row(r,320,y,99,140,2,test&1?"CUADROS":"COLORES",white);
-    text_row(r,320,y,235,140,2,view?"ANCHO":"4:3",ice);
+    text_row(r,320,y,99,140,2,lines[test&1?LINE_frames:LINE_colors],white);
+    text_row(r,320,y,235,140,2,view?lines[LINE_wide]:"4:3",ice);
 }
-
-#include "lcd_art.h"
 
 static uint16_t white(unsigned a){return RGB(a,a,a);}
 static uint16_t gold(unsigned a){return RGB(a,a*196/255,a*42/255);}
 
 static void word(uint16_t *r,int y,int center,int middle,ui_word_t id,unsigned tone)
 {
-    const lcd_label_t *p=&labels[id];
+    const lcd_label_t *p=&words[id];
     int j=y-middle+(int)p->h/2;
     if(j<0||j>=(int)p->h)return;
     const uint8_t *mask=p->ink+j*((p->w+1)/2);
@@ -269,9 +279,14 @@ static void hints(uint16_t *r,int y,ui_word_t a,ui_word_t b,ui_word_t c)
     word(r,y,265,149,c,0);
 }
 
+static void centered_row(uint16_t *r,int y,int top,const char *text,uint16_t ink)
+{
+    text_row(r,320,y,160-6*(int)strlen(text),top,2,text,ink);
+}
+
 static void options(uint16_t *r,int y,const lcd_info_t *info)
 {
-    static const ui_word_t names[]={UI_channel,UI_tune,UI_wide_label,UI_palette,UI_auto,UI_meter,UI_save,UI_init,UI_back};
+    static const ui_word_t names[]={UI_channel,UI_tune,UI_wide_label,UI_palette,UI_auto,UI_meter,UI_language,UI_save,UI_init,UI_back};
     unsigned n=info->item%ITEMS;
     word(r,y,260,25,UI_device,1);
     if(info->page==SCREEN_MENU){
@@ -282,6 +297,7 @@ static void options(uint16_t *r,int y,const lcd_info_t *info)
         else if(n==ITEM_COLOR)word(r,y,251,72,info->gray?UI_shade:UI_palette,2);
         else if(n==ITEM_METER)word(r,y,251,72,info->meter?UI_yes:UI_no,2);
         else if(n==ITEM_AUTO)word(r,y,251,72,info->automatic?UI_yes:UI_no,2);
+        else if(n==ITEM_LANGUAGE)word(r,y,251,72,UI_language_name,2);
         else text_row(r,320,y,240,65,2,"OK",0);
         word(r,y,95,114,names[(n+1)%ITEMS],0);
         for(unsigned i=0;i<ITEMS;i++)if(y>=112&&y<=116)
@@ -295,8 +311,8 @@ static void options(uint16_t *r,int y,const lcd_info_t *info)
         return;
     }
     if(info->page==SCREEN_FILES){
-        text_row(r,320,y,76,58,2,"USB / ARCHIVOS",gold(255));
-        text_row(r,320,y,88,88,2,"SOLO LECTURA",white(255));
+        centered_row(r,y,58,lines[LINE_files],gold(255));
+        centered_row(r,y,88,lines[LINE_read_only],white(255));
         word(r,y,164,141,UI_back,0);
         dot(r,y,124,141);
         return;
@@ -323,6 +339,7 @@ static void options(uint16_t *r,int y,const lcd_info_t *info)
 
 void search_row(uint16_t *r,int y,const lcd_info_t *info)
 {
+    language(info->english);
     paint(r,0,320,0);
     bezel(r,y);
     brand(r,y,info->boot);

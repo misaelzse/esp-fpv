@@ -44,6 +44,10 @@ int main(void)
     assert(!parse_prefs("B1 0 0 1 2",&cfg));
     assert(parse_prefs("B1 0 0 1 0",&cfg)&&!cfg.meter);
     assert(parse_prefs("B1 0 0 1",&cfg)&&cfg.meter);
+    assert(!cfg.english);
+    cfg.english=1;
+    assert(parse_prefs("B1 0 0 1 1",&cfg)&&cfg.english);
+    cfg.english=0;
     panel_parser_t p={0};
     assert(parse(&p,"P")==LEGACY&&parse(&p,":SA")==COLLECT&&parse(&p,"VE B1 0 0 1\n")==COMMAND);
     assert(!strcmp(p.line.body,"SAVE B1 0 0 1"));
@@ -77,6 +81,13 @@ int main(void)
     cfg.channel=47;
     assert(STEP(PRESS_SINGLE,1,0,1,21)==DEVICE_TUNE&&cfg.channel==0);
     assert(STEP(PRESS_LONG,0,0,0,21)==DEVICE_NONE&&!menu.page);
+    // The language changes in place, back and forth, and leaves the other settings alone.
+    STEP(PRESS_DOUBLE,0,0,1,22);
+    for(unsigned i=0;i<ITEM_LANGUAGE;i++)STEP(PRESS_SINGLE,0,0,1,22);
+    lcd_prefs_t before=cfg;
+    assert(STEP(PRESS_LONG,0,0,0,22)==DEVICE_NONE&&menu.page==SCREEN_MENU&&cfg.english==!before.english);
+    assert(STEP(PRESS_LONG,0,0,0,22)==DEVICE_NONE&&!memcmp(&cfg,&before,sizeof cfg));
+    STEP(PRESS_DOUBLE,0,0,1,22);
     STEP(PRESS_DOUBLE,0,0,1,22);
     for(unsigned i=0;i<ITEM_FORMAT;i++)STEP(PRESS_SINGLE,0,0,1,23+i);
     assert(STEP(PRESS_LONG,0,0,0,1000)==DEVICE_NONE&&menu.page==SCREEN_ERASE);

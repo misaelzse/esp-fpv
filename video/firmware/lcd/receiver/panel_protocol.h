@@ -22,13 +22,14 @@ static inline parser_event_t panel_byte(panel_parser_t *p,uint8_t c)
     return COLLECT;
 }
 
+// The command does not carry the language: the one already in *v stays.
 static inline bool parse_prefs(const char *s,lcd_prefs_t *v)
 {
     size_t n=strlen(s);
     if((n!=8&&(n!=10||s[8]!=' '))||s[2]!=' '||s[4]!=' '||s[6]!=' ')return false;
     const char *bands="RABEFL",*band=strchr(bands,s[0]);
     if(!band||s[1]<'1'||s[1]>'8')return false;
-    *v=(lcd_prefs_t){(uint8_t)((band-bands)*8+s[1]-'1'),s[3]-'0',s[5]-'0',s[7]-'0',n==10?s[9]-'0':1};
+    *v=(lcd_prefs_t){(uint8_t)((band-bands)*8+s[1]-'1'),s[3]-'0',s[5]-'0',s[7]-'0',n==10?s[9]-'0':1,v->english};
     return prefs_valid(*v);
 }
 static inline bool erase_valid(const char *s,uint32_t code,uint32_t age)

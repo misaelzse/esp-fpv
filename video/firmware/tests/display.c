@@ -61,7 +61,7 @@ int main(int argc,char **argv)
             meter_row(row+287,y-35,83);
             for(int x=45;x<275;x++)assert(row[x]==lcd_rgb(58,58,58));
         }else if(v)search_row(row,y,&info);
-        else pattern_row(row,y,0,0);
+        else pattern_row(row,y,0,0,true);
         if(v==1&&y==82){
             assert(row[37]==lcd_rgb(29,139,73));
             assert(row[62]==lcd_rgb(255,255,255));
@@ -78,5 +78,19 @@ int main(int argc,char **argv)
         }
     }
     if(out)fclose(out);
-    puts("ok   LCD packing, border guards, BOOT, 48-cell scan, manual mode, indicator thresholds and margins");
+    // Every page and menu row stays inside the panel and differs between the languages.
+    for(unsigned page=SCREEN_MENU;page<=SCREEN_NO_CARD;page++)for(unsigned item=0;item<(page==SCREEN_MENU?ITEMS:1);item++){
+        unsigned changed=0;
+        for(int y=0;y<172;y++){
+            uint16_t rows[2][322]={0};
+            for(int english=0;english<2;english++){
+                lcd_info_t info={.channel="B1",.mhz=5733,.page=page,.item=item,.present=true,.english=english};
+                search_row(rows[english]+1,y,&info);
+                assert(rows[english][0]==0&&rows[english][321]==0);
+            }
+            changed+=memcmp(rows[0],rows[1],sizeof rows[0])!=0;
+        }
+        assert(changed);
+    }
+    puts("ok   LCD packing, border guards, BOOT, 48-cell scan, manual mode, both languages, indicator thresholds and margins");
 }

@@ -25,7 +25,7 @@ int main(void)
     assert(!memcmp(lost,(uint8_t[]){4,5,7,8,10,11,10,11},8));
     assert(!fill_rows(lost,2,4,0,NULL));
 
-    lcd_prefs_t a={16,1,0,0,1},b={47,0,1,1,0},read={0};
+    lcd_prefs_t a={16,1,0,0,1,1},b={47,0,1,1,0,0},read={0};
     assert(!prefs_load(&read));
     assert(prefs_store(a)&&prefs_store(b));
     assert(prefs_load(&read)&&!memcmp(&read,&b,sizeof read));

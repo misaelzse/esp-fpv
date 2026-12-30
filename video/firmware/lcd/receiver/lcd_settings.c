@@ -6,13 +6,14 @@
 #include <string.h>
 #include <stdio.h>
 
-// Retain the four-byte profile layout. Existing cards turn the meter on.
+// Retain the four-byte profile layout. Existing cards turn the meter on and keep Spanish.
+enum { FLAG_AUTOMATIC=1,FLAG_NO_METER=2,FLAG_ENGLISH=4,FLAGS_END=8 };
 typedef struct {uint8_t channel,wide,gray,flags;} stored_prefs_t;
 typedef struct {char stamp[8];uint32_t version;stored_prefs_t cfg;uint32_t guard;} record_t;
 _Static_assert(sizeof(record_t)==20,"settings v1");
 static lcd_prefs_t unpack(stored_prefs_t p)
 {
-    return (lcd_prefs_t){p.channel,p.wide,p.gray,p.flags&1,!(p.flags&2)};
+    return (lcd_prefs_t){p.channel,p.wide,p.gray,p.flags&FLAG_AUTOMATIC,!(p.flags&FLAG_NO_METER),!!(p.flags&FLAG_ENGLISH)};
 }
 static const char stamp[8]={'E','S','P','F','P','V',1,0};
 static int newest=-1;
@@ -31,7 +32,7 @@ static bool fetch(FIL *f,record_t *v)
 {
     UINT n=0;
     return f_size(f)==sizeof(*v)&&f_read(f,v,sizeof(*v),&n)==FR_OK&&n==sizeof(*v)&&
-        !memcmp(v->stamp,stamp,8)&&check(v)==v->guard&&v->cfg.flags<4&&prefs_valid(unpack(v->cfg));
+        !memcmp(v->stamp,stamp,8)&&check(v)==v->guard&&v->cfg.flags<FLAGS_END&&prefs_valid(unpack(v->cfg));
 }
 bool prefs_load(lcd_prefs_t *cfg)
 {
@@ -54,7 +55,8 @@ bool prefs_store(lcd_prefs_t cfg)
     if(!sd_status.mounted||!prefs_valid(cfg)||!sd_same_card())return false;
     int i=newest==0?1:0;
     char buf[20];path(buf,i);
-    record_t v={.version=last+1,.cfg={cfg.channel,cfg.wide,cfg.gray,cfg.automatic|(cfg.meter?0:2)}};
+    record_t v={.version=last+1,.cfg={cfg.channel,cfg.wide,cfg.gray,
+        (cfg.automatic?FLAG_AUTOMATIC:0)|(cfg.meter?0:FLAG_NO_METER)|(cfg.english?FLAG_ENGLISH:0)}};
     memcpy(v.stamp,stamp,8);v.guard=check(&v);
     FIL f;
     FRESULT r=f_open(&f,buf,FA_WRITE|FA_CREATE_NEW);

@@ -74,6 +74,7 @@ static inline operation_t panel_action(panel_menu_t *m,lcd_prefs_t *cfg,press_t 
     case ITEM_COLOR:cfg->gray=!cfg->gray;break;
     case ITEM_AUTO:cfg->automatic=!cfg->automatic;break;
     case ITEM_METER:cfg->meter=!cfg->meter;break;
+    case ITEM_LANGUAGE:cfg->english=!cfg->english;break;
     case ITEM_SAVE:return DEVICE_SAVE;
     case ITEM_FORMAT:panel_go(m,SCREEN_ERASE,now);break;
     default:panel_go(m,SCREEN_LIVE,now);break;

@@ -31,7 +31,7 @@ static volatile bool rec_test,muted;
 static int link_level=-1;
 sweep_t lcd_sweep;
 static volatile unsigned displayed=16;
-static volatile bool ready,wide,gray,paused,diagnostic,busy,automatic=true,meter=true;
+static volatile bool ready,wide,gray,paused,diagnostic,busy,automatic=true,meter=true,english=true;
 static volatile uint32_t test_start,last_input,revision,drawn;
 static uint32_t duration,challenge,requested_at;
 static QueueHandle_t requests;
@@ -88,7 +88,7 @@ static void background(bool clear,bool scan,bool crop,int freq)
     lcd_info_t info={.channel=picking||chooser?label:ready?rf_channel()->name:"B1",
         .mhz=picking?rf_channel_freq(index):chooser?rf_channel_freq(on_screen):freq,
         .scan=scan,.wide=crop,.sd=sd_status.mounted,.pause=paused,
-        .boot=!ready,.present=sd_status.repeated,.gray=gray,.automatic=automatic,.meter=meter,
+        .boot=!ready,.present=sd_status.repeated,.gray=gray,.automatic=automatic,.meter=meter,.english=english,
         .page=page,.item=menu.item,.value=clip_status().number};
     sweep_snapshot(&lcd_sweep,info.seen,info.hits);
     for(int y=0,n=0;y<LCD_HEIGHT;y+=LCD_ROWS,n++){
@@ -119,7 +119,7 @@ void lcd_receiver_init(void)
     }
     lcd_prefs_t saved;
     if(prefs_load(&saved)){
-        wide=saved.wide;gray=saved.gray;automatic=saved.automatic;meter=saved.meter;selected=saved.channel;
+        wide=saved.wide;gray=saved.gray;automatic=saved.automatic;meter=saved.meter;english=saved.english;selected=saved.channel;
     }
     requests=xQueueCreate(3,sizeof(panel_line_t));
     ESP_ERROR_CHECK(requests?ESP_OK:ESP_ERR_NO_MEM);
@@ -256,12 +256,12 @@ static bool cancel_scan(unsigned channel)
 
 static lcd_prefs_t current_prefs(void)
 {
-    return (lcd_prefs_t){selected,wide,gray,automatic,meter};
+    return (lcd_prefs_t){selected,wide,gray,automatic,meter,english};
 }
 
 static void apply(lcd_prefs_t p)
 {
-    wide=p.wide;gray=p.gray;automatic=p.automatic;meter=p.meter;
+    wide=p.wide;gray=p.gray;automatic=p.automatic;meter=p.meter;english=p.english;
 }
 
 // On the native USB console printf may issue one write per character.
@@ -459,7 +459,7 @@ static const char *execute(const char *name,const char *arg)
         show(SCREEN_LIVE);return "OK";
     }
     if(!strcmp(name,"SET")||!strcmp(name,"SAVE")){
-        lcd_prefs_t p;
+        lcd_prefs_t p={.english=english};
         if(!arg||!parse_prefs(arg,&p))return "INVALID";
         bool save=!strcmp(name,"SAVE");
         if(save&&!sd_status.mounted)return "NO_FS";

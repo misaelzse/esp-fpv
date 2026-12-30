@@ -56,27 +56,28 @@ With a mounted card and a video lock, press **Record on C5** or tap BOOT. **Stop
 
 ### BOOT button
 
-With USB power alone, use single taps, double taps and holds. Open **Using BOOT without a computer** for the shortcuts. The [button guide](../video/firmware/lcd/README.md#tune-with-boot) covers each screen. The physical LCD labels are in Spanish.
+With USB power alone, use single taps, double taps and holds. Open **Using BOOT without a computer** for the shortcuts. The [button guide](../video/firmware/lcd/README.md#tune-with-boot) covers each screen. The board shows its own screens in English or Spanish.
 
 ![BOOT shortcuts for scanning, manual tuning, the menu and recording](media/lcd147-boot-en.png)
 
 #### LCD menu
 
-Double-tap BOOT to open the menu. Tap to advance, hold to select, or double-tap to return. The yellow row shows the current option. The firmware renders these nine screens in order, from left to right.
+Double-tap BOOT to open the menu. Tap to advance, hold to select, or double-tap to return. The yellow row shows the current option. The firmware renders these ten screens in order, from left to right.
 
-![The nine settings as drawn by the C5 firmware](media/lcd147-menu.png)
+![The ten settings as drawn by the C5 firmware](media/lcd147-menu-en.png)
 
 | LCD label | Hold BOOT to |
 | --- | --- |
-| Canal | Enter manual tuning. Tap to step one channel or double-tap to step one band. |
-| Buscar | Start scanning the 48 channels. |
-| Vista | Switch between 4:3 and wide. |
+| Channel | Enter manual tuning. Tap to step one channel or double-tap to step one band. |
+| Scan | Start scanning the 48 channels. |
+| View | Switch between 4:3 and wide. |
 | Color | Switch between color and grayscale. |
-| Búsqueda auto. | Enable or disable automatic scanning. |
-| Barra de señal | Show or hide the side indicators. |
-| Guardar | Save preferences to the microSD. |
-| Preparar SD | Open the erase warning. A tap cancels. |
-| Volver | Return to the receiver. |
+| Automatic scan | Enable or disable automatic scanning. |
+| Signal bar | Show or hide the side indicators. |
+| Language | Switch the board's own screens between English and Spanish. |
+| Save | Save preferences to the microSD. |
+| Prepare SD | Open the erase warning. A tap cancels. |
+| Back | Return to the receiver. |
 
 ### Card setup
 
@@ -138,15 +139,15 @@ Con la tarjeta montada y el video sincronizado, pulsá **Grabar en la C5** o toc
 
 ### Botón BOOT
 
-Con alimentación USB podés usar un toque, dos toques o una pulsación larga. Desplegá **Usar BOOT sin la compu** para ver los atajos. La [guía del botón](../video/firmware/lcd/README.md#sintonizar-con-boot) detalla qué hace en cada pantalla. El menú de la placa está en español.
+Con alimentación USB podés usar un toque, dos toques o una pulsación larga. Desplegá **Usar BOOT sin la compu** para ver los atajos. La [guía del botón](../video/firmware/lcd/README.md#sintonizar-con-boot) detalla qué hace en cada pantalla. La placa muestra sus pantallas en español o en inglés.
 
 ![Atajos de BOOT para buscar, sintonizar, abrir el menú y grabar](media/lcd147-boot-es.png)
 
 #### Menú de la placa
 
-Tocá BOOT dos veces para abrir el menú. Un toque avanza, una pulsación larga elige y dos toques vuelven al video. La franja amarilla marca la opción actual. Estas son las nueve pantallas que dibuja el firmware, en orden de izquierda a derecha.
+Tocá BOOT dos veces para abrir el menú. Un toque avanza, una pulsación larga elige y dos toques vuelven al video. La franja amarilla marca la opción actual. Estas son las diez pantallas que dibuja el firmware, en orden de izquierda a derecha.
 
-![Las nueve opciones del menú dibujadas por el firmware de la C5](media/lcd147-menu.png)
+![Las diez opciones del menú dibujadas por el firmware de la C5](media/lcd147-menu-es.png)
 
 | Opción | Qué hace al mantener BOOT |
 | --- | --- |
@@ -156,6 +157,7 @@ Tocá BOOT dos veces para abrir el menú. Un toque avanza, una pulsación larga 
 | Color | Cambia entre color y escala de grises. |
 | Búsqueda auto. | Activa o desactiva la búsqueda automática. |
 | Barra de señal | Muestra u oculta los indicadores laterales. |
+| Idioma | Cambia las pantallas de la placa entre español e inglés. |
 | Guardar | Guarda los ajustes en la microSD. |
 | Preparar SD | Abre el aviso de borrado. Un toque cancela. |
 | Volver | Vuelve al receptor. |
@@ -176,14 +178,15 @@ Con Playwright y Chromium instalados, ejecutá el comando desde la raíz del rep
 node web/tests/display-screens.cjs
 ```
 
-The menu preview uses the firmware's [drawing code](../video/firmware/lcd/main/drawing.c). Build it locally with a C11 compiler and ImageMagick. The example values stay on the computer.
+The pictures of the board's own screens use the firmware's [drawing code](../video/firmware/lcd/main/drawing.c). Build them locally with a C11 compiler and ImageMagick. The example values stay on the computer.
 
-La vista del menú usa el [código de dibujo de la placa](../video/firmware/lcd/main/drawing.c). Podés generarla con un compilador de C11 e ImageMagick. Los valores de ejemplo quedan en la computadora.
+Las imágenes de las pantallas de la placa usan el [código de dibujo de la placa](../video/firmware/lcd/main/drawing.c). Podés generarlas con un compilador de C11 e ImageMagick. Los valores de ejemplo quedan en la computadora.
 
 ```sh
 mkdir -p build/lcd147
 d=video/firmware
-cc -std=c11 -I"$d/lcd/main" "$d/tests/lcd_options.c" "$d/lcd/main/drawing.c" -o build/lcd147/options
-build/lcd147/options >build/lcd147/options.ppm
-magick build/lcd147/options.ppm -strip build/lcd147/lcd147-menu.png
+cc -std=c11 -I"$d/lcd/main" "$d/tests/lcd_gallery.c" "$d/lcd/main/drawing.c" -o build/lcd147/gallery
+for view in screens menu; do for lang in en es; do
+  build/lcd147/gallery $view $lang | magick ppm:- -strip build/lcd147/lcd147-$view-$lang.png
+done; done
 ```

@@ -2,15 +2,15 @@
 
 [English](#english) · [Español](#español) · [Build / Compilación](#build--compilación)
 
-![Startup, channel scan, no signal and manual tuning. Arranque, barrido, sin señal y sintonía manual.](../../../docs/media/lcd147.png)
-
 ## English
+
+![Startup, channel scan, no signal and manual tuning on the board's screen](../../../docs/media/lcd147-screens-en.png)
 
 The 4 MB Waveshare receives analog 5.8 GHz video on its own LCD. Power it through USB-C. It starts and tunes without a computer, Wi-Fi or a browser session. Use a supply that stays on under the board's load. The 2.4 GHz legend on the splash refers to the project's separate control radio. This receiver handles video only. Use it on the bench with the aircraft disarmed and the propellers removed.
 
 ### Write the ready program
 
-[`image/`](image) holds the program ready to write, version `5.0.0-lcd1`, built from the source in this folder. It is only for the Waveshare ESP32-C5-LCD-1.47 with 4 MB. The commands are for macOS and Linux and need Python 3.10 or newer.
+[`image/`](image) holds the program ready to write, version `5.0.0-lcd1`. Its screens are in Spanish. The source in this folder is `5.0.0-lcd2`, with screens in English and Spanish. To use it, [build it](#build--compilación). Both are only for the Waveshare ESP32-C5-LCD-1.47 with 4 MB. The commands are for macOS and Linux and need Python 3.10 or newer.
 
 1. Close the viewer. Unplug the board, hold **BOOT**, plug USB in and release **BOOT**. Set `PORT` to its port, for example `export PORT=/dev/cu.usbmodem101` on a Mac or `export PORT=/dev/ttyACM0` on Linux.
 2. From the repository root, install esptool 5 and check the files.
@@ -53,11 +53,15 @@ Keep the USB connector on the left. Release BOOT during power-up. A hold lasts a
 | Recording | Stop and close file | Ignored | Ignored |
 | Menu | Next option | Back | Select |
 
-With video, double tap to open the menu, then hold on **Canal**. In manual mode, a tap takes B1 to B2. Wait for the change. A double tap takes B2 to E2. Manual mode stays active when video appears. Hold BOOT to leave it before recording.
+With video, double tap to open the menu, then hold on **Channel**. In manual mode, a tap takes B1 to B2. Wait for the change. A double tap takes B2 to E2. Manual mode stays active when video appears. Hold BOOT to leave it before recording.
 
-The 48 cells appear only during a search. Bands run R, A, B, E, F, L with eight channels per row. The white outline follows the tuner. Dark green shows checked channels, bright green marks candidates. Lock requires stable video synchronization. The vertical meter uses relative video strength after lock. In 4:3 the left margin shows the channel, MHz and, when identified, PAL or NTSC. **Barra de señal** toggles the side indicators.
+The 48 cells appear only during a search. Bands run R, A, B, E, F, L with eight channels per row. The white outline follows the tuner. Dark green shows checked channels, bright green marks candidates. Lock requires stable video synchronization. The vertical meter uses relative video strength after lock. In 4:3 the left margin shows the channel, MHz and, when identified, PAL or NTSC. **Signal bar** toggles the side indicators.
 
-Stopping or manually tuning pauses automatic searches. The channel stays fixed for this session. Choose **Guardar** to save channel, view, color, automatic search and meter on the card. With automatic search on, the receiver tries the selected channel before the first sweep and retries after about 25 s without video.
+Stopping or manually tuning pauses automatic searches. The channel stays fixed for this session. Choose **Save** to save channel, view, color, automatic search, meter and language on the card. With automatic search on, the receiver tries the selected channel before the first sweep and retries after about 25 s without video.
+
+### Language of the screen
+
+Version `5.0.0-lcd2` starts in English. For Spanish, double tap, tap until **Language** is the yellow row and hold. The change is immediate. **Save** keeps it on the card. Without a card the board starts in English again. A card with settings from version `5.0.0-lcd1` starts in Spanish.
 
 ### Connect to ESP-FPV
 
@@ -73,7 +77,7 @@ Stop recording and wait for **Guardado** before changing modes. Leave the C5 pow
 
 The [native USB Serial/JTAG controller](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-guides/usb-serial-jtag-console.html) has a fixed function. Files transfers recordings over serial. To mount the card as a disk, turn the board off and use a card reader. See the [USB protocol and test notes](USB.md).
 
-[All 10 screens and settings](../../../docs/c5-lcd.md#english) · [Nine LCD menu options](../../../docs/c5-lcd.md#lcd-menu) · [Test pattern from a physical C5](../../../docs/media/lcd147-modes.png)
+[All 10 screens and settings](../../../docs/c5-lcd.md#english) · [Ten LCD menu options](../../../docs/c5-lcd.md#lcd-menu) · [Test pattern from a physical C5](../../../docs/media/lcd147-modes.png)
 
 [![Example of the viewer with a simulated port and picture diagnostics open](../../../docs/media/lcd147-diagnostics-en.png)](../../../docs/c5-lcd.md#diagnostics)
 
@@ -85,11 +89,13 @@ Insert the card with power off. A mounted card is needed to save settings or rec
 
 ## Español
 
+![Arranque, barrido, sin señal y sintonía manual en la pantalla de la placa](../../../docs/media/lcd147-screens-es.png)
+
 La Waveshare de 4 MB recibe video analógico de 5,8 GHz en su propia pantalla. Se alimenta por USB-C. Funciona sin computadora, Wi-Fi ni navegador. Si usás una batería externa, comprobá que mantenga la alimentación. El rótulo de 2,4 GHz del arranque identifica la radio de control independiente del proyecto. Esta placa recibe video. Usala en banco con el dron desarmado y sin hélices.
 
 ### Grabar el programa listo
 
-En [`image/`](image) está el programa listo para grabar, versión `5.0.0-lcd1`, compilado con el código de esta carpeta. Es solo para la Waveshare ESP32-C5-LCD-1.47 de 4 MB. Los comandos son para macOS y Linux y necesitan Python 3.10 o posterior.
+En [`image/`](image) está el programa listo para grabar, versión `5.0.0-lcd1`. Sus pantallas están en español. El código de esta carpeta es `5.0.0-lcd2`, con pantallas en español e inglés. Para usarlo, [compilalo](#build--compilación). Los dos son solo para la Waveshare ESP32-C5-LCD-1.47 de 4 MB. Los comandos son para macOS y Linux y necesitan Python 3.10 o posterior.
 
 1. Cerrá el visor. Desconectá la placa, mantené **BOOT**, conectá el USB y soltá **BOOT**. Poné su puerto en `PORT`, por ejemplo `export PORT=/dev/cu.usbmodem101` en Mac o `export PORT=/dev/ttyACM0` en Linux.
 2. Desde la raíz del repositorio, instalá esptool 5 y comprobá los archivos.
@@ -136,7 +142,11 @@ Si ya tenés imagen, tocá dos veces y mantené en **Canal**. En Manual, un toqu
 
 La grilla aparece solo mientras busca. Tiene seis filas R, A, B, E, F y L, con ocho canales por fila. El marco blanco sigue al sintonizador. El verde oscuro marca los canales revisados y el verde brillante señala posibles fuentes de video. La placa confirma la imagen cuando sincroniza. La barra vertical muestra la intensidad relativa del video sincronizado. En 4:3, el margen izquierdo muestra canal, MHz y PAL o NTSC cuando se reconoce. **Barra de señal** permite ocultar los indicadores laterales.
 
-Al frenar o elegir un canal se pausa la búsqueda automática durante la sesión. Para conservarlo al apagar, elegí **Guardar**. La tarjeta guarda canal, vista, color, búsqueda automática y barra. Con búsqueda automática, primero se prueba el canal elegido. Si sigue sin imagen, el barrido se repite después de unos 25 s.
+Al frenar o elegir un canal se pausa la búsqueda automática durante la sesión. Para conservarlo al apagar, elegí **Guardar**. La tarjeta guarda canal, vista, color, búsqueda automática, barra e idioma. Con búsqueda automática, primero se prueba el canal elegido. Si sigue sin imagen, el barrido se repite después de unos 25 s.
+
+### Idioma de la pantalla
+
+La versión `5.0.0-lcd2` arranca en inglés. Para pasarla a español, tocá dos veces, avanzá con toques hasta que **Language** quede en amarillo y mantené. Cambia en el momento. **Guardar** lo conserva en la tarjeta. Sin tarjeta, vuelve a arrancar en inglés. Una tarjeta con ajustes de la versión `5.0.0-lcd1` arranca en español.
 
 ### Configurar desde ESP-FPV
 
@@ -152,7 +162,7 @@ Para cambiar de modo mientras grabás, primero detené la grabación y esperá *
 
 El [USB Serial/JTAG nativo](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/api-guides/usb-serial-jtag-console.html) tiene funciones fijas. Archivos copia las grabaciones por serie. Si necesitás ver la tarjeta como disco, apagá la placa y usá un lector de microSD. Consultá el [protocolo USB y las pruebas](USB.md#español).
 
-[Las 10 capturas y sus opciones](../../../docs/c5-lcd.md#español) · [Las nueve opciones del menú](../../../docs/c5-lcd.md#menú-de-la-placa) · [Carta de prueba de una C5 física](../../../docs/media/lcd147-modes.png)
+[Las 10 capturas y sus opciones](../../../docs/c5-lcd.md#español) · [Las diez opciones del menú](../../../docs/c5-lcd.md#menú-de-la-placa) · [Carta de prueba de una C5 física](../../../docs/media/lcd147-modes.png)
 
 [![Ejemplo del visor con un puerto simulado y el diagnóstico de imagen abierto](../../../docs/media/lcd147-diagnostics-es.png)](../../../docs/c5-lcd.md#diagnóstico)
 
@@ -174,7 +184,7 @@ out=$(mktemp -d)
 ./video/firmware/lcd/assemble.sh "$out/src"
 idf.py -C "$out/src" -B "$out/build" -DIDF_TARGET=esp32c5 \
   -DSDKCONFIG="$out/build/sdkconfig" -DSDKCONFIG_DEFAULTS=sdkconfig.defaults \
-  -DC5VRX5_VERSION=5.0.0-lcd1 -DC5VRX5_COMMIT="$(git rev-parse --short HEAD)" build
+  -DC5VRX5_VERSION=5.0.0-lcd2 -DC5VRX5_COMMIT="$(git rev-parse --short HEAD)" build
 grep -q C5VRX_PHY_PINNED=1 "$out/build/compile_commands.json"
 ./video/firmware/test.sh
 node --test web/tests/display-link.test.mjs web/tests/display-media.test.mjs web/tests/discovery.test.mjs
